@@ -2,6 +2,32 @@
 
 管理控制台前端（Vite + React + TypeScript + shadcn UI + Tailwind），按 Stitch 项目「Admin Base Design System」可见画布与 PRD V1.1 实现。
 
+## 界面预览
+
+登录页：
+
+![登录页](docs/screenshots/01-login.png)
+
+系统概览：
+
+![系统概览](docs/screenshots/02-overview.png)
+
+用户管理：
+
+![用户管理](docs/screenshots/03-users.png)
+
+角色与权限：
+
+![角色与权限](docs/screenshots/04-roles.png)
+
+部门管理：
+
+![部门管理](docs/screenshots/05-departments.png)
+
+站内信通知：
+
+![站内信通知](docs/screenshots/06-inbox.png)
+
 ## 启动
 
 在本目录执行：
