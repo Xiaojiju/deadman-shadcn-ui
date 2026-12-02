@@ -8,24 +8,28 @@ import {
 } from './appearance'
 
 describe('appearance helpers', () => {
-  it('uses the appearance-page preset names and colors', () => {
-    expect(themePresets.map((item) => [item.name, item.color])).toEqual([
-      ['经典商务蓝', '#2563eb'],
-      ['极光翡翠绿', '#059669'],
-      ['紫罗兰雅致', '#7c3aed'],
-      ['晚霞琥珀橙', '#d97706'],
-      ['典雅黑曜石', '#0f172a'],
-      ['玫红科技感', '#e11d48'],
+  it('exposes shadcn theme presets', () => {
+    expect(themePresets.map((item) => item.id)).toEqual([
+      'blue',
+      'zinc',
+      'slate',
+      'green',
+      'violet',
+      'orange',
+      'rose',
+      'red',
+      'teal',
+      'yellow',
     ])
-    expect(defaultAppearance.preset).toBe('classic-blue')
+    expect(defaultAppearance.preset).toBe('blue')
     expect(defaultAppearance.brandColor).toBe('#2563eb')
     expect(defaultAppearance.density).toBe('comfortable')
     expect(defaultAppearance.cornerRadius).toBe(8)
   })
 
-  it('maps canvas preset colors', () => {
-    expect(presetByColor('#2563eb')).toBe('classic-blue')
-    expect(presetByColor('#0F172A')).toBe('obsidian')
+  it('maps preset colors', () => {
+    expect(presetByColor('#2563eb')).toBe('blue')
+    expect(presetByColor('#0F172A')).toBe('slate')
     expect(presetByColor('#7c3aed')).toBe('violet')
     expect(presetByColor('#123456')).toBe('custom')
   })

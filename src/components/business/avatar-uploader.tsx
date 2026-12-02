@@ -57,7 +57,7 @@ export function AvatarUploader({
           {display ? (
             <img src={display} alt='' className='h-full w-full object-cover' />
           ) : fallback ? (
-            <div className='flex h-full w-full items-center justify-center text-lg font-semibold text-secondary'>
+            <div className='flex h-full w-full items-center justify-center bg-primary text-lg font-semibold text-primary-foreground'>
               {fallback.slice(0, 1)}
             </div>
           ) : (

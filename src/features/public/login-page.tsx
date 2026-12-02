@@ -60,7 +60,7 @@ export function LoginPage() {
 
       <header className='relative z-10 flex items-center justify-between px-8 py-6 lg:px-16'>
         <div className='flex items-center gap-3'>
-          <BrandMark className='h-10 w-10 rounded-xl bg-slate-900 text-white shadow-md shadow-slate-900/10' />
+          <BrandMark className='h-10 w-10 rounded-xl bg-primary text-primary-foreground shadow-md shadow-primary/20' />
           <div>
             <div className='flex items-center gap-2'>
               <span className='text-lg font-bold tracking-tight text-slate-900 dark:text-foreground'>
@@ -319,7 +319,7 @@ export function LoginPage() {
                 <button
                   type='submit'
                   disabled={pending}
-                  className='mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-slate-900/10 transition-all hover:bg-slate-900 active:scale-[0.99] disabled:opacity-60'
+                  className='mt-2 flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-md shadow-primary/20 transition-all hover:opacity-90 active:scale-[0.99] disabled:opacity-60'
                 >
                   {pending ? t('login.submitting') : t('login.submit')}
                   <MaterialIcon name='arrow_forward' size={18} />

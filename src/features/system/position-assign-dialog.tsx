@@ -10,6 +10,14 @@ import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { DemoMark } from '@/components/business/demo-mark'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
@@ -437,18 +445,24 @@ export function PositionAssignDialog({
                 />
               </div>
               <div className='flex items-center gap-space-xs'>
-                <select
-                  className='h-7 flex-1 rounded-md bg-surface-container-lowest px-2 font-label-sm text-on-surface-variant outline-none'
-                  value={deptFilter}
-                  onChange={(event) => setDeptFilter(event.target.value)}
-                >
-                  <option value='__all__'>{t('positions.assignDeptAll')}</option>
-                  {(departments.data ?? []).map((dept) => (
-                    <option key={dept.id} value={dept.id}>
-                      {dept.name}
-                    </option>
-                  ))}
-                </select>
+                <Select value={deptFilter} onValueChange={setDeptFilter}>
+                  <SelectTrigger
+                    size='sm'
+                    className='h-7 min-w-0 flex-1 rounded-md border-0 bg-surface-container-lowest px-2 font-label-sm text-on-surface-variant shadow-none data-[size=sm]:h-7'
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent position='popper'>
+                    <SelectGroup>
+                      <SelectItem value='__all__'>{t('positions.assignDeptAll')}</SelectItem>
+                      {(departments.data ?? []).map((dept) => (
+                        <SelectItem key={dept.id} value={dept.id}>
+                          {dept.name}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
                 <span className='inline-flex h-7 items-center gap-1 rounded-md bg-surface-container-lowest px-2 font-label-sm text-foreground-muted-light'>
                   <MaterialIcon name='account_tree' size={14} />
                   {t('positions.assignOrgTree')}

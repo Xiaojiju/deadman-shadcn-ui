@@ -25,6 +25,13 @@ import { DemoMark } from '@/components/business/demo-mark'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { Forbidden, PageStatus } from '@/components/business/page-state'
+import {
+  ScrollTable,
+  StickyActionTd,
+  StickyActionTh,
+  TableTd,
+  TableTh,
+} from '@/components/business/scroll-table'
 import { SurfaceCard } from '@/components/business/surface-card'
 import {
   UserIdentity,
@@ -746,34 +753,26 @@ export function DepartmentsPage() {
                     description={t('common.noResult')}
                   />
                 ) : (
-                  <div className='overflow-x-auto rounded-lg bg-surface-muted-light/40'>
-                    <table className='w-full min-w-[760px] text-left font-body-sm'>
+                  <ScrollTable
+                    minWidth={960}
+                    className='rounded-lg border-0 bg-surface-muted-light/40'
+                  >
                       <thead>
-                        <tr className='h-10 bg-surface-subtle-light font-label-sm text-foreground-muted-light uppercase'>
-                          <th className='px-4 font-semibold'>
-                            {t('departments.colName')}
-                          </th>
-                          <th className='px-4 font-semibold'>
-                            {t('departments.colCode')}
-                          </th>
-                          <th className='px-4 font-semibold'>
-                            {t('departments.colManager')}
-                          </th>
-                          <th className='px-4 font-semibold'>
-                            {t('departments.colHeadcount')}
-                          </th>
-                          <th className='px-4 text-center font-semibold'>
+                        <tr>
+                          <TableTh>{t('departments.colName')}</TableTh>
+                          <TableTh>{t('departments.colCode')}</TableTh>
+                          <TableTh>{t('departments.colManager')}</TableTh>
+                          <TableTh>{t('departments.colHeadcount')}</TableTh>
+                          <TableTh className='text-center'>
                             {t('departments.sort')}
-                          </th>
-                          <th className='px-4 font-semibold'>
-                            {t('common.status')}
-                          </th>
-                          <th className='px-4 text-right font-semibold'>
+                          </TableTh>
+                          <TableTh>{t('common.status')}</TableTh>
+                          <StickyActionTh className='text-right'>
                             {t('common.actions')}
-                          </th>
+                          </StickyActionTh>
                         </tr>
                       </thead>
-                      <tbody className='divide-y divide-border'>
+                      <tbody className='font-body-sm'>
                         {visibleChildren.map((item) => {
                           const ownerUser = item.managerUserId
                             ? userById.get(item.managerUserId)
@@ -783,7 +782,7 @@ export function DepartmentsPage() {
                               key={item.id}
                               className='h-12 hover:bg-surface-subtle-light'
                             >
-                              <td className='px-4'>
+                              <TableTd>
                                 <button
                                   type='button'
                                   className='flex items-center gap-1.5 text-left'
@@ -801,11 +800,11 @@ export function DepartmentsPage() {
                                     })}
                                   </span>
                                 </button>
-                              </td>
-                              <td className='px-4 font-code-sm text-on-surface-variant'>
+                              </TableTd>
+                              <TableTd className='font-code-sm text-on-surface-variant'>
                                 {item.code}
-                              </td>
-                              <td className='px-4'>
+                              </TableTd>
+                              <TableTd>
                                 {ownerUser || item.manager ? (
                                   <UserIdentity
                                     size='sm'
@@ -823,18 +822,18 @@ export function DepartmentsPage() {
                                 ) : (
                                   t('common.dash')
                                 )}
-                              </td>
-                              <td className='px-4'>
+                              </TableTd>
+                              <TableTd>
                                 {t('departments.headcountCell', {
                                   people: item.members,
                                   positions:
                                     positionCounts.get(item.id) ?? 0,
                                 })}
-                              </td>
-                              <td className='px-4 text-center font-code-sm'>
+                              </TableTd>
+                              <TableTd className='text-center font-code-sm'>
                                 {item.sortOrder}
-                              </td>
-                              <td className='px-4'>
+                              </TableTd>
+                              <TableTd>
                                 <Badge
                                   tone={item.enabled ? 'success' : 'destructive'}
                                   className='gap-1 rounded-full'
@@ -851,8 +850,8 @@ export function DepartmentsPage() {
                                     ? t('departments.statusNormal')
                                     : t('departments.statusInactive')}
                                 </Badge>
-                              </td>
-                              <td className='px-4 text-right'>
+                              </TableTd>
+                              <StickyActionTd className='text-right'>
                                 <div className='inline-flex items-center gap-1'>
                                   <button
                                     type='button'
@@ -900,13 +899,12 @@ export function DepartmentsPage() {
                                     <MaterialIcon name='delete' size={16} />
                                   </button>
                                 </div>
-                              </td>
+                              </StickyActionTd>
                             </tr>
                           )
                         })}
                       </tbody>
-                    </table>
-                  </div>
+                  </ScrollTable>
                 )}
                 <div className='flex flex-wrap items-center justify-between gap-2 pt-1 font-body-sm text-foreground-muted-light'>
                   <div className='flex items-center gap-1.5 text-[12px]'>

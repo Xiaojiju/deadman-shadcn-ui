@@ -28,6 +28,13 @@ import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
 import { PageStatus } from '@/components/business/page-state'
+import {
+  ScrollTable,
+  StickyActionTd,
+  StickyActionTh,
+  TableTd,
+  TableTh,
+} from '@/components/business/scroll-table'
 import { SurfaceCard } from '@/components/business/surface-card'
 
 export function DictionariesPage() {
@@ -318,25 +325,16 @@ export function DictionariesPage() {
                 error={Boolean(itemsQuery.error)}
                 onRetry={() => void itemsQuery.refetch()}
               >
-                <div className='overflow-x-auto'>
-                  <table className='w-full min-w-[640px] text-left'>
+                <ScrollTable minWidth={880} className='rounded-none border-0'>
                     <thead>
-                      <tr className='border-b border-border-light font-label-sm text-foreground-muted-light'>
-                        <th className='py-2 font-medium'>
-                          {t('dictionaries.itemName')}
-                        </th>
-                        <th className='py-2 font-medium'>
-                          {t('dictionaries.itemCode')}
-                        </th>
-                        <th className='py-2 font-medium'>
-                          {t('dictionaries.itemValue')}
-                        </th>
-                        <th className='py-2 font-medium'>
-                          {t('dictionaries.parent')}
-                        </th>
-                        <th className='py-2 font-medium'>{t('dictionaries.sort')}</th>
-                        <th className='py-2 font-medium'>{t('common.status')}</th>
-                        <th className='py-2 font-medium'>{t('common.actions')}</th>
+                      <tr>
+                        <TableTh>{t('dictionaries.itemName')}</TableTh>
+                        <TableTh>{t('dictionaries.itemCode')}</TableTh>
+                        <TableTh>{t('dictionaries.itemValue')}</TableTh>
+                        <TableTh>{t('dictionaries.parent')}</TableTh>
+                        <TableTh>{t('dictionaries.sort')}</TableTh>
+                        <TableTh>{t('common.status')}</TableTh>
+                        <StickyActionTh>{t('common.actions')}</StickyActionTh>
                       </tr>
                     </thead>
                     <tbody>
@@ -360,7 +358,7 @@ export function DictionariesPage() {
                             key={item.id}
                             className='border-b border-border-light last:border-0'
                           >
-                            <td className='py-2 pr-3 font-body-sm'>
+                            <TableTd className='font-body-sm'>
                               <span
                                 className={cn(
                                   'inline-flex items-center gap-1',
@@ -377,20 +375,20 @@ export function DictionariesPage() {
                                 ) : null}
                                 {item.itemLabel}
                               </span>
-                            </td>
-                            <td className='py-2 pr-3 font-code-sm'>
+                            </TableTd>
+                            <TableTd className='font-code-sm'>
                               {item.itemCode}
-                            </td>
-                            <td className='py-2 pr-3 font-body-sm'>
+                            </TableTd>
+                            <TableTd className='font-body-sm'>
                               {item.itemValue || t('common.dash')}
-                            </td>
-                            <td className='py-2 pr-3 font-body-sm'>
+                            </TableTd>
+                            <TableTd className='font-body-sm'>
                               {parent?.itemLabel || t('common.dash')}
-                            </td>
-                            <td className='py-2 pr-3 font-body-sm'>
+                            </TableTd>
+                            <TableTd className='font-body-sm'>
                               {item.sortOrder}
-                            </td>
-                            <td className='py-2 pr-3'>
+                            </TableTd>
+                            <TableTd>
                               <Badge
                                 tone={item.status === 1 ? 'success' : 'default'}
                               >
@@ -398,8 +396,8 @@ export function DictionariesPage() {
                                   ? t('common.enabled')
                                   : t('common.disabled')}
                               </Badge>
-                            </td>
-                            <td className='py-2'>
+                            </TableTd>
+                            <StickyActionTd>
                               <div className='flex gap-2'>
                                 <button
                                   type='button'
@@ -423,13 +421,12 @@ export function DictionariesPage() {
                                     : t('dictionaries.enableItem')}
                                 </button>
                               </div>
-                            </td>
+                            </StickyActionTd>
                           </tr>
                         )
                       })}
                     </tbody>
-                  </table>
-                </div>
+                </ScrollTable>
               </PageStatus>
             </SurfaceCard>
           </div>

@@ -46,6 +46,10 @@ import {
 } from '@/components/business/scroll-table'
 import { SurfaceCard } from '@/components/business/surface-card'
 import {
+  collectDepartmentDescendantIds,
+  DepartmentOrgTree,
+} from '@/components/business/department-org-tree'
+import {
   UserIdentity,
   toUserIdentity,
 } from '@/components/business/user-identity'
@@ -129,11 +133,21 @@ export function UsersPage() {
 
   const filtered = useMemo(() => {
     const q = appliedKeyword.trim().toLowerCase()
+    const deptScope = departmentId
+      ? collectDepartmentDescendantIds(departmentId, departmentsSeeded.items)
+      : null
     return usersSeeded.items.filter((user) => {
       if (status === 'enabled' && (!user.enabled || user.protected)) return false
       if (status === 'disabled' && user.enabled) return false
       if (status === 'protected' && !user.protected) return false
-      if (departmentId && user.departmentId !== departmentId) return false
+      if (deptScope) {
+        const hitPrimary =
+          user.departmentId != null && deptScope.has(user.departmentId)
+        const hitAny = (user.departmentIds ?? []).some((id) =>
+          deptScope.has(id)
+        )
+        if (!hitPrimary && !hitAny) return false
+      }
       if (!q) return true
       return [
         user.name,
@@ -147,7 +161,13 @@ export function UsersPage() {
         .toLowerCase()
         .includes(q)
     })
-  }, [usersSeeded.items, appliedKeyword, status, departmentId])
+  }, [
+    usersSeeded.items,
+    departmentsSeeded.items,
+    appliedKeyword,
+    status,
+    departmentId,
+  ])
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize) || 1)
   const currentPage = Math.min(page, pageCount)
@@ -293,25 +313,6 @@ export function UsersPage() {
               </SelectItem>
             </SelectContent>
           </Select>
-          <Select
-            value={departmentId || '__all__'}
-            onValueChange={(value) => {
-              setDepartmentId(value === '__all__' ? '' : value)
-              setPage(1)
-            }}
-          >
-            <SelectTrigger className='w-[200px]'>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value='__all__'>{t('users.deptAll')}</SelectItem>
-              {departmentsSeeded.items.map((item) => (
-                <SelectItem key={item.id} value={item.id}>
-                  {item.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
           <Button onClick={runQuery}>
             <MaterialIcon name='filter_alt' size={16} />
             {t('users.query')}
@@ -376,6 +377,31 @@ export function UsersPage() {
         error={Boolean(users.error) && !usersSeeded.seeded}
         onRetry={() => void users.refetch()}
       >
+        <div className='grid items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)]'>
+          <SurfaceCard className='flex max-h-[min(70vh,720px)] flex-col p-3 lg:sticky lg:top-4'>
+            <div className='mb-2 flex items-center gap-1.5 px-1'>
+              <MaterialIcon
+                name='account_tree'
+                size={18}
+                className='text-secondary'
+              />
+              <span className='font-body-md-medium text-on-surface'>
+                {t('users.deptTreeTitle', { defaultValue: '组织部门' })}
+              </span>
+            </div>
+            <DepartmentOrgTree
+              departments={departmentsSeeded.items}
+              selectedId={departmentId}
+              onSelect={(id) => {
+                setDepartmentId(id)
+                setPage(1)
+                setSelectedIds([])
+              }}
+              allLabel={t('users.deptAll')}
+              className='min-h-0 flex-1'
+              dense
+            />
+          </SurfaceCard>
         <div className='overflow-hidden rounded-xl border border-border bg-card'>
           <ScrollTable minWidth={1280} className='rounded-none border-0'>
             <thead>
@@ -588,6 +614,7 @@ export function UsersPage() {
               setPage(1)
             }}
           />
+        </div>
         </div>
       </PageStatus>
 

@@ -4,20 +4,20 @@ import { LoaderCircle } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 rounded-lg text-sm font-medium transition-colors select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary/40 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.99]',
+  'inline-flex items-center justify-center gap-2 rounded-lg text-sm font-medium transition-colors select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:pointer-events-none disabled:opacity-50 active:scale-[0.99]',
   {
     variants: {
       variant: {
         default: 'bg-primary text-primary-foreground hover:opacity-90',
-        brand: 'bg-brand text-white hover:opacity-90',
+        brand: 'bg-primary text-primary-foreground hover:opacity-90',
         secondary:
-          'bg-surface-subtle-light text-on-surface hover:bg-surface-container-low',
+          'bg-muted text-foreground hover:bg-accent',
         outline:
-          'border border-border-light bg-surface-container-lowest hover:bg-surface-container-low',
-        ghost: 'hover:bg-surface-container-low',
+          'border border-border bg-background hover:bg-accent hover:text-accent-foreground',
+        ghost: 'hover:bg-accent hover:text-accent-foreground',
         destructive:
           'bg-destructive text-destructive-foreground hover:opacity-90',
-        link: 'text-secondary underline-offset-4 hover:underline',
+        link: 'text-primary underline-offset-4 hover:underline',
       },
       size: {
         default: 'h-9 px-3',

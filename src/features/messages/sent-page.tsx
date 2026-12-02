@@ -8,6 +8,14 @@ import { withSeed } from '@/lib/seeded-list'
 import { cn, formatDateTime } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MarkdownBody } from '@/components/business/markdown-body'
 import { MaterialIcon } from '@/components/business/material-icon'
@@ -72,7 +80,7 @@ const SEED_SENT: InboxMessage[] = [
   {
     id: 'sent-demo-4',
     title: '【基座发布】通用后台管理基座 V1.1.0-RELEASE 正式部署通知',
-    body: '新增多因子认证插件与全站深色主题切换功能，已完成全量回滚测试。请各业务线按契约接入组件目录。',
+    body: '新增多因子认证插件与全站深色主题切换功能，已完成全量回滚测试。请各业务线按契约接入外观主题配置。',
     unread: false,
     createdAt: '2026-11-18T11:00:00+08:00',
     category: 'notice',
@@ -105,8 +113,8 @@ const SEED_SENT: InboxMessage[] = [
   },
   {
     id: 'sent-demo-6',
-    title: '组件目录 v1.1-RELEASE 发布说明',
-    body: '新增流程引擎套件与全局 Agent 抽屉规范，请各业务线按契约接入。详情见系统能力 / 组件目录。',
+    title: '流程中心 v1.1-RELEASE 发布说明',
+    body: '新增流程引擎套件与全局 Agent 抽屉规范，请各业务线按契约接入。详情见流程中心 / 流程模型编排。',
     unread: false,
     createdAt: '2026-11-05T11:30:00+08:00',
     category: 'notice',
@@ -314,7 +322,7 @@ export function SentPage() {
   }
 
   const selectClass =
-    'h-9 appearance-none rounded-lg bg-surface-subtle-light px-3 pr-8 font-body-sm text-on-surface transition-colors hover:bg-surface-container-low focus:outline-none'
+    'h-9 rounded-lg border-0 bg-surface-subtle-light px-3 font-body-sm text-on-surface shadow-none transition-colors hover:bg-surface-container-low'
 
   return (
     <div className='flex flex-col gap-space-lg'>
@@ -406,73 +414,70 @@ export function SentPage() {
           />
         </div>
         <div className='flex w-full flex-wrap items-center gap-space-xs md:w-auto'>
-          <div className='relative'>
-            <select
-              className={selectClass}
-              value={scope}
-              onChange={(event) => {
-                setScope(event.target.value as ScopeFilter)
-                setPage(1)
-              }}
-            >
-              <option value='all'>
-                {t('messages.scopeFilter')}：{t('messages.scopeAll')}
-              </option>
-              <option value='broadcast'>{t('messages.scopeBroadcast')}</option>
-              <option value='dept'>{t('messages.scopeDept')}</option>
-              <option value='position'>{t('messages.scopePosition')}</option>
-              <option value='user'>{t('messages.scopeUser')}</option>
-            </select>
-            <MaterialIcon
-              name='expand_more'
-              size={16}
-              className='pointer-events-none absolute top-2.5 right-2 text-foreground-muted-light'
-            />
-          </div>
-          <div className='relative'>
-            <select
-              className={selectClass}
-              value={type}
-              onChange={(event) => {
-                setType(event.target.value as TypeFilter)
-                setPage(1)
-              }}
-            >
-              <option value='all'>
-                {t('messages.typeFilter')}：{t('messages.typeAll')}
-              </option>
-              <option value='notice'>{t('messages.typeNotice')}</option>
-              <option value='security'>{t('messages.typeSecurity')}</option>
-              <option value='release'>{t('messages.typeRelease')}</option>
-              <option value='todo'>{t('messages.typeTodo')}</option>
-            </select>
-            <MaterialIcon
-              name='expand_more'
-              size={16}
-              className='pointer-events-none absolute top-2.5 right-2 text-foreground-muted-light'
-            />
-          </div>
-          <div className='relative'>
-            <select
-              className={selectClass}
-              value={time}
-              onChange={(event) => {
-                setTime(event.target.value as TimeFilter)
-                setPage(1)
-              }}
-            >
-              <option value='30'>
-                {t('messages.timeFilter')}：{t('messages.time30')}
-              </option>
-              <option value='7'>{t('messages.time7')}</option>
-              <option value='90'>{t('messages.time90')}</option>
-            </select>
-            <MaterialIcon
-              name='calendar_today'
-              size={16}
-              className='pointer-events-none absolute top-2.5 right-2 text-foreground-muted-light'
-            />
-          </div>
+          <Select
+            value={scope}
+            onValueChange={(value) => {
+              setScope(value as ScopeFilter)
+              setPage(1)
+            }}
+          >
+            <SelectTrigger className={selectClass}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent position='popper'>
+              <SelectGroup>
+                <SelectItem value='all'>
+                  {t('messages.scopeFilter')}：{t('messages.scopeAll')}
+                </SelectItem>
+                <SelectItem value='broadcast'>{t('messages.scopeBroadcast')}</SelectItem>
+                <SelectItem value='dept'>{t('messages.scopeDept')}</SelectItem>
+                <SelectItem value='position'>{t('messages.scopePosition')}</SelectItem>
+                <SelectItem value='user'>{t('messages.scopeUser')}</SelectItem>
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          <Select
+            value={type}
+            onValueChange={(value) => {
+              setType(value as TypeFilter)
+              setPage(1)
+            }}
+          >
+            <SelectTrigger className={selectClass}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent position='popper'>
+              <SelectGroup>
+                <SelectItem value='all'>
+                  {t('messages.typeFilter')}：{t('messages.typeAll')}
+                </SelectItem>
+                <SelectItem value='notice'>{t('messages.typeNotice')}</SelectItem>
+                <SelectItem value='security'>{t('messages.typeSecurity')}</SelectItem>
+                <SelectItem value='release'>{t('messages.typeRelease')}</SelectItem>
+                <SelectItem value='todo'>{t('messages.typeTodo')}</SelectItem>
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          <Select
+            value={time}
+            onValueChange={(value) => {
+              setTime(value as TimeFilter)
+              setPage(1)
+            }}
+          >
+            <SelectTrigger className={selectClass}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent position='popper'>
+              <SelectGroup>
+                <SelectItem value='30'>
+                  {t('messages.timeFilter')}：{t('messages.time30')}
+                </SelectItem>
+                <SelectItem value='7'>{t('messages.time7')}</SelectItem>
+                <SelectItem value='90'>{t('messages.time90')}</SelectItem>
+              </SelectGroup>
+            </SelectContent>
+          </Select>
           <button
             type='button'
             title={t('messages.resetFilters')}

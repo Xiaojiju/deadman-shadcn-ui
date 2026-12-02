@@ -1,45 +1,21 @@
+import {
+  paletteById,
+  themePalettes,
+  tokensFromBrand,
+  type ThemeModeTokens,
+} from '@/lib/theme-palettes'
+
 export const APPEARANCE_KEY = 'THEME_CONFIG_V1'
 export const NOTIFICATION_PREFS_KEY = 'NOTIFY_CONFIG_V1'
 const LEGACY_NOTIFICATION_PREFS_KEY = 'NOTIFICATION_PREFS_V1'
 
-export const themePresets = [
-  {
-    id: 'classic-blue',
-    name: '经典蓝',
-    nameEn: 'Classic Blue',
-    color: '#0051d5',
-  },
-  {
-    id: 'indigo',
-    name: '科技深靛',
-    nameEn: 'Tech Indigo',
-    color: '#4F46E5',
-  },
-  {
-    id: 'emerald',
-    name: '祖母绿翠',
-    nameEn: 'Emerald',
-    color: '#059669',
-  },
-  {
-    id: 'violet',
-    name: '极客紫罗兰',
-    nameEn: 'Geek Violet',
-    color: '#7C3AED',
-  },
-  {
-    id: 'amber',
-    name: '活力暖琥珀',
-    nameEn: 'Warm Amber',
-    color: '#D97706',
-  },
-  {
-    id: 'rose',
-    name: '典雅玫瑰',
-    nameEn: 'Elegant Rose',
-    color: '#E11D48',
-  },
-] as const
+/** 外观页可选主题（shadcn Themes 色系）。 */
+export const themePresets = themePalettes.map((item) => ({
+  id: item.id,
+  name: item.name,
+  nameEn: item.nameEn,
+  color: item.color,
+}))
 
 export type ThemePresetId = (typeof themePresets)[number]['id'] | 'custom'
 export type ColorMode = 'light' | 'dark' | 'system'
@@ -66,8 +42,8 @@ export interface NotificationPrefs {
 
 export const defaultAppearance: AppearanceConfig = {
   mode: 'light',
-  preset: 'classic-blue',
-  brandColor: '#0051d5',
+  preset: 'blue',
+  brandColor: '#2563eb',
   locale: 'zh-CN',
   density: 'comfortable',
   cornerRadius: 8,
@@ -81,9 +57,27 @@ export const defaultNotificationPrefs: NotificationPrefs = {
   workflow: true,
 }
 
+/** 旧版 preset id → 新版 shadcn 主题 id。 */
+const LEGACY_PRESET_MAP: Record<string, ThemePresetId> = {
+  'classic-blue': 'blue',
+  indigo: 'violet',
+  emerald: 'green',
+  amber: 'orange',
+  obsidian: 'slate',
+}
+
 export function normalizeHex(value: string) {
   const hex = value.trim()
   return /^#[0-9A-Fa-f]{6}$/.test(hex) ? hex.toLowerCase() : null
+}
+
+function normalizePreset(raw?: string): ThemePresetId {
+  if (!raw) return defaultAppearance.preset
+  if (raw === 'custom') return 'custom'
+  if (themePresets.some((item) => item.id === raw)) {
+    return raw as ThemePresetId
+  }
+  return LEGACY_PRESET_MAP[raw] ?? defaultAppearance.preset
 }
 
 export function readAppearance(): AppearanceConfig {
@@ -91,19 +85,20 @@ export function readAppearance(): AppearanceConfig {
     const raw = JSON.parse(
       localStorage.getItem(APPEARANCE_KEY) ?? 'null'
     ) as Partial<AppearanceConfig>
+    const preset = normalizePreset(raw?.preset)
     const brand = raw?.brandColor ? normalizeHex(raw.brandColor) : null
-    const preset = themePresets.some((item) => item.id === raw?.preset)
-      ? (raw.preset as ThemePresetId)
-      : raw?.preset === 'custom'
-        ? 'custom'
-        : defaultAppearance.preset
+    const presetColor =
+      themePresets.find((item) => item.id === preset)?.color ??
+      defaultAppearance.brandColor
     return {
       mode:
         raw?.mode === 'dark' || raw?.mode === 'system' || raw?.mode === 'light'
           ? raw.mode
           : defaultAppearance.mode,
       preset,
-      brandColor: brand ?? defaultAppearance.brandColor,
+      brandColor:
+        brand ??
+        (preset === 'custom' ? defaultAppearance.brandColor : presetColor),
       locale: raw?.locale === 'en' ? 'en' : 'zh-CN',
       density: raw?.density === 'compact' ? 'compact' : 'comfortable',
       cornerRadius:
@@ -195,15 +190,44 @@ export function resolvedMode(mode: ColorMode) {
     : 'light'
 }
 
+function resolveTokens(config: AppearanceConfig): ThemeModeTokens {
+  const theme = resolvedMode(config.mode)
+  const palette = paletteById(config.preset)
+  if (palette) {
+    return theme === 'dark' ? palette.dark : palette.light
+  }
+  const brand =
+    normalizeHex(config.brandColor) ?? defaultAppearance.brandColor
+  return tokensFromBrand(brand, theme)
+}
+
+function applyTokens(root: HTMLElement, tokens: ThemeModeTokens) {
+  root.style.setProperty('--primary', tokens.primary)
+  root.style.setProperty('--primary-foreground', tokens.primaryForeground)
+  root.style.setProperty('--secondary', tokens.secondary)
+  root.style.setProperty('--secondary-foreground', tokens.secondaryForeground)
+  root.style.setProperty('--accent', tokens.accent)
+  root.style.setProperty('--accent-foreground', tokens.accentForeground)
+  root.style.setProperty('--muted', tokens.muted)
+  root.style.setProperty('--muted-foreground', tokens.mutedForeground)
+  root.style.setProperty('--ring', tokens.ring)
+  root.style.setProperty('--brand', tokens.brand)
+  root.style.setProperty('--secondary-fixed', tokens.secondaryFixed)
+  root.style.setProperty('--on-secondary-fixed', tokens.onSecondaryFixed)
+  root.style.setProperty('--primary-container', tokens.primaryContainer)
+  root.style.setProperty('--on-primary-container', tokens.onPrimaryContainer)
+  root.style.setProperty('--on-primary', tokens.primaryForeground)
+  // 兼容设计稿里大量使用 secondary 作为「品牌强调色」的场景：
+  // 浅色模式下 secondary 是灰底，强调色走 brand/primary；
+  // 同时把 surface-tint 对齐品牌色，便于图标底等。
+  root.style.setProperty('--surface-tint', tokens.brand)
+}
+
 export function applyAppearance(config: AppearanceConfig) {
   const root = document.documentElement
   const theme = resolvedMode(config.mode)
   root.classList.toggle('dark', theme === 'dark')
-  // Brand must be a valid CSS color (hex). HSL component strings break bg-brand/text-brand.
-  root.style.setProperty(
-    '--brand',
-    normalizeHex(config.brandColor) ?? defaultAppearance.brandColor
-  )
+  applyTokens(root, resolveTokens(config))
   root.style.setProperty('--radius', `${config.cornerRadius}px`)
   root.dataset.density = config.density
   root.lang = config.locale === 'en' ? 'en' : 'zh-CN'

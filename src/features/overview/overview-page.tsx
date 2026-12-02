@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { useInstalledComponents } from '@/api/components'
+import { tasksApi } from '@/api/process'
 import { departmentsApi, profileApi, rolesApi, usersApi } from '@/api/system'
 import {
   SEED_DEPARTMENTS,
@@ -90,7 +90,10 @@ export function OverviewPage() {
     queryFn: departmentsApi.list,
   })
   const roles = useQuery({ queryKey: ['roles'], queryFn: rolesApi.list })
-  const components = useInstalledComponents()
+  const processPending = useQuery({
+    queryKey: ['process-tasks', 'PENDING', 'overview'],
+    queryFn: () => tasksApi.mine({ status: 'PENDING', current: 1, size: 1 }),
+  })
 
   const usersSeeded = withSeed(users.data, SEED_USERS, {
     error: users.error,
@@ -113,7 +116,8 @@ export function OverviewPage() {
   const roleCount = rolesSeeded.items.length
   const builtin = rolesSeeded.items.filter((role) => role.systemBuiltin).length
   const custom = rolesSeeded.items.filter((role) => !role.systemBuiltin).length
-  const componentCount = components.data?.length ?? 36
+  const processTodoCount = Number(processPending.data?.total ?? 0)
+  const processUrgentCount = 0
   const todos = SEED_OVERVIEW_TODOS
   const audits = SEED_OVERVIEW_AUDITS
   const anySeeded =
@@ -165,7 +169,6 @@ export function OverviewPage() {
                 void users.refetch()
                 void departments.refetch()
                 void roles.refetch()
-                void components.refetch()
               }}
             >
               <MaterialIcon name='sync' size={16} />
@@ -256,15 +259,20 @@ export function OverviewPage() {
           meta='RBAC'
         />
         <StatCard
-          title={t('overview.components')}
-          glyph='view_in_ar'
-          value={componentCount.toLocaleString()}
+          title={t('overview.processTodos')}
+          glyph='pending_actions'
+          value={processTodoCount.toLocaleString()}
           unit='个'
+          chips={
+            <span className='rounded-full bg-status-destructive-bg-light px-2 py-0.5 font-label-sm text-status-destructive'>
+              {t('overview.processUrgent', { count: processUrgentCount })}
+            </span>
+          }
           footer={{
-            to: '/system/components',
-            label: t('overview.viewComponents'),
+            to: '/process/tasks',
+            label: t('overview.viewProcessTodos'),
           }}
-          meta='Ready'
+          meta='BPM'
         />
       </div>
 

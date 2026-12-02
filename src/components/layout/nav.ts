@@ -109,17 +109,6 @@ export const navGroups: NavGroup[] = [
       },
     ],
   },
-  {
-    id: 'capability',
-    labelKey: 'nav.capability',
-    items: [
-      {
-        to: '/system/components',
-        labelKey: 'nav.components',
-        glyph: 'view_in_ar',
-      },
-    ],
-  },
 ]
 
 export const settingsNav: NavItem[] = [
@@ -205,15 +194,12 @@ export function crumbsFor(
                 ? 'nav.permissions'
                 : leaf === 'dictionaries'
                   ? 'nav.dictionaries'
-                  : leaf === 'components'
-                    ? 'nav.components'
-                    : leaf === 'audit'
-                      ? 'nav.audit'
-                      : 'nav.system'
-    const group = leaf === 'components' ? 'nav.capability' : 'nav.system'
+                  : leaf === 'audit'
+                    ? 'nav.audit'
+                    : 'nav.system'
     return [
       { labelKey: 'nav.workbench', to: '/overview' },
-      { labelKey: group },
+      { labelKey: 'nav.system' },
       { labelKey: key },
     ]
   }

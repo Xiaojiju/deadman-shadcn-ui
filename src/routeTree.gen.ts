@@ -31,7 +31,6 @@ import { Route as AppSettingsAppearanceRouteImport } from './routes/_app/setting
 import { Route as AppSettingsNotificationsRouteImport } from './routes/_app/settings/notifications'
 import { Route as AppSettingsPasswordRouteImport } from './routes/_app/settings/password'
 import { Route as AppSystemAuditRouteImport } from './routes/_app/system/audit'
-import { Route as AppSystemComponentsRouteImport } from './routes/_app/system/components'
 import { Route as AppSystemDepartmentsRouteImport } from './routes/_app/system/departments'
 import { Route as AppSystemDictionariesRouteImport } from './routes/_app/system/dictionaries'
 import { Route as AppSystemPermissionsRouteImport } from './routes/_app/system/permissions'
@@ -150,11 +149,6 @@ const AppSystemAuditRoute = AppSystemAuditRouteImport.update({
   path: '/system/audit',
   getParentRoute: () => AppRoute,
 } as any)
-const AppSystemComponentsRoute = AppSystemComponentsRouteImport.update({
-  id: '/system/components',
-  path: '/system/components',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppSystemDepartmentsRoute = AppSystemDepartmentsRouteImport.update({
   id: '/system/departments',
   path: '/system/departments',
@@ -211,7 +205,6 @@ export interface FileRoutesByFullPath {
   '/settings/notifications': typeof AppSettingsNotificationsRoute
   '/settings/password': typeof AppSettingsPasswordRoute
   '/system/audit': typeof AppSystemAuditRoute
-  '/system/components': typeof AppSystemComponentsRoute
   '/system/departments': typeof AppSystemDepartmentsRoute
   '/system/dictionaries': typeof AppSystemDictionariesRoute
   '/system/permissions': typeof AppSystemPermissionsRoute
@@ -241,7 +234,6 @@ export interface FileRoutesByTo {
   '/settings/notifications': typeof AppSettingsNotificationsRoute
   '/settings/password': typeof AppSettingsPasswordRoute
   '/system/audit': typeof AppSystemAuditRoute
-  '/system/components': typeof AppSystemComponentsRoute
   '/system/departments': typeof AppSystemDepartmentsRoute
   '/system/dictionaries': typeof AppSystemDictionariesRoute
   '/system/permissions': typeof AppSystemPermissionsRoute
@@ -274,7 +266,6 @@ export interface FileRoutesById {
   '/_app/settings/notifications': typeof AppSettingsNotificationsRoute
   '/_app/settings/password': typeof AppSettingsPasswordRoute
   '/_app/system/audit': typeof AppSystemAuditRoute
-  '/_app/system/components': typeof AppSystemComponentsRoute
   '/_app/system/departments': typeof AppSystemDepartmentsRoute
   '/_app/system/dictionaries': typeof AppSystemDictionariesRoute
   '/_app/system/permissions': typeof AppSystemPermissionsRoute
@@ -307,7 +298,6 @@ export interface FileRouteTypes {
     | '/settings/notifications'
     | '/settings/password'
     | '/system/audit'
-    | '/system/components'
     | '/system/departments'
     | '/system/dictionaries'
     | '/system/permissions'
@@ -337,7 +327,6 @@ export interface FileRouteTypes {
     | '/settings/notifications'
     | '/settings/password'
     | '/system/audit'
-    | '/system/components'
     | '/system/departments'
     | '/system/dictionaries'
     | '/system/permissions'
@@ -369,7 +358,6 @@ export interface FileRouteTypes {
     | '/_app/settings/notifications'
     | '/_app/settings/password'
     | '/_app/system/audit'
-    | '/_app/system/components'
     | '/_app/system/departments'
     | '/_app/system/dictionaries'
     | '/_app/system/permissions'
@@ -543,13 +531,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSystemAuditRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/system/components': {
-      id: '/_app/system/components'
-      path: '/system/components'
-      fullPath: '/system/components'
-      preLoaderRoute: typeof AppSystemComponentsRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/system/departments': {
       id: '/_app/system/departments'
       path: '/system/departments'
@@ -635,7 +616,6 @@ interface AppRouteChildren {
   AppProcessModelsRoute: typeof AppProcessModelsRoute
   AppProcessTasksRoute: typeof AppProcessTasksRoute
   AppSystemAuditRoute: typeof AppSystemAuditRoute
-  AppSystemComponentsRoute: typeof AppSystemComponentsRoute
   AppSystemDepartmentsRoute: typeof AppSystemDepartmentsRoute
   AppSystemDictionariesRoute: typeof AppSystemDictionariesRoute
   AppSystemPermissionsRoute: typeof AppSystemPermissionsRoute
@@ -661,7 +641,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppProcessModelsRoute: AppProcessModelsRoute,
   AppProcessTasksRoute: AppProcessTasksRoute,
   AppSystemAuditRoute: AppSystemAuditRoute,
-  AppSystemComponentsRoute: AppSystemComponentsRoute,
   AppSystemDepartmentsRoute: AppSystemDepartmentsRoute,
   AppSystemDictionariesRoute: AppSystemDictionariesRoute,
   AppSystemPermissionsRoute: AppSystemPermissionsRoute,

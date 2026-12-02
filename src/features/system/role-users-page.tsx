@@ -12,9 +12,24 @@ import {
 import { cn } from '@/lib/utils'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { Forbidden, PageStatus } from '@/components/business/page-state'
+import {
+  ScrollTable,
+  StickyActionTd,
+  StickyActionTh,
+  TableTd,
+  TableTh,
+} from '@/components/business/scroll-table'
 import { UserIdentity } from '@/components/business/user-identity'
 import { RoleAssignUsersDialog } from '@/features/system/role-assign-users-dialog'
 
@@ -297,51 +312,47 @@ export function RoleUsersPage() {
                 className='h-9 border-0 bg-surface-container-lowest pl-9 shadow-sm focus-visible:ring-0'
               />
             </div>
-            <div className='relative'>
-              <select
-                className='h-9 cursor-pointer appearance-none rounded-lg bg-surface-container-lowest pl-3 pr-8 font-body-md text-body-md text-on-surface shadow-sm outline-none'
-                value={deptFilter}
-                onChange={(event) => {
-                  setDeptFilter(event.target.value)
-                  setPage(1)
-                }}
-              >
-                <option value='all'>{t('roles.assignDeptAll')}</option>
-                {deptOptions.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))}
-              </select>
-              <MaterialIcon
-                name='expand_more'
-                size={18}
-                className='pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-foreground-muted-light'
-              />
-            </div>
-            <div className='relative'>
-              <select
-                className='h-9 cursor-pointer appearance-none rounded-lg bg-surface-container-lowest pl-3 pr-8 font-body-md text-body-md text-on-surface shadow-sm outline-none'
-                value={statusFilter}
-                onChange={(event) => {
-                  setStatusFilter(
-                    event.target.value as 'all' | 'active' | 'disabled'
-                  )
-                  setPage(1)
-                }}
-              >
-                <option value='all'>{t('roles.membersStatusAll')}</option>
-                <option value='active'>{t('roles.membersStatusActive')}</option>
-                <option value='disabled'>
-                  {t('roles.membersStatusDisabled')}
-                </option>
-              </select>
-              <MaterialIcon
-                name='expand_more'
-                size={18}
-                className='pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-foreground-muted-light'
-              />
-            </div>
+            <Select
+              value={deptFilter}
+              onValueChange={(value) => {
+                setDeptFilter(value)
+                setPage(1)
+              }}
+            >
+              <SelectTrigger className='h-9 cursor-pointer rounded-lg border-0 bg-surface-container-lowest px-3 font-body-md text-body-md text-on-surface shadow-sm'>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position='popper'>
+                <SelectGroup>
+                  <SelectItem value='all'>{t('roles.assignDeptAll')}</SelectItem>
+                  {deptOptions.map((name) => (
+                    <SelectItem key={name} value={name}>
+                      {name}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+            <Select
+              value={statusFilter}
+              onValueChange={(value) => {
+                setStatusFilter(value as 'all' | 'active' | 'disabled')
+                setPage(1)
+              }}
+            >
+              <SelectTrigger className='h-9 cursor-pointer rounded-lg border-0 bg-surface-container-lowest px-3 font-body-md text-body-md text-on-surface shadow-sm'>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position='popper'>
+                <SelectGroup>
+                  <SelectItem value='all'>{t('roles.membersStatusAll')}</SelectItem>
+                  <SelectItem value='active'>{t('roles.membersStatusActive')}</SelectItem>
+                  <SelectItem value='disabled'>
+                    {t('roles.membersStatusDisabled')}
+                  </SelectItem>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
           </div>
           <div className='flex shrink-0 items-center gap-space-sm'>
             <button
@@ -374,11 +385,10 @@ export function RoleUsersPage() {
         </section>
 
         <section className='overflow-hidden rounded-xl bg-surface-container-lowest shadow-sm'>
-          <div className='overflow-x-auto'>
-            <table className='w-full border-collapse text-left'>
+          <ScrollTable minWidth={960} className='rounded-none border-0'>
               <thead>
-                <tr className='h-10 bg-surface-muted-light'>
-                  <th className='w-12 px-space-md py-2'>
+                <tr>
+                  <TableTh className='w-12'>
                     <Checkbox
                       checked={
                         allPageChecked
@@ -405,28 +415,19 @@ export function RoleUsersPage() {
                         }
                       }}
                     />
-                  </th>
-                  <th
-                    colSpan={2}
-                    className='px-space-md py-2 font-label-sm text-label-sm uppercase tracking-wider text-foreground-muted-light'
-                  >
-                    {t('roles.membersColUser')}
-                  </th>
-                  <th className='px-space-md py-2 font-label-sm text-label-sm uppercase tracking-wider text-foreground-muted-light'>
-                    {t('roles.membersColStatus')}
-                  </th>
-                  <th className='px-space-md py-2 font-label-sm text-label-sm uppercase tracking-wider text-foreground-muted-light'>
-                    {t('roles.membersColAssigned')}
-                  </th>
-                  <th className='px-space-md py-2 text-right font-label-sm text-label-sm uppercase tracking-wider text-foreground-muted-light'>
+                  </TableTh>
+                  <TableTh>{t('roles.membersColUser')}</TableTh>
+                  <TableTh>{t('roles.membersColStatus')}</TableTh>
+                  <TableTh>{t('roles.membersColAssigned')}</TableTh>
+                  <StickyActionTh className='text-right'>
                     {t('roles.membersColActions')}
-                  </th>
+                  </StickyActionTh>
                 </tr>
               </thead>
               <tbody>
                 {pageRows.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className='px-space-md py-10'>
+                    <td colSpan={5} className='px-space-md py-10'>
                       <EmptyPanel
                         dense
                         title={t('common.empty')}
@@ -442,7 +443,7 @@ export function RoleUsersPage() {
                         key={row.userId}
                         className='h-16 transition-colors hover:bg-surface-muted-light/70'
                       >
-                        <td className='px-space-md py-3'>
+                        <TableTd>
                           <Checkbox
                             checked={checked}
                             onCheckedChange={(value) =>
@@ -453,8 +454,8 @@ export function RoleUsersPage() {
                               )
                             }
                           />
-                        </td>
-                        <td className='px-space-md py-3' colSpan={2}>
+                        </TableTd>
+                        <TableTd>
                           <UserIdentity
                             size='lg'
                             user={{
@@ -468,8 +469,8 @@ export function RoleUsersPage() {
                             showUsername
                             emptyMeta={t('common.dash')}
                           />
-                        </td>
-                        <td className='px-space-md py-3'>
+                        </TableTd>
+                        <TableTd>
                           {row.status === 1 ? (
                             <span className='inline-flex items-center rounded-md bg-status-success-bg-light px-2 py-0.5 font-label-sm text-label-sm text-status-success'>
                               {t('roles.membersStatusActive')}
@@ -479,15 +480,15 @@ export function RoleUsersPage() {
                               {t('roles.membersStatusDisabled')}
                             </span>
                           )}
-                        </td>
-                        <td className='px-space-md py-3'>
+                        </TableTd>
+                        <TableTd>
                           <span className='font-code-sm text-code-sm text-foreground-muted-light'>
                             {formatAssigned(row.assignedAt)}
                             {' · '}
                             {row.assignedBy || '—'}
                           </span>
-                        </td>
-                        <td className='px-space-md py-3 text-right'>
+                        </TableTd>
+                        <StickyActionTd className='text-right'>
                           <button
                             type='button'
                             className='cursor-pointer font-body-sm text-body-sm text-status-destructive hover:underline'
@@ -496,14 +497,13 @@ export function RoleUsersPage() {
                           >
                             {t('roles.membersRemoveOne')}
                           </button>
-                        </td>
+                        </StickyActionTd>
                       </tr>
                     )
                   })
                 )}
               </tbody>
-            </table>
-          </div>
+          </ScrollTable>
         </section>
 
         <section className='flex flex-col gap-space-md'>

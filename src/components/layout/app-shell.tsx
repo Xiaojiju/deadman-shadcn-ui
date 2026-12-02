@@ -323,7 +323,7 @@ export function AppShell() {
       {!agentOpen ? (
         <button
           type='button'
-          className='fixed right-6 bottom-6 z-50 flex h-12 w-12 items-center justify-center rounded-full bg-[#0051d5] text-white shadow-[0_8px_24px_rgba(0,81,213,0.35)] hover:opacity-90'
+          className='fixed right-6 bottom-6 z-50 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_8px_24px_color-mix(in_oklab,var(--primary)_35%,transparent)] hover:opacity-90'
           onClick={() => setAgentOpen(true)}
           aria-label={t('header.agent')}
         >

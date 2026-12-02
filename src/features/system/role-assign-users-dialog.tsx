@@ -15,6 +15,14 @@ import { withSeed } from '@/lib/seeded-list'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { DemoMark } from '@/components/business/demo-mark'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
@@ -289,25 +297,21 @@ export function RoleAssignUsersDialog({
                     className='h-9 border-0 bg-surface-container-lowest pl-8 font-body-sm text-body-sm shadow-none focus-visible:ring-2 focus-visible:ring-secondary/20'
                   />
                 </div>
-                <div className='relative flex items-center'>
-                  <select
-                    className='h-9 w-full cursor-pointer appearance-none rounded-lg bg-surface-container-lowest pl-2.5 pr-7 font-body-sm text-body-sm text-on-surface outline-none focus:ring-2 focus:ring-secondary/20'
-                    value={deptFilter}
-                    onChange={(event) => setDeptFilter(event.target.value)}
-                  >
-                    <option value='__all__'>{t('roles.assignDeptAll')}</option>
-                    {(departments.data ?? []).map((dept) => (
-                      <option key={dept.id} value={dept.id}>
-                        {dept.name}
-                      </option>
-                    ))}
-                  </select>
-                  <MaterialIcon
-                    name='expand_more'
-                    size={16}
-                    className='pointer-events-none absolute right-2 text-foreground-muted-light'
-                  />
-                </div>
+                <Select value={deptFilter} onValueChange={setDeptFilter}>
+                  <SelectTrigger className='h-9 w-full cursor-pointer rounded-lg border-0 bg-surface-container-lowest px-2.5 font-body-sm text-body-sm text-on-surface shadow-none focus:ring-2 focus:ring-secondary/20'>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent position='popper'>
+                    <SelectGroup>
+                      <SelectItem value='__all__'>{t('roles.assignDeptAll')}</SelectItem>
+                      {(departments.data ?? []).map((dept) => (
+                        <SelectItem key={dept.id} value={dept.id}>
+                          {dept.name}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
               </div>
               {usersSeeded.seeded ? (
                 <div className='flex items-center gap-2 font-label-sm text-foreground-muted-light'>

@@ -7,11 +7,12 @@ import { Button } from '@/components/ui/button'
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Sheet } from '@/components/ui/sheet'
+import { Switch } from '@/components/ui/switch'
 import { DemoMark } from '@/components/business/demo-mark'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
@@ -36,6 +37,11 @@ type Policy = {
   siem: boolean
 }
 
+const DIRECTORIES = Array.from(new Set(DEMO_FILES.map((file) => file.path)))
+
+/** L3 卡片上的部门胶囊，与设计稿一致，仅作本地展示。 */
+const L3_DEPARTMENTS = ['技术研发部', '架构评审委员会']
+
 const LEVELS: { id: LevelFilter; label: string; count: string }[] = [
   { id: 'all', label: '全部层级', count: '3,842' },
   { id: 'L1', label: '公开阅读 (L1)', count: '1,420' },
@@ -51,7 +57,7 @@ const EXT_OPTIONS: { id: ExtFilter; label: string }[] = [
   { id: 'docx', label: 'Word' },
   { id: 'png', label: '图片' },
   { id: 'xlsx', label: 'Excel' },
-  { id: 'md', label: 'Markdown' },
+  { id: 'zip', label: '压缩包' },
 ]
 
 const LEVEL_BADGE: Record<
@@ -99,15 +105,15 @@ const EXT_ICON: Record<DemoFile['ext'], { icon: string; className: string }> = {
     className: 'bg-status-info-bg-light text-status-info',
   },
   png: {
-    icon: 'image',
+    icon: 'schema',
     className: 'bg-surface-container-low text-secondary',
   },
   xlsx: {
     icon: 'table_chart',
     className: 'bg-status-success-bg-light text-status-success',
   },
-  md: {
-    icon: 'article',
+  zip: {
+    icon: 'folder_zip',
     className: 'bg-surface-subtle-light text-foreground-muted-light',
   },
 }
@@ -148,7 +154,7 @@ const ACCESS_LEVELS: {
   {
     id: 'L5',
     title: 'L5 - 核心绝密/带工作流审批',
-    body: '严禁批量导出。每次调阅必须发起在线审批，审批通过后由 KMS 分发 2 小时临时动态令牌，调阅全程受安全水印审计。',
+    body: '严禁批量导出。每次调阅必须发起在线审批，审批通过后由 KMS 分发临时动态令牌，调阅全程受安全水印审计。',
   },
 ]
 
@@ -174,6 +180,7 @@ const DEFENSES: {
   },
 ]
 
+/** 密级越高，默认打开的主动防御越多；L5 三条全开，对齐设计稿初态。 */
 function defaultPolicy(level: Level): Policy {
   return {
     level,
@@ -193,17 +200,24 @@ function chipClass(id: LevelFilter, active: boolean) {
   return 'bg-surface-subtle-light text-on-surface-variant hover:bg-surface-container-low'
 }
 
+function glyphOf(file: DemoFile) {
+  const base = EXT_ICON[file.ext]
+  return { icon: file.glyph ?? base.icon, className: base.className }
+}
+
 export function FilesPage() {
   const { t } = useTranslation()
+  const initial = DEMO_FILES[0]
   const [view, setView] = useState<'list' | 'grid'>('list')
   const [level, setLevel] = useState<LevelFilter>('all')
   const [ext, setExt] = useState<ExtFilter>('all')
+  const [directory, setDirectory] = useState('all')
   const [keyword, setKeyword] = useState('')
   const [policies, setPolicies] = useState<Record<string, Policy>>({})
-  const [selectedId, setSelectedId] = useState('')
-  const [policyOpen, setPolicyOpen] = useState(false)
-  const [checked, setChecked] = useState<string[]>([])
-  const [draft, setDraft] = useState<Policy>(() => defaultPolicy('L1'))
+  const [selectedId, setSelectedId] = useState(initial.id)
+  const [policyOpen, setPolicyOpen] = useState(true)
+  const [checked, setChecked] = useState<string[]>([initial.id])
+  const [draft, setDraft] = useState<Policy>(() => defaultPolicy(initial.level))
 
   const visible = useMemo(() => {
     const query = keyword.trim().toLowerCase()
@@ -211,12 +225,13 @@ export function FilesPage() {
       const current = policies[file.id]?.level ?? file.level
       if (level !== 'all' && current !== level) return false
       if (ext !== 'all' && file.ext !== ext) return false
+      if (directory !== 'all' && file.path !== directory) return false
       if (!query) return true
       const hay =
-        `${file.name} ${file.ext} ${file.owner} ${file.path}`.toLowerCase()
+        `${file.name} ${file.ext} ${file.owner} ${file.creator} ${file.path} ${file.hint}`.toLowerCase()
       return hay.includes(query)
     })
-  }, [ext, keyword, level, policies])
+  }, [directory, ext, keyword, level, policies])
 
   const selected = DEMO_FILES.find((file) => file.id === selectedId)
   const allChecked =
@@ -226,13 +241,26 @@ export function FilesPage() {
     return policies[file.id]?.level ?? file.level
   }
 
-  function selectFile(file: DemoFile, openPolicy = true) {
+  function badgeOf(file: DemoFile) {
+    const current = levelOf(file)
+    const badge = LEVEL_BADGE[current]
+    const label =
+      current === file.level && file.levelLabel ? file.levelLabel : badge.label
+    return { ...badge, label }
+  }
+
+  function savedPolicy(file: DemoFile) {
+    return policies[file.id] ?? defaultPolicy(file.level)
+  }
+
+  function selectFile(file: DemoFile) {
     setSelectedId(file.id)
     setDraft(policies[file.id] ?? defaultPolicy(file.level))
-    if (openPolicy) setPolicyOpen(true)
+    setPolicyOpen(true)
   }
 
   function closePolicy() {
+    if (selected) setDraft(savedPolicy(selected))
     setPolicyOpen(false)
   }
 
@@ -255,7 +283,7 @@ export function FilesPage() {
   }
 
   return (
-    <div className='space-y-space-lg'>
+    <div className='flex flex-col gap-space-lg'>
       <PageHeader
         title={t('files.title')}
         status={<DemoMark />}
@@ -337,7 +365,7 @@ export function FilesPage() {
               </span>
             </div>
             <p className='mt-space-sm flex items-center gap-1 font-label-sm text-foreground-muted-light'>
-              <span className='h-1.5 w-1.5 rounded-full bg-status-warning' />
+              <span className='size-1.5 rounded-full bg-status-warning' />
               {t('files.controlledHint')}
             </p>
           </div>
@@ -365,7 +393,7 @@ export function FilesPage() {
         </SurfaceCard>
       </div>
 
-      <SurfaceCard className='space-y-space-md border border-border-light/80 p-space-md'>
+      <SurfaceCard className='flex flex-col gap-space-md border border-border-light/80 p-space-md'>
         <div className='flex flex-col items-stretch justify-between gap-space-md lg:flex-row lg:items-center'>
           <div className='flex flex-1 flex-wrap items-center gap-space-sm'>
             <div className='relative max-w-md min-w-[220px] flex-1'>
@@ -384,45 +412,46 @@ export function FilesPage() {
                 ⌘K
               </kbd>
             </div>
-            <label className='inline-flex h-9 items-center gap-1.5 rounded-lg border border-border-light bg-surface-container-lowest px-3 font-body-sm'>
-              <span className='text-foreground-muted-light'>
-                {t('files.type')}:
-              </span>
-              <Select
-                value={ext}
-                onValueChange={(value) => setExt(value as ExtFilter)}
-              >
-                <SelectTrigger className='h-8 w-[120px] border-0 bg-transparent shadow-none'>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
+            <Select
+              value={ext}
+              onValueChange={(value) => setExt(value as ExtFilter)}
+            >
+              <SelectTrigger className='h-9 w-auto border-border-light bg-surface-container-lowest font-body-sm shadow-none'>
+                <span className='text-foreground-muted-light'>
+                  {t('files.type')}:
+                </span>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position='popper'>
+                <SelectGroup>
                   {EXT_OPTIONS.map((option) => (
                     <SelectItem key={option.id} value={option.id}>
-                      {option.id === 'all'
-                        ? t('files.allFormats')
-                        : option.label}
+                      {option.id === 'all' ? t('files.allFormats') : option.label}
                     </SelectItem>
                   ))}
-                </SelectContent>
-              </Select>
-            </label>
-            <button
-              type='button'
-              onClick={unsupported}
-              className='inline-flex h-9 items-center gap-1.5 rounded-lg border border-border-light bg-surface-container-lowest px-3 font-body-sm text-on-surface hover:bg-surface-subtle-light'
-            >
-              <MaterialIcon
-                name='account_tree'
-                size={16}
-                className='text-foreground-muted-light'
-              />
-              {t('files.root')}
-              <MaterialIcon
-                name='arrow_drop_down'
-                size={16}
-                className='text-foreground-muted-light'
-              />
-            </button>
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+            <Select value={directory} onValueChange={setDirectory}>
+              <SelectTrigger className='h-9 w-auto max-w-[280px] border-border-light bg-surface-container-lowest font-body-sm shadow-none'>
+                <MaterialIcon
+                  name='account_tree'
+                  size={16}
+                  className='text-foreground-muted-light'
+                />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent position='popper'>
+                <SelectGroup>
+                  <SelectItem value='all'>{t('files.root')}</SelectItem>
+                  {DIRECTORIES.map((path) => (
+                    <SelectItem key={path} value={path}>
+                      {path}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
           </div>
           <div className='flex items-center gap-space-sm self-end lg:self-auto'>
             <div className='flex items-center rounded-lg border border-border-light bg-surface-subtle-light p-0.5'>
@@ -457,7 +486,7 @@ export function FilesPage() {
               type='button'
               title={t('common.refresh')}
               onClick={() => toast('已刷新本地演示列表')}
-              className='flex h-9 w-9 items-center justify-center rounded-lg border border-border-light text-foreground-muted-light hover:bg-surface-subtle-light hover:text-on-surface'
+              className='flex size-9 items-center justify-center rounded-lg border border-border-light text-foreground-muted-light hover:bg-surface-subtle-light hover:text-on-surface'
             >
               <MaterialIcon name='refresh' size={18} />
             </button>
@@ -484,154 +513,165 @@ export function FilesPage() {
         </div>
       </SurfaceCard>
 
-      <SurfaceCard className='w-full overflow-hidden border border-border-light/80'>
+      {/* 主从布局：列表选中资产后，右侧就地编辑策略，不弹出抽屉、不请求接口 */}
+      <div className='flex flex-col items-start gap-space-lg xl:flex-row'>
+        <SurfaceCard className='w-full min-w-0 flex-1 overflow-hidden border border-border-light/80'>
           {view === 'list' ? (
-            <ScrollTable minWidth={1100} className='rounded-none border-0'>
-                <thead>
+            <ScrollTable minWidth={860} className='rounded-none border-0'>
+              <thead>
+                <tr>
+                  <TableTh className='w-10'>
+                    <input
+                      type='checkbox'
+                      checked={allChecked}
+                      onChange={toggleAll}
+                      aria-label={t('common.all')}
+                      className='accent-secondary'
+                    />
+                  </TableTh>
+                  <TableTh>{t('files.name')}</TableTh>
+                  <TableTh className='hidden md:table-cell'>
+                    {t('files.path')}
+                  </TableTh>
+                  <TableTh className='text-right'>{t('files.size')}</TableTh>
+                  <TableTh>{t('files.levels')}</TableTh>
+                  <TableTh className='hidden lg:table-cell'>
+                    {t('files.modifier')}
+                  </TableTh>
+                  <StickyActionTh className='text-right'>
+                    {t('common.actions')}
+                  </StickyActionTh>
+                </tr>
+              </thead>
+              <tbody className='font-body-sm'>
+                {visible.length === 0 ? (
                   <tr>
-                    <TableTh className='w-10'>
-                      <input
-                        type='checkbox'
-                        checked={allChecked}
-                        onChange={toggleAll}
-                        aria-label={t('common.all')}
-                        className='accent-secondary'
+                    <td colSpan={7}>
+                      <EmptyPanel
+                        icon='folder_off'
+                        title={t('common.empty')}
+                        description={t('files.emptyFiles')}
                       />
-                    </TableTh>
-                    <TableTh>{t('files.name')}</TableTh>
-                    <TableTh>{t('files.path')}</TableTh>
-                    <TableTh className='text-right'>{t('files.size')}</TableTh>
-                    <TableTh>{t('files.levels')}</TableTh>
-                    <TableTh>{t('files.modifier')}</TableTh>
-                    <StickyActionTh>{t('common.actions')}</StickyActionTh>
+                    </td>
                   </tr>
-                </thead>
-                <tbody className='font-body-sm'>
-                  {visible.length === 0 ? (
-                    <tr>
-                      <td colSpan={7}>
-                        <EmptyPanel
-                          icon='folder_off'
-                          title={t('common.empty')}
-                          description={t('files.emptyFiles')}
-                        />
-                      </td>
-                    </tr>
-                  ) : (
-                    visible.map((file) => {
-                      const badge = LEVEL_BADGE[levelOf(file)]
-                      const glyph = EXT_ICON[file.ext]
-                      const active = file.id === selectedId && policyOpen
-                      return (
-                        <tr
-                          key={file.id}
-                          onClick={() => selectFile(file)}
-                          className={cn(
-                            'cursor-pointer transition-colors',
-                            active
-                              ? 'bg-surface-container-high/60'
-                              : 'hover:bg-surface-subtle-light'
-                          )}
-                        >
-                          <TableTd>
-                            <input
-                              type='checkbox'
-                              checked={checked.includes(file.id)}
-                              onClick={(event) => event.stopPropagation()}
-                              onChange={() => toggleCheck(file.id)}
-                              aria-label={file.name}
-                              className='accent-secondary'
-                            />
-                          </TableTd>
-                          <TableTd className='max-w-[320px] whitespace-normal'>
-                            <div className='flex min-w-0 items-center gap-space-sm'>
-                              <span
-                                className={cn(
-                                  'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-                                  glyph.className
-                                )}
-                              >
-                                <MaterialIcon name={glyph.icon} size={20} />
-                              </span>
-                              <span className='min-w-0'>
-                                <span className='block truncate font-body-md-medium text-on-surface'>
-                                  {file.name}
-                                </span>
-                                <span className='block truncate font-label-sm text-foreground-muted-light'>
-                                  {file.tags.join(' · ')}
-                                </span>
-                              </span>
-                            </div>
-                          </TableTd>
-                          <TableTd className='font-code-sm text-foreground-muted-light'>
-                            {file.path}
-                          </TableTd>
-                          <TableTd className='text-right font-code-sm'>
-                            {file.size}
-                          </TableTd>
-                          <TableTd>
+                ) : (
+                  visible.map((file) => {
+                    const badge = badgeOf(file)
+                    const glyph = glyphOf(file)
+                    const active = file.id === selectedId && policyOpen
+                    return (
+                      <tr
+                        key={file.id}
+                        onClick={() => selectFile(file)}
+                        className={cn(
+                          'cursor-pointer transition-colors',
+                          active
+                            ? 'bg-secondary-fixed/30'
+                            : 'hover:bg-surface-subtle-light/60'
+                        )}
+                      >
+                        <TableTd>
+                          <input
+                            type='checkbox'
+                            checked={checked.includes(file.id)}
+                            onClick={(event) => event.stopPropagation()}
+                            onChange={() => toggleCheck(file.id)}
+                            aria-label={file.name}
+                            className='accent-secondary'
+                          />
+                        </TableTd>
+                        <TableTd className='max-w-[320px] whitespace-normal'>
+                          <div className='flex min-w-0 items-center gap-space-sm'>
                             <span
                               className={cn(
-                                'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[12px] font-medium',
-                                badge.className
+                                'flex size-8 shrink-0 items-center justify-center rounded-lg',
+                                glyph.className
                               )}
                             >
-                              <MaterialIcon name={badge.icon} size={14} />
-                              {badge.label}
+                              <MaterialIcon name={glyph.icon} size={20} />
                             </span>
-                          </TableTd>
-                          <TableTd className='text-foreground-muted-light'>
-                            <div>{file.owner}</div>
-                            <div className='font-code-sm text-[11px]'>
-                              {file.updated}
+                            <span className='min-w-0'>
+                              <span className='block truncate font-body-md-medium text-on-surface'>
+                                {file.name}
+                              </span>
+                              <span className='flex items-center gap-1 truncate font-label-sm text-foreground-muted-light'>
+                                {file.alert ? (
+                                  <span className='size-1.5 shrink-0 rounded-full bg-status-destructive' />
+                                ) : null}
+                                {file.hint}
+                              </span>
+                            </span>
+                          </div>
+                        </TableTd>
+                        <TableTd className='hidden max-w-[160px] truncate font-code-sm text-foreground-muted-light md:table-cell'>
+                          {file.path}
+                        </TableTd>
+                        <TableTd className='text-right font-code-sm'>
+                          {file.size}
+                        </TableTd>
+                        <TableTd>
+                          <span
+                            className={cn(
+                              'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[12px] font-medium',
+                              badge.className
+                            )}
+                          >
+                            <MaterialIcon name={badge.icon} size={14} />
+                            {badge.label}
+                          </span>
+                        </TableTd>
+                        <TableTd className='hidden text-foreground-muted-light lg:table-cell'>
+                          <div className='truncate'>{file.owner}</div>
+                          <div className='font-code-sm text-[11px]'>
+                            {file.updated}
+                          </div>
+                        </TableTd>
+                        <StickyActionTd className='text-right'>
+                          <div className='inline-flex items-center justify-end gap-space-xs'>
+                            <button
+                              type='button'
+                              onClick={(event) => {
+                                event.stopPropagation()
+                                selectFile(file)
+                              }}
+                              className={cn(
+                                'rounded px-1.5 py-1 font-body-sm',
+                                active
+                                  ? 'bg-secondary-fixed/50 font-medium text-secondary'
+                                  : 'text-on-surface-variant hover:bg-surface-subtle-light hover:text-secondary'
+                              )}
+                            >
+                              {t('files.setPolicy')}
+                            </button>
+                            <button
+                              type='button'
+                              title='下载'
+                              onClick={(event) => {
+                                event.stopPropagation()
+                                unsupported()
+                              }}
+                              className='rounded p-1 text-foreground-muted-light hover:bg-surface-subtle-light hover:text-on-surface'
+                            >
+                              <MaterialIcon name='download' size={18} />
+                            </button>
+                            <button
+                              type='button'
+                              title={t('common.more')}
+                              onClick={(event) => {
+                                event.stopPropagation()
+                                unsupported()
+                              }}
+                              className='rounded p-1 text-foreground-muted-light hover:bg-surface-subtle-light hover:text-on-surface'
+                            >
+                              <MaterialIcon name='more_vert' size={18} />
+                            </button>
                             </div>
-                          </TableTd>
-                          <StickyActionTd>
-                            <div className='inline-flex items-center justify-end gap-space-xs'>
-                              <button
-                                type='button'
-                                onClick={(event) => {
-                                  event.stopPropagation()
-                                  selectFile(file)
-                                }}
-                                className={cn(
-                                  'rounded px-1.5 py-1 font-body-sm',
-                                  active
-                                    ? 'bg-surface-container-high font-medium text-secondary'
-                                    : 'text-on-surface-variant hover:bg-surface-subtle-light hover:text-secondary'
-                                )}
-                              >
-                                {t('files.setPolicy')}
-                              </button>
-                              <button
-                                type='button'
-                                title='下载'
-                                onClick={(event) => {
-                                  event.stopPropagation()
-                                  unsupported()
-                                }}
-                                className='rounded p-1 text-foreground-muted-light hover:bg-surface-subtle-light hover:text-on-surface'
-                              >
-                                <MaterialIcon name='download' size={18} />
-                              </button>
-                              <button
-                                type='button'
-                                title={t('common.more')}
-                                onClick={(event) => {
-                                  event.stopPropagation()
-                                  unsupported()
-                                }}
-                                className='rounded p-1 text-foreground-muted-light hover:bg-surface-subtle-light hover:text-on-surface'
-                              >
-                                <MaterialIcon name='more_vert' size={18} />
-                              </button>
-                            </div>
-                          </StickyActionTd>
-                        </tr>
-                      )
-                    })
-                  )}
-                </tbody>
+                        </StickyActionTd>
+                      </tr>
+                    )
+                  })
+                )}
+              </tbody>
             </ScrollTable>
           ) : (
             <div className='grid gap-space-sm p-space-md sm:grid-cols-2'>
@@ -644,9 +684,9 @@ export function FilesPage() {
                 />
               ) : (
                 visible.map((file) => {
-                  const badge = LEVEL_BADGE[levelOf(file)]
-                  const glyph = EXT_ICON[file.ext]
-                  const active = file.id === selectedId
+                  const badge = badgeOf(file)
+                  const glyph = glyphOf(file)
+                  const active = file.id === selectedId && policyOpen
                   return (
                     <button
                       key={file.id}
@@ -662,7 +702,7 @@ export function FilesPage() {
                       <span className='flex items-start gap-2'>
                         <span
                           className={cn(
-                            'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
+                            'flex size-8 shrink-0 items-center justify-center rounded-lg',
                             glyph.className
                           )}
                         >
@@ -698,8 +738,10 @@ export function FilesPage() {
           )}
           <div className='flex flex-col items-center justify-between gap-space-sm border-t border-border-light px-space-md py-3 font-body-sm text-foreground-muted-light sm:flex-row'>
             <div className='flex items-center gap-space-sm'>
-              <span>{t('files.assetCount', { count: visible.length })}</span>
-              <span className='text-secondary'>
+              <span>
+                {t('files.assetCount', { count: visible.length })}
+              </span>
+              <span className='font-medium text-secondary'>
                 {t('files.selectedCount', { count: checked.length })}
               </span>
             </div>
@@ -723,190 +765,245 @@ export function FilesPage() {
               </button>
             </div>
           </div>
-      </SurfaceCard>
+        </SurfaceCard>
 
-      <Sheet
-        open={policyOpen && Boolean(selected)}
-        onClose={closePolicy}
-        title={t('files.policy')}
-        description={t('files.policyHint')}
-        className='max-w-[480px]'
-        footer={
-          selected ? (
-            <div className='flex items-center justify-between gap-space-sm'>
-              <button
-                type='button'
-                onClick={() => setDraft(defaultPolicy(selected.level))}
-                className='font-body-sm text-foreground-muted-light underline-offset-4 hover:text-on-surface hover:underline'
-              >
-                {t('files.restoreParent')}
-              </button>
-              <div className='flex items-center gap-space-sm'>
-                <Button variant='outline' onClick={closePolicy}>
-                  {t('common.cancel')}
-                </Button>
-                <Button
-                  variant='brand'
-                  onClick={() => {
-                    setPolicies((current) => ({
-                      ...current,
-                      [selected.id]: draft,
-                    }))
-                    toast.success('权限策略已保存在本地演示，未写入服务器。')
-                    closePolicy()
-                  }}
-                >
-                  {t('files.savePolicy')}
-                </Button>
+        {policyOpen && selected ? (
+          <PolicyPanel
+            file={selected}
+            draft={draft}
+            onDraft={setDraft}
+            onClose={closePolicy}
+            onRestore={() => setDraft(defaultPolicy(selected.level))}
+            onSave={() => {
+              setPolicies((current) => ({
+                ...current,
+                [selected.id]: draft,
+              }))
+              toast.success('权限策略已保存在本地演示，未写入服务器。')
+            }}
+          />
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+/**
+ * 文件访问权限与安全策略。
+ * L1–L5 与水印、禁存、SIEM 三条开关只改 draft；取消丢弃，保存写入页面内存。
+ */
+function PolicyPanel({
+  file,
+  draft,
+  onDraft,
+  onClose,
+  onRestore,
+  onSave,
+}: {
+  file: DemoFile
+  draft: Policy
+  onDraft: (value: Policy | ((current: Policy) => Policy)) => void
+  onClose: () => void
+  onRestore: () => void
+  onSave: () => void
+}) {
+  const { t } = useTranslation()
+  const glyph = glyphOf(file)
+
+  return (
+    <SurfaceCard className='flex w-full shrink-0 flex-col overflow-hidden border border-border-light/90 shadow-md xl:sticky xl:top-20 xl:max-h-[calc(100vh-6.5rem)] xl:w-[460px]'>
+      <div className='flex items-start justify-between border-b border-border-light bg-surface-subtle-light/40 p-space-md'>
+        <div>
+          <div className='flex items-center gap-space-xs'>
+            <span className='size-2 animate-pulse rounded-full bg-status-success' />
+            <h2 className='font-headline-sm text-on-surface'>{t('files.policy')}</h2>
+          </div>
+          <p className='mt-0.5 font-label-sm text-foreground-muted-light'>
+            {t('files.policyHint')}
+          </p>
+        </div>
+        <button
+          type='button'
+          onClick={onClose}
+          className='rounded-lg p-1 text-foreground-muted-light hover:bg-surface-subtle-light hover:text-on-surface'
+          aria-label={t('common.cancel')}
+        >
+          <MaterialIcon name='close' size={20} />
+        </button>
+      </div>
+
+      <div className='flex flex-col gap-space-md overflow-y-auto p-space-md'>
+        <div className='flex flex-col gap-2 rounded-lg border border-border-light/60 bg-surface-subtle-light p-3'>
+          <div className='flex items-start gap-2.5'>
+            <span
+              className={cn(
+                'mt-0.5 flex size-7 shrink-0 items-center justify-center rounded',
+                glyph.className
+              )}
+            >
+              <MaterialIcon name={glyph.icon} size={18} />
+            </span>
+            <div className='min-w-0 flex-1'>
+              <div className='truncate font-body-md-medium text-on-surface'>
+                {file.name}
               </div>
-            </div>
-          ) : null
-        }
-      >
-        {selected ? (
-          <div className='space-y-space-md'>
-            <div className='space-y-2 rounded-lg border border-border-light/60 bg-surface-subtle-light p-3'>
-              <div className='flex items-start gap-2.5'>
-                <span
-                  className={cn(
-                    'mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded',
-                    EXT_ICON[selected.ext].className
-                  )}
-                >
-                  <MaterialIcon
-                    name={EXT_ICON[selected.ext].icon}
-                    size={18}
-                  />
+              <div className='mt-0.5 flex gap-3 font-code-sm text-[11px] text-foreground-muted-light'>
+                <span>
+                  {t('files.size')}: {file.size}
                 </span>
-                <div className='min-w-0 flex-1'>
-                  <div className='truncate font-body-md-medium text-on-surface'>
-                    {selected.name}
-                  </div>
-                  <div className='mt-0.5 flex gap-3 font-code-sm text-[11px] text-foreground-muted-light'>
-                    <span>
-                      {t('files.size')}: {selected.size}
-                    </span>
-                    <span>{selected.owner}</span>
-                  </div>
-                </div>
-              </div>
-              <div className='flex items-center justify-between border-t border-border-light/60 pt-2 font-label-sm text-foreground-muted-light'>
-                <span>{t('files.hash')}</span>
-                <span className='rounded border border-border-light bg-surface-container-lowest px-1.5 py-0.5 font-code-sm text-[11px] text-on-surface'>
-                  {selected.hash}
+                <span>
+                  {t('files.creator')}: {file.creator}
                 </span>
               </div>
-            </div>
-
-            <div className='space-y-space-xs'>
-              <span className='block font-label-sm tracking-wider text-foreground-muted-light uppercase'>
-                {t('files.levelMatrix')}
-              </span>
-              <div className='space-y-2'>
-                {ACCESS_LEVELS.map((item) => {
-                  const active = draft.level === item.id
-                  return (
-                    <label
-                      key={item.id}
-                      className={cn(
-                        'flex cursor-pointer items-start gap-3 rounded-lg border p-3',
-                        active
-                          ? 'border-2 border-secondary bg-surface-container-low/60'
-                          : 'border-border-light hover:bg-surface-subtle-light'
-                      )}
-                    >
-                      <input
-                        type='radio'
-                        name='file-access-level'
-                        checked={active}
-                        onChange={() =>
-                          setDraft((current) => ({
-                            ...current,
-                            level: item.id,
-                          }))
-                        }
-                        className='mt-1 accent-secondary'
-                      />
-                      <span className='min-w-0 flex-1'>
-                        <span className='flex w-full items-center gap-2'>
-                          <span
-                            className={cn(
-                              'font-body-md-medium',
-                              active ? 'text-secondary' : 'text-on-surface'
-                            )}
-                          >
-                            {item.title}
-                          </span>
-                          {item.chip ? (
-                            <span
-                              className={cn(
-                                'rounded px-1.5 py-0.5 text-[11px]',
-                                item.chipClass
-                              )}
-                            >
-                              {item.chip}
-                            </span>
-                          ) : null}
-                        </span>
-                        <span className='mt-0.5 block font-label-sm text-foreground-muted-light'>
-                          {item.body}
-                        </span>
-                      </span>
-                    </label>
-                  )
-                })}
-              </div>
-            </div>
-
-            <div className='space-y-space-sm border-t border-border-light/60 pt-space-sm'>
-              <span className='block font-label-sm tracking-wider text-foreground-muted-light uppercase'>
-                {t('files.defenses')}
-              </span>
-              {DEFENSES.map((item) => (
-                <div
-                  key={item.key}
-                  className='flex items-center justify-between rounded-lg border border-border-light bg-surface-container-lowest p-2.5'
-                >
-                  <span className='pr-3'>
-                    <span className='block font-body-sm font-medium text-on-surface'>
-                      {item.title}
-                    </span>
-                    <span className='block font-label-sm text-foreground-muted-light'>
-                      {item.hint}
-                    </span>
-                  </span>
-                  <button
-                    type='button'
-                    role='switch'
-                    aria-checked={draft[item.key]}
-                    onClick={() =>
-                      setDraft((current) => ({
-                        ...current,
-                        [item.key]: !current[item.key],
-                      }))
-                    }
-                    className={cn(
-                      'flex h-5 w-10 shrink-0 items-center rounded-full p-0.5 transition-colors',
-                      draft[item.key]
-                        ? 'justify-end bg-secondary'
-                        : 'justify-start bg-border'
-                    )}
-                  >
-                    <span className='h-4 w-4 rounded-full bg-white shadow-sm' />
-                  </button>
-                </div>
-              ))}
             </div>
           </div>
-        ) : (
-          <EmptyPanel
-            icon='policy'
-            title={t('files.policy')}
-            description={t('files.emptyPolicy')}
-          />
-        )}
-      </Sheet>
-    </div>
+          <div className='flex items-center justify-between border-t border-border-light/60 pt-2 font-label-sm text-foreground-muted-light'>
+            <span>{t('files.hash')}:</span>
+            <span className='rounded border border-border-light bg-surface-container-lowest px-1.5 py-0.5 font-code-sm text-[11px] text-on-surface'>
+              {file.hash}
+            </span>
+          </div>
+        </div>
+
+        <div className='flex flex-col gap-space-xs'>
+          <span className='font-label-sm tracking-wider text-foreground-muted-light uppercase'>
+            {t('files.levelMatrix')}
+          </span>
+          <div className='flex flex-col gap-2'>
+            {ACCESS_LEVELS.map((item) => {
+              const active = draft.level === item.id
+              return (
+                <label
+                  key={item.id}
+                  className={cn(
+                    'flex cursor-pointer items-start gap-3 rounded-lg border p-3',
+                    active
+                      ? 'border-2 border-secondary bg-surface-container-low/60'
+                      : 'border-border-light hover:bg-surface-subtle-light'
+                  )}
+                >
+                  <input
+                    type='radio'
+                    name='file-access-level'
+                    checked={active}
+                    onChange={() =>
+                      onDraft((current) => ({ ...current, level: item.id }))
+                    }
+                    className='mt-1 accent-secondary'
+                  />
+                  <span className='min-w-0 flex-1'>
+                    <span className='flex w-full items-center justify-between gap-2'>
+                      <span className='flex min-w-0 flex-wrap items-center gap-2'>
+                        <span
+                          className={cn(
+                            'font-body-md-medium',
+                            active ? 'font-semibold text-secondary' : 'text-on-surface'
+                          )}
+                        >
+                          {item.title}
+                        </span>
+                        {item.chip ? (
+                          <span
+                            className={cn(
+                              'rounded px-1.5 py-0.5 text-[11px]',
+                              item.chipClass
+                            )}
+                          >
+                            {item.chip}
+                          </span>
+                        ) : null}
+                      </span>
+                      {active && item.id === 'L5' ? (
+                        <MaterialIcon
+                          name='verified'
+                          size={18}
+                          className='shrink-0 text-secondary'
+                        />
+                      ) : null}
+                    </span>
+                    {item.id === 'L5' ? (
+                      <span
+                        className={cn(
+                          'mt-1 block font-label-sm leading-relaxed',
+                          active ? 'text-on-surface' : 'text-foreground-muted-light'
+                        )}
+                      >
+                        严禁批量导出。每次调阅必须发起在线审批，审批通过后由 KMS
+                        分发 <strong>2小时临时动态令牌</strong>
+                        ，调阅全程受安全水印审计。
+                      </span>
+                    ) : (
+                      <span className='mt-0.5 block font-label-sm text-foreground-muted-light'>
+                        {item.body}
+                      </span>
+                    )}
+                    {item.id === 'L3' ? (
+                      <span className='mt-2 flex flex-wrap gap-1'>
+                        {L3_DEPARTMENTS.map((name) => (
+                          <span
+                            key={name}
+                            className='inline-flex items-center gap-1 rounded bg-surface-container-low px-2 py-0.5 text-[11px] font-medium text-secondary'
+                          >
+                            {name}
+                            <MaterialIcon name='check' size={12} />
+                          </span>
+                        ))}
+                      </span>
+                    ) : null}
+                  </span>
+                </label>
+              )
+            })}
+          </div>
+        </div>
+
+        <div className='flex flex-col gap-space-sm border-t border-border-light/60 pt-space-sm'>
+          <span className='font-label-sm tracking-wider text-foreground-muted-light uppercase'>
+            {t('files.defenses')}
+          </span>
+          {DEFENSES.map((item) => (
+            <div
+              key={item.key}
+              className='flex items-center justify-between rounded-lg border border-border-light bg-surface-container-lowest p-2.5'
+            >
+              <span className='pr-3'>
+                <span className='block font-body-sm font-medium text-on-surface'>
+                  {item.title}
+                </span>
+                <span className='block font-label-sm text-foreground-muted-light'>
+                  {item.hint}
+                </span>
+              </span>
+              <Switch
+                tone='secondary'
+                checked={draft[item.key]}
+                onCheckedChange={(value) =>
+                  onDraft((current) => ({ ...current, [item.key]: value }))
+                }
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className='flex items-center justify-between gap-space-sm border-t border-border-light bg-surface-container-lowest p-space-md'>
+        <button
+          type='button'
+          onClick={onRestore}
+          className='font-body-sm text-foreground-muted-light underline-offset-4 hover:text-on-surface hover:underline'
+        >
+          {t('files.restoreParent')}
+        </button>
+        <div className='flex items-center gap-space-sm'>
+          <Button variant='outline' onClick={onClose}>
+            {t('common.cancel')}
+          </Button>
+          <Button variant='brand' onClick={onSave}>
+            {t('files.savePolicy')}
+          </Button>
+        </div>
+      </div>
+    </SurfaceCard>
   )
 }
 
@@ -920,7 +1017,7 @@ function IconTile({
   return (
     <span
       className={cn(
-        'flex h-7 w-7 items-center justify-center rounded-lg',
+        'flex size-7 items-center justify-center rounded-lg',
         tone === 'plain' && 'bg-surface-container-low text-secondary',
         tone === 'warn' && 'bg-status-warning-bg-light text-status-warning',
         tone === 'info' && 'bg-status-info-bg-light text-status-info'

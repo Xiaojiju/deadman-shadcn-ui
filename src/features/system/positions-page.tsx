@@ -38,6 +38,13 @@ import { PositionDeleteDialog } from '@/features/system/position-delete-dialog'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { Forbidden, PageStatus } from '@/components/business/page-state'
+import {
+  ScrollTable,
+  StickyActionTd,
+  StickyActionTh,
+  TableTd,
+  TableTh,
+} from '@/components/business/scroll-table'
 
 type ScopeFilter = 'all' | 'global' | 'department'
 type StatusFilter = 'all' | 'enabled' | 'disabled'
@@ -595,11 +602,10 @@ export function PositionsPage() {
               </button>
             </div>
           </div>
-          <div className='w-full overflow-x-auto'>
-            <table className='w-full min-w-[1040px] border-collapse text-left'>
+          <ScrollTable minWidth={1280} className='rounded-none border-0'>
               <thead>
-                <tr className='h-10 border-b border-surface-container bg-surface-container-low font-label-sm text-foreground-muted-light'>
-                  <th className='w-12 px-4 text-center'>
+                <tr>
+                  <TableTh className='w-12 text-center'>
                     <Checkbox
                       checked={
                         allPageSelected
@@ -611,48 +617,36 @@ export function PositionsPage() {
                       disabled={pageIds.length === 0}
                       onCheckedChange={(value) => togglePage(value === true)}
                     />
-                  </th>
-                  <th className='px-4 py-2 font-medium'>
-                    {t('positions.colName')}
-                  </th>
+                  </TableTh>
+                  <TableTh>{t('positions.colName')}</TableTh>
                   {shownColumns.includes('code') ? (
-                    <th className='px-4 py-2 font-medium'>
-                      {t('positions.colCode')}
-                    </th>
+                    <TableTh>{t('positions.colCode')}</TableTh>
                   ) : null}
                   {shownColumns.includes('department') ? (
-                    <th className='px-4 py-2 font-medium'>
-                      {t('positions.colDept')}
-                    </th>
+                    <TableTh>{t('positions.colDept')}</TableTh>
                   ) : null}
                   {shownColumns.includes('members') ? (
-                    <th className='px-4 py-2 text-center font-medium'>
+                    <TableTh className='text-center'>
                       {t('positions.colMembers')}
-                    </th>
+                    </TableTh>
                   ) : null}
                   {shownColumns.includes('grade') ? (
-                    <th className='px-4 py-2 font-medium'>
-                      {t('positions.colGrade')}
-                    </th>
+                    <TableTh>{t('positions.colGrade')}</TableTh>
                   ) : null}
                   {shownColumns.includes('sort') ? (
-                    <th className='px-4 py-2 text-center font-medium'>
+                    <TableTh className='text-center'>
                       {t('positions.colSort')}
-                    </th>
+                    </TableTh>
                   ) : null}
                   {shownColumns.includes('status') ? (
-                    <th className='px-4 py-2 font-medium'>
-                      {t('positions.colStatus')}
-                    </th>
+                    <TableTh>{t('positions.colStatus')}</TableTh>
                   ) : null}
                   {shownColumns.includes('created') ? (
-                    <th className='px-4 py-2 font-medium'>
-                      {t('positions.colCreated')}
-                    </th>
+                    <TableTh>{t('positions.colCreated')}</TableTh>
                   ) : null}
-                  <th className='px-4 py-2 pr-6 text-right font-medium'>
+                  <StickyActionTh className='pr-6 text-right'>
                     {t('positions.colActions')}
-                  </th>
+                  </StickyActionTh>
                 </tr>
               </thead>
               <tbody className='font-body-sm text-on-surface'>
@@ -677,7 +671,7 @@ export function PositionsPage() {
                         !item.enabled && 'opacity-85'
                       )}
                     >
-                      <td className='px-4 text-center'>
+                      <TableTd className='text-center'>
                         <Checkbox
                           checked={selectedIds.includes(item.id)}
                           onCheckedChange={(value) => {
@@ -689,8 +683,8 @@ export function PositionsPage() {
                             )
                           }}
                         />
-                      </td>
-                      <td className={cn('px-4', cellY)}>
+                      </TableTd>
+                      <TableTd className={cellY}>
                         <div className='flex flex-wrap items-center gap-2'>
                           <span
                             className={cn(
@@ -718,9 +712,9 @@ export function PositionsPage() {
                               : t('positions.scopeDeptBadge')}
                           </Badge>
                         </div>
-                      </td>
+                      </TableTd>
                       {shownColumns.includes('code') ? (
-                        <td className={cn('px-4', cellY)}>
+                        <TableTd className={cellY}>
                           <div className='flex items-center gap-1.5 font-code-sm text-foreground-muted-light group-hover:text-on-surface'>
                             <span>{item.code}</span>
                             <button
@@ -733,10 +727,10 @@ export function PositionsPage() {
                               <MaterialIcon name='content_copy' size={15} />
                             </button>
                           </div>
-                        </td>
+                        </TableTd>
                       ) : null}
                       {shownColumns.includes('department') ? (
-                        <td className={cn('px-4', cellY)}>
+                        <TableTd className={cellY}>
                           {global ? (
                             <span className='inline-flex rounded bg-surface-container px-2 py-0.5 font-label-sm text-foreground-muted-light'>
                               {t('positions.deptUnlimited')}
@@ -756,10 +750,10 @@ export function PositionsPage() {
                               ) || t('common.dash')}
                             </span>
                           )}
-                        </td>
+                        </TableTd>
                       ) : null}
                       {shownColumns.includes('members') ? (
-                        <td className={cn('px-4 text-center', cellY)}>
+                        <TableTd className={cn('text-center', cellY)}>
                           {item.members > 0 ? (
                             <button
                               type='button'
@@ -776,30 +770,30 @@ export function PositionsPage() {
                               {t('positions.memberCount', { count: 0 })}
                             </span>
                           )}
-                        </td>
+                        </TableTd>
                       ) : null}
                       {shownColumns.includes('grade') ? (
-                        <td
+                        <TableTd
                           className={cn(
-                            'px-4 font-body-sm text-foreground-muted-light',
+                            'font-body-sm text-foreground-muted-light',
                             cellY
                           )}
                         >
                           {gradeText(item.grade, t)}
-                        </td>
+                        </TableTd>
                       ) : null}
                       {shownColumns.includes('sort') ? (
-                        <td
+                        <TableTd
                           className={cn(
-                            'px-4 text-center font-code-sm text-foreground-muted-light',
+                            'text-center font-code-sm text-foreground-muted-light',
                             cellY
                           )}
                         >
                           {item.sortOrder}
-                        </td>
+                        </TableTd>
                       ) : null}
                       {shownColumns.includes('status') ? (
-                        <td className={cn('px-4', cellY)}>
+                        <TableTd className={cellY}>
                           <span
                             className={cn(
                               'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 font-label-sm',
@@ -820,19 +814,19 @@ export function PositionsPage() {
                               ? t('positions.statusEnabled')
                               : t('positions.statusDisabled')}
                           </span>
-                        </td>
+                        </TableTd>
                       ) : null}
                       {shownColumns.includes('created') ? (
-                        <td
+                        <TableTd
                           className={cn(
-                            'px-4 font-code-sm text-foreground-muted-light',
+                            'font-code-sm text-foreground-muted-light',
                             cellY
                           )}
                         >
                           {formatStamp(item.createdAt)}
-                        </td>
+                        </TableTd>
                       ) : null}
-                      <td className={cn('px-4 pr-6 text-right', cellY)}>
+                      <StickyActionTd className={cn('pr-6 text-right', cellY)}>
                         <div className='inline-flex flex-wrap items-center justify-end gap-x-2 gap-y-1'>
                           <Button
                             variant='link'
@@ -880,13 +874,12 @@ export function PositionsPage() {
                             {t('common.delete')}
                           </Button>
                         </div>
-                      </td>
+                      </StickyActionTd>
                     </tr>
                   )
                 })}
               </tbody>
-            </table>
-          </div>
+          </ScrollTable>
           <div className='flex flex-wrap items-center justify-between gap-2 border-t border-surface-container-low bg-surface-container-lowest px-4 py-3 font-body-sm'>
             <div className='flex flex-wrap items-center gap-2 text-foreground-muted-light'>
               <CountText

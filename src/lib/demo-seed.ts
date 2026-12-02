@@ -368,76 +368,115 @@ export const SEED_OVERVIEW_AUDITS: OverviewAudit[] = [
 export type DemoFile = {
   id: string
   name: string
-  ext: 'pdf' | 'docx' | 'png' | 'xlsx' | 'md'
+  ext: 'pdf' | 'docx' | 'png' | 'xlsx' | 'zip'
   path: string
   size: string
   updated: string
   level: 'L1' | 'L2' | 'L3' | 'L4' | 'L5'
-  tags: string[]
+  /** 列表副标题，说明水印、角色范围或公开方式 */
+  hint: string
+  /** 行内权限胶囊；缺省时用层级通用文案 */
+  levelLabel?: string
+  /** 表格中的最后修改人（可带职务） */
   owner: string
+  /** 策略摘要里的创建人，不含职务 */
+  creator: string
+  /** 短哈希，仅用于演示展示 */
   hash: string
+  /** 覆盖扩展名默认图标 */
+  glyph?: string
+  /** 副标题前显示风险圆点 */
+  alert?: boolean
 }
 
+/** 文件中心本地演示资产，对齐设计稿中的六条样例，不请求后端。 */
 export const DEMO_FILES: DemoFile[] = [
   {
     id: 'f1',
-    name: '2026 企业数字化转型战略白皮书.pdf',
+    name: '2026年企业数字化转型战略规划书.pdf',
     ext: 'pdf',
-    path: '/集团战略/',
+    path: '/集团战略办/2026规划/',
     size: '18.4 MB',
-    updated: '2026-11-20 14:22',
+    updated: '10分钟前',
     level: 'L5',
-    tags: ['战略', '董事会'],
-    owner: '战略办',
-    hash: 'sha256:9f2c…a81e',
+    hint: '动态水印 · 严禁导出',
+    levelLabel: '绝密审批件 (L5)',
+    owner: '张明远 (CTO)',
+    creator: '张明远',
+    hash: '7e4b...9a0c',
+    alert: true,
   },
   {
     id: 'f2',
-    name: '容器平台运维手册 v3.2.docx',
+    name: '集团研发组织架构与薪酬调优草案_v2.docx',
     ext: 'docx',
-    path: '/产研/基础设施/',
-    size: '2.6 MB',
-    updated: '2026-11-18 09:40',
-    level: 'L3',
-    tags: ['运维', '手册'],
-    owner: '容器平台组',
-    hash: 'sha256:11ab…44c0',
+    path: '/人力资源中心/薪酬评级/',
+    size: '4.2 MB',
+    updated: '昨天 17:42',
+    level: 'L4',
+    hint: '特定RBAC角色限定',
+    levelLabel: '高管与HR专属 (L4)',
+    owner: '林晓 (HRD)',
+    creator: '林晓',
+    hash: 'a91c...44e2',
   },
   {
     id: 'f3',
-    name: 'Q4 容量规划截图.png',
+    name: '微服务集群网关安全拓扑架构设计.drawio.png',
     ext: 'png',
-    path: '/SRE/容量/',
-    size: '840 KB',
-    updated: '2026-11-12 16:05',
-    level: 'L2',
-    tags: ['容量'],
-    owner: 'SRE 运维中心',
-    hash: 'sha256:77de…09af',
+    path: '/研发中心/基础架构/',
+    size: '8.9 MB',
+    updated: '2天前',
+    level: 'L3',
+    hint: '技术研发中心全员',
+    levelLabel: '技术研发部限定 (L3)',
+    owner: '陈健 (架构师)',
+    creator: '陈健',
+    hash: 'c33d...18b7',
+    glyph: 'schema',
   },
   {
     id: 'f4',
-    name: '权限点清单导出.xlsx',
-    ext: 'xlsx',
-    path: '/系统管理/RBAC/',
-    size: '1.1 MB',
-    updated: '2026-11-08 11:18',
-    level: 'L4',
-    tags: ['RBAC'],
-    owner: '安全合规',
-    hash: 'sha256:c0ff…ee12',
+    name: '全员日常差旅与报销费用指引手册_2026.pdf',
+    ext: 'pdf',
+    path: '/企业规范/财务行政/',
+    size: '2.1 MB',
+    updated: '2026-03-12',
+    level: 'L2',
+    hint: '企业认证员工免批阅读',
+    levelLabel: '全员内部开放 (L2)',
+    owner: '财务部行政组',
+    creator: '财务部行政组',
+    hash: '18aa...90d1',
+    glyph: 'menu_book',
   },
   {
     id: 'f5',
-    name: '组件目录发布说明.md',
-    ext: 'md',
-    path: '/系统能力/',
-    size: '28 KB',
-    updated: '2026-11-01 10:00',
+    name: '品牌VI视觉规范与公开对外宣传物料包.zip',
+    ext: 'zip',
+    path: '/市场公关部/品牌资产/',
+    size: '145.0 MB',
+    updated: '2026-03-01',
     level: 'L1',
-    tags: ['组件'],
-    owner: '前端基建',
-    hash: 'sha256:abcd…1234',
+    hint: '可公开生成外链',
+    levelLabel: '完全公开共享 (L1)',
+    owner: '品牌市场部',
+    creator: '品牌市场部',
+    hash: 'b70e...22af',
+  },
+  {
+    id: 'f6',
+    name: '财务Q1审计底稿与对账凭证归档.xlsx',
+    ext: 'xlsx',
+    path: '/财务审计/凭证底稿/',
+    size: '32.6 MB',
+    updated: '2026-03-18',
+    level: 'L5',
+    hint: '严格双人复核审批',
+    levelLabel: '绝密审批件 (L5)',
+    owner: '严敏 (财务总监)',
+    creator: '严敏',
+    hash: 'e2d8...61c4',
   },
 ]
 
@@ -488,10 +527,10 @@ export const DEMO_INBOX: DemoInbox[] = [
     unread: false,
     category: 'notice',
     tag: '公告',
-    title: '组件目录 v1.1-RELEASE 已发布',
+    title: '流程中心 v1.1-RELEASE 已发布',
     snippet: '新增流程引擎套件与全局 Agent 抽屉规范，请各业务线按契约接入。',
     from: '前端基建',
     time: '昨天',
-    body: ['组件目录已更新至 v1.1-RELEASE，详情见系统能力 / 组件目录。'],
+    body: ['流程中心已更新至 v1.1-RELEASE，详情见流程中心 / 流程模型编排。'],
   },
 ]

@@ -133,7 +133,7 @@ export function AppearancePage() {
               <span>
                 <span className='block font-body-md-medium'>
                   {appearance.locale === 'en' ? preset.nameEn : preset.name}
-                  {preset.id === 'classic-blue' ? (
+                  {preset.id === 'blue' ? (
                     <span className='ml-1 font-label-sm text-muted-foreground'>
                       {t('settings.defaultTag')}
                     </span>

@@ -15,14 +15,15 @@
   --card-foreground: #0b1c30;
   --popover: #ffffff;
   --popover-foreground: #0b1c30;
-  --primary: #000000;
-  --primary-foreground: #ffffff;
+  /* 默认对齐 shadcn blue；运行时由 applyAppearance 按主题覆盖 */
+  --primary: #2563eb;
+  --primary-foreground: #f8fafc;
   --secondary: #2563eb;
   --secondary-foreground: #ffffff;
   --muted: #f1f5f9;
   --muted-foreground: #64748b;
-  --accent: #eff4ff;
-  --accent-foreground: #0b1c30;
+  --accent: #eff6ff;
+  --accent-foreground: #1e3a8a;
   --destructive: #ef4444;
   --destructive-foreground: #ffffff;
   --border: #e2e8f0;
@@ -95,10 +96,10 @@
   --card-foreground: #f8fafc;
   --popover: #0f172a;
   --popover-foreground: #f8fafc;
-  --primary: #ffffff;
-  --primary-foreground: #000000;
-  --secondary: #b4c5ff;
-  --secondary-foreground: #00174b;
+  --primary: #3b82f6;
+  --primary-foreground: #0b1220;
+  --secondary: #3b82f6;
+  --secondary-foreground: #0b1220;
   --muted: #1e293b;
   --muted-foreground: #94a3b8;
   --accent: #1e293b;
@@ -107,8 +108,8 @@
   --destructive-foreground: #ffffff;
   --border: #1e293b;
   --input: #1e293b;
-  --ring: #b4c5ff;
-  --brand: #b4c5ff;
+  --ring: #3b82f6;
+  --brand: #3b82f6;
   --sidebar: #090d16;
   --sidebar-foreground: #f8fafc;
   --sidebar-border: #1e293b;

@@ -91,7 +91,7 @@ export function UserIdentity({
       ) : (
         <span
           className={cn(
-            'flex shrink-0 items-center justify-center rounded-full bg-secondary-fixed font-label-md font-semibold text-on-secondary-fixed',
+            'flex shrink-0 items-center justify-center rounded-full bg-primary font-label-md font-semibold text-primary-foreground',
             AVATAR_SIZE[size],
             avatarClassName
           )}
