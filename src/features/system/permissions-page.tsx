@@ -16,6 +16,7 @@ import { DemoMark } from '@/components/business/demo-mark'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
+import { RefreshButton } from '@/components/business/refresh-button'
 import { PageStatus } from '@/components/business/page-state'
 import { SurfaceCard } from '@/components/business/surface-card'
 
@@ -468,10 +469,17 @@ export function PermissionsPage() {
         badge={<Badge>{t('permissions.badge')}</Badge>}
         description={t('permissions.subtitle')}
         actions={
+          <>
+          <RefreshButton
+            spinning={catalog.isFetching}
+            label={t('common.refresh')}
+            onClick={() => void catalog.refetch()}
+          />
           <Button onClick={() => openGroupEditor()}>
             <MaterialIcon name='add_circle' size={18} />
             {t('permissions.createGroup')}
           </Button>
+          </>
         }
       />
       <SurfaceCard className='relative overflow-hidden p-4'>
@@ -497,7 +505,7 @@ export function PermissionsPage() {
         </div>
       </SurfaceCard>
       <div className='grid items-start gap-4 lg:grid-cols-12'>
-        <div className='space-y-4 lg:col-span-4'>
+        <div className='flex flex-col gap-3 lg:col-span-4'>
           <SurfaceCard className='p-4'>
             <div className='mb-3 flex items-center justify-between gap-2'>
               <div className='flex items-center gap-2'>
@@ -507,7 +515,7 @@ export function PermissionsPage() {
                 <Badge>{seeded.items.length}</Badge>
               </div>
             </div>
-            <div className='relative mb-3'>
+            <div className='relative'>
               <MaterialIcon
                 name='search'
                 size={16}
@@ -520,70 +528,57 @@ export function PermissionsPage() {
                 onChange={(event) => setKeyword(event.target.value)}
               />
             </div>
-            <div className='space-y-2'>
-              {filtered.length === 0 ? (
+          </SurfaceCard>
+          <div className='flex flex-col gap-3'>
+            {filtered.length === 0 ? (
+              <SurfaceCard>
                 <EmptyPanel
                   dense
                   icon='policy'
                   title={t('common.noResult')}
                   description={t('permissions.filter')}
                 />
-              ) : (
-                filtered.map((group) => {
-                  const active = current?.code === group.code
-                  const ungrouped = group.code === 'UNASSIGNED_BUFFER'
-                  return (
-                    <button
-                      key={group.code}
-                      type='button'
-                      onClick={() => setSelectedCode(group.code)}
-                      className={cn(
-                        'flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left',
-                        active
-                          ? 'bg-secondary-fixed/50'
-                          : ungrouped
-                            ? 'bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/30'
-                            : 'hover:bg-surface-container-low'
-                      )}
-                    >
-                      <span className='flex min-w-0 items-center gap-2'>
-                        <span
-                          className={cn(
-                            'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
-                            active
-                              ? 'bg-secondary text-on-primary'
-                              : 'bg-surface-container-low'
-                          )}
-                        >
-                          <MaterialIcon
-                            name={
-                              group.icon || ICON_BY_CODE[group.code] || 'policy'
-                            }
-                            size={18}
-                          />
-                        </span>
-                        <span className='min-w-0'>
-                          <span className='block truncate font-body-md-medium'>
-                            {group.label}
-                          </span>
-                          <span className='block truncate font-code-sm text-muted-foreground'>
-                            {group.code}
-                          </span>
-                        </span>
+              </SurfaceCard>
+            ) : (
+              filtered.map((group) => {
+                const active = current?.code === group.code
+                const ungrouped = group.code === 'UNASSIGNED_BUFFER'
+                const count = group.permissions?.length ?? 0
+                return (
+                  <button
+                    key={group.code}
+                    type='button'
+                    onClick={() => setSelectedCode(group.code)}
+                    className={cn(
+                      'w-full rounded-xl bg-surface-container-lowest p-4 text-left shadow-xs transition-all',
+                      active
+                        ? 'border-2 border-secondary shadow-sm ring-4 ring-secondary/10'
+                        : 'border border-border-light/80 hover:border-outline-variant hover:shadow-sm'
+                    )}
+                  >
+                    <span className='mb-2 flex items-center justify-between gap-2'>
+                      <span className='min-w-0 truncate font-code-sm text-xs font-semibold text-foreground-muted-light'>
+                        {group.code}
                       </span>
                       <Badge tone={ungrouped ? 'warning' : 'default'}>
+                        {count}
+                      </Badge>
+                    </span>
+                    <h2 className='mb-2 font-body-md-medium leading-snug text-on-surface'>
+                      {group.label}
+                    </h2>
+                    <span className='flex items-center justify-between gap-2 border-t border-border-light/60 pt-2 font-body-sm text-on-surface-variant'>
+                      <span className='truncate'>
                         {ungrouped
                           ? t('permissions.unassigned')
-                          : t('permissions.permCount', {
-                              count: group.permissions?.length ?? 0,
-                            })}
-                      </Badge>
-                    </button>
-                  )
-                })
-              )}
-            </div>
-          </SurfaceCard>
+                          : t('permissions.permCount', { count })}
+                      </span>
+                    </span>
+                  </button>
+                )
+              })
+            )}
+          </div>
           <SurfaceCard className='p-4'>
             <h2 className='mb-3 font-headline-sm'>{t('permissions.health')}</h2>
             <div className='mb-2 flex items-center justify-between font-body-sm text-muted-foreground'>

@@ -36,6 +36,7 @@ import { DemoMark } from '@/components/business/demo-mark'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
+import { RefreshButton } from '@/components/business/refresh-button'
 import { Forbidden, PageStatus } from '@/components/business/page-state'
 import {
   ScrollTable,
@@ -332,15 +333,11 @@ export function UsersPage() {
             {t('users.filterResult', { count: filtered.length.toLocaleString() })}
           </p>
           <div className='flex items-center gap-1'>
-            <Button
-              variant='ghost'
-              size='icon'
-              className='h-8 w-8'
+            <RefreshButton
+              spinning={users.isFetching}
+              label={t('common.refresh')}
               onClick={() => void users.refetch()}
-              aria-label={t('common.refresh')}
-            >
-              <MaterialIcon name='refresh' size={16} />
-            </Button>
+            />
             <Button
               variant='ghost'
               size='icon'

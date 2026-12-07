@@ -27,6 +27,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
+import { RefreshButton } from '@/components/business/refresh-button'
 import { PageStatus } from '@/components/business/page-state'
 import {
   ScrollTable,
@@ -82,6 +83,14 @@ export function DictionariesPage() {
         description={t('dictionaries.subtitle')}
         actions={
           <>
+            <RefreshButton
+              spinning={groupsQuery.isFetching || itemsQuery.isFetching}
+              label={t('common.refresh')}
+              onClick={() => {
+                void groupsQuery.refetch()
+                void itemsQuery.refetch()
+              }}
+            />
             <Button variant='outline' onClick={() => setRefreshOpen(true)}>
               {t('dictionaries.refreshCache')}
             </Button>

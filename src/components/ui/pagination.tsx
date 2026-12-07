@@ -6,6 +6,7 @@ import {
   ChevronsRight,
   MoreHorizontal,
 } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { buttonVariants } from '@/components/ui/button'
 
@@ -13,10 +14,11 @@ export function Pagination({
   className,
   ...props
 }: React.ComponentProps<'nav'>) {
+  const { t } = useTranslation()
   return (
     <nav
       role='navigation'
-      aria-label='pagination'
+      aria-label={t('common.pagination')}
       className={cn('mx-auto flex w-full justify-center', className)}
       {...props}
     />
@@ -71,14 +73,15 @@ export function PaginationPrevious({
   className,
   ...props
 }: React.ComponentProps<typeof PaginationLink>) {
+  const { t } = useTranslation()
   return (
     <PaginationLink
-      aria-label='Go to previous page'
+      aria-label={t('common.prevPage')}
       className={cn('gap-1 px-2.5 sm:w-auto sm:px-3', className)}
       {...props}
     >
       <ChevronLeft className='h-4 w-4' />
-      <span className='hidden sm:inline'>上一页</span>
+      <span className='hidden sm:inline'>{t('common.prevPage')}</span>
     </PaginationLink>
   )
 }
@@ -87,13 +90,14 @@ export function PaginationNext({
   className,
   ...props
 }: React.ComponentProps<typeof PaginationLink>) {
+  const { t } = useTranslation()
   return (
     <PaginationLink
-      aria-label='Go to next page'
+      aria-label={t('common.nextPage')}
       className={cn('gap-1 px-2.5 sm:w-auto sm:px-3', className)}
       {...props}
     >
-      <span className='hidden sm:inline'>下一页</span>
+      <span className='hidden sm:inline'>{t('common.nextPage')}</span>
       <ChevronRight className='h-4 w-4' />
     </PaginationLink>
   )
@@ -103,9 +107,10 @@ export function PaginationFirst({
   className,
   ...props
 }: React.ComponentProps<typeof PaginationLink>) {
+  const { t } = useTranslation()
   return (
     <PaginationLink
-      aria-label='Go to first page'
+      aria-label={t('common.firstPage')}
       className={cn(className)}
       {...props}
     >
@@ -118,9 +123,10 @@ export function PaginationLast({
   className,
   ...props
 }: React.ComponentProps<typeof PaginationLink>) {
+  const { t } = useTranslation()
   return (
     <PaginationLink
-      aria-label='Go to last page'
+      aria-label={t('common.lastPage')}
       className={cn(className)}
       {...props}
     >
@@ -133,6 +139,7 @@ export function PaginationEllipsis({
   className,
   ...props
 }: React.ComponentProps<'span'>) {
+  const { t } = useTranslation()
   return (
     <span
       aria-hidden
@@ -140,7 +147,7 @@ export function PaginationEllipsis({
       {...props}
     >
       <MoreHorizontal className='h-4 w-4' />
-      <span className='sr-only'>More pages</span>
+      <span className='sr-only'>{t('common.morePages')}</span>
     </span>
   )
 }

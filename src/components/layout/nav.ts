@@ -204,6 +204,22 @@ export function crumbsFor(
     ]
   }
   if (pathname.startsWith('/process/')) {
+    if (pathname.startsWith('/process/models/workbench')) {
+      return [
+        { labelKey: 'nav.workbench', to: '/overview' },
+        { labelKey: 'nav.process' },
+        { labelKey: 'nav.processModels', to: '/process/models' },
+        { labelKey: 'nav.processWorkbench' },
+      ]
+    }
+    if (pathname.startsWith('/process/models/form')) {
+      return [
+        { labelKey: 'nav.workbench', to: '/overview' },
+        { labelKey: 'nav.process' },
+        { labelKey: 'nav.processModels', to: '/process/models' },
+        { labelKey: 'nav.processForm' },
+      ]
+    }
     const key = pathname.includes('models')
       ? 'nav.processModels'
       : pathname.includes('archived')

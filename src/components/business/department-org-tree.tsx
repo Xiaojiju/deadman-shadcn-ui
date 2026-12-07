@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { Department } from '@/types/system'
 import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
@@ -79,7 +80,7 @@ export function DepartmentOrgTree({
   selectedId,
   onSelect,
   showAllOption = true,
-  allLabel = '全部部门',
+  allLabel,
   className,
   dense = false,
 }: {
@@ -92,6 +93,8 @@ export function DepartmentOrgTree({
   className?: string
   dense?: boolean
 }) {
+  const { t } = useTranslation()
+  const allText = allLabel ?? t('copy.dept.all')
   const [query, setQuery] = useState('')
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
   const roots = useMemo(
@@ -121,7 +124,7 @@ export function DepartmentOrgTree({
         <Input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder='搜索部门'
+          placeholder={t('copy.dept.search')}
           className={cn('pl-7', dense ? 'h-8' : 'h-9')}
         />
       </div>
@@ -138,11 +141,15 @@ export function DepartmentOrgTree({
             )}
           >
             <MaterialIcon name='domain' size={18} className='shrink-0' />
-            <span className='truncate font-body-sm font-medium'>{allLabel}</span>
+            <span className='truncate font-body-sm font-medium'>{allText}</span>
           </button>
         ) : null}
         {visible.length === 0 ? (
-          <EmptyPanel dense title='无部门' description='暂无组织数据' />
+          <EmptyPanel
+            dense
+            title={t('copy.dept.empty')}
+            description={t('copy.dept.emptyHint')}
+          />
         ) : (
           <TreeNodes
             nodes={visible}

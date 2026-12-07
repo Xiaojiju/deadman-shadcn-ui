@@ -816,7 +816,7 @@ function IconButton({
       aria-label={label}
       title={label}
       onClick={onClick}
-      className='rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-on-surface'
+      className='inline-flex size-8 shrink-0 items-center justify-center rounded-md p-0 text-muted-foreground hover:bg-muted hover:text-on-surface'
     >
       {children}
     </button>

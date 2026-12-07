@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
+import { RefreshButton } from '@/components/business/refresh-button'
 import { Forbidden, PageStatus } from '@/components/business/page-state'
 import { useAppearance } from '@/components/providers/appearance-provider'
 
@@ -96,11 +97,18 @@ export function AccountPage() {
               {t('settings.accountBadge')}
             </span>
           </h1>
+          <div className='flex flex-wrap items-center gap-2'>
+          <RefreshButton
+            spinning={profile.isFetching}
+            label={t('common.refresh')}
+            onClick={() => void profile.refetch()}
+          />
           <span className='rounded-full bg-surface-container px-2 py-0.5 font-label-sm text-on-surface-variant'>
             {profile.isPending
               ? t('common.loading')
               : t('settings.readonlySecureMode')}
           </span>
+          </div>
         </div>
         <p className='font-body-md text-foreground-muted-light'>
           {t('settings.accountDescLong')}

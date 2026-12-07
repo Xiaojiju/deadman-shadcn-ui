@@ -21,14 +21,87 @@ export type ThemeModeTokens = {
   onPrimaryContainer: string
 }
 
+/** 主题色板分组：标准 shadcn 色系 / 高级原色。 */
+export type ThemePaletteGroup = 'standard' | 'premium'
+
 export type ThemePalette = {
   id: string
   name: string
   nameEn: string
   /** 色板预览色（通常等于 light.primary） */
   color: string
+  /** 多色预览（高级原色等组合色板） */
+  colors?: string[]
+  /** 分组，默认标准色系 */
+  group?: ThemePaletteGroup
   light: ThemeModeTokens
   dark: ThemeModeTokens
+}
+
+/** 相对亮度，用于决定前景色黑白。 */
+function relativeLuminance(hex: string) {
+  const value = hex.replace('#', '')
+  const r = parseInt(value.slice(0, 2), 16) / 255
+  const g = parseInt(value.slice(2, 4), 16) / 255
+  const b = parseInt(value.slice(4, 6), 16) / 255
+  const toLin = (c: number) =>
+    c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  return 0.2126 * toLin(r) + 0.7152 * toLin(g) + 0.0722 * toLin(b)
+}
+
+/** 在品牌色上自动选黑/白前景。 */
+function onColor(hex: string) {
+  return relativeLuminance(hex) > 0.45 ? '#0a0a0a' : '#ffffff'
+}
+
+/**
+ * 由「主色 + 中性底 + 可选强调」拼一套语义色，供高级原色使用。
+ *
+ * @param brand 品牌主色（按钮 / 焦点环）
+ * @param soft 浅色中性底（accent / container）
+ * @param deep 深色中性（暗色模式容器等，缺省用 brand）
+ */
+function premiumTokens(
+  brand: string,
+  soft: string,
+  deep?: string
+): { light: ThemeModeTokens; dark: ThemeModeTokens } {
+  const deepTone = deep ?? brand
+  const brandFg = onColor(brand)
+  return {
+    light: {
+      primary: brand,
+      primaryForeground: brandFg,
+      secondary: brand,
+      secondaryForeground: brandFg,
+      accent: soft,
+      accentForeground: deepTone,
+      muted: soft,
+      mutedForeground: '#64748b',
+      ring: brand,
+      brand,
+      secondaryFixed: soft,
+      onSecondaryFixed: deepTone,
+      primaryContainer: soft,
+      onPrimaryContainer: deepTone,
+    },
+    dark: {
+      primary: brand,
+      primaryForeground: brandFg,
+      secondary: brand,
+      secondaryForeground: brandFg,
+      accent: deepTone,
+      accentForeground: soft,
+      muted: deepTone,
+      mutedForeground: '#a1a1aa',
+      ring: brand,
+      brand,
+      secondaryFixed: deepTone,
+      onSecondaryFixed: soft,
+      primaryContainer: deepTone,
+      onPrimaryContainer: soft,
+    },
+  }
 }
 
 /** 由单色品牌色派生一套可用的语义色（自定义主题）。 */
@@ -458,7 +531,108 @@ export const themePalettes: ThemePalette[] = [
       onPrimaryContainer: '#fef9c3',
     },
   },
+  // —— 高级原色（独立栏目） ——
+  {
+    id: 'premium-ink-mist',
+    name: '黑+透白',
+    nameEn: 'Ink & Mist',
+    color: '#47C86D',
+    colors: ['#080808', '#DADADB', '#47C86D'],
+    group: 'premium',
+    ...premiumTokens('#47C86D', '#DADADB', '#080808'),
+  },
+  {
+    id: 'premium-mist-forest',
+    name: '雾绿+森林绿',
+    nameEn: 'Mist & Forest',
+    color: '#1B412D',
+    colors: ['#DDE7DF', '#1B412D', '#47C86D'],
+    group: 'premium',
+    ...premiumTokens('#1B412D', '#DDE7DF', '#1B412D'),
+  },
+  {
+    id: 'premium-cool-crimson',
+    name: '冷白+正红',
+    nameEn: 'Cool & Crimson',
+    color: '#D71019',
+    colors: ['#EBECEE', '#BCBBBF', '#D71019'],
+    group: 'premium',
+    ...premiumTokens('#D71019', '#EBECEE', '#BCBBBF'),
+  },
+  {
+    id: 'premium-ash-white',
+    name: '浅灰+纯白',
+    nameEn: 'Ash & White',
+    color: '#D0D0D0',
+    colors: ['#D0D0D0', '#FFFFFF'],
+    group: 'premium',
+    ...premiumTokens('#D0D0D0', '#FFFFFF', '#8A8A8A'),
+  },
+  {
+    id: 'premium-silver-fog',
+    name: '银灰+雾白',
+    nameEn: 'Silver & Fog',
+    color: '#DBE1E4',
+    colors: ['#DBE1E4', '#F2F7F8'],
+    group: 'premium',
+    ...premiumTokens('#DBE1E4', '#F2F7F8', '#8A9499'),
+  },
+  {
+    id: 'premium-ice-blush',
+    name: '冰白+柠檬黄',
+    nameEn: 'Ice & Blush',
+    color: '#FDA2A2',
+    colors: ['#F0F1F6', '#C2CADD', '#FDA2A2'],
+    group: 'premium',
+    ...premiumTokens('#FDA2A2', '#F0F1F6', '#C2CADD'),
+  },
+  {
+    id: 'premium-slate-orange',
+    name: '深蓝灰+亮橙',
+    nameEn: 'Slate & Orange',
+    color: '#F2743A',
+    colors: ['#263844', '#A0A1A3', '#F2743A'],
+    group: 'premium',
+    ...premiumTokens('#F2743A', '#A0A1A3', '#263844'),
+  },
+  {
+    id: 'premium-ink-acid',
+    name: '墨绿+酸绿',
+    nameEn: 'Ink & Acid',
+    color: '#58B04B',
+    colors: ['#062320', '#B4B9B4', '#58B04B'],
+    group: 'premium',
+    ...premiumTokens('#58B04B', '#B4B9B4', '#062320'),
+  },
+  {
+    id: 'premium-charcoal-lime',
+    name: '炭黑+酸黄绿',
+    nameEn: 'Charcoal & Lime',
+    color: '#E1FD09',
+    colors: ['#0F0F0F', '#282828', '#E1FD09'],
+    group: 'premium',
+    ...premiumTokens('#E1FD09', '#282828', '#0F0F0F'),
+  },
+  {
+    id: 'premium-warm-ink',
+    name: '暖白+黑',
+    nameEn: 'Warm & Ink',
+    color: '#190300',
+    colors: ['#FFF8F2', '#190300'],
+    group: 'premium',
+    ...premiumTokens('#190300', '#FFF8F2', '#190300'),
+  },
 ]
+
+/** 标准 shadcn 色系预设。 */
+export const standardThemePalettes = themePalettes.filter(
+  (item) => (item.group ?? 'standard') === 'standard'
+)
+
+/** 高级原色预设。 */
+export const premiumThemePalettes = themePalettes.filter(
+  (item) => item.group === 'premium'
+)
 
 export function paletteById(id: string) {
   return themePalettes.find((item) => item.id === id)

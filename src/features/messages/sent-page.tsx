@@ -16,10 +16,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { AppPagination } from '@/components/business/app-pagination'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MarkdownBody } from '@/components/business/markdown-body'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
+import { RefreshButton } from '@/components/business/refresh-button'
 import { StatCard } from '@/components/business/stat-card'
 import { SurfaceCard } from '@/components/business/surface-card'
 
@@ -336,6 +338,14 @@ export function SentPage() {
         description={t('messages.sentSubtitle')}
         actions={
           <>
+            <RefreshButton
+              spinning={query.isFetching || stats.isFetching}
+              label={t('common.refresh')}
+              onClick={() => {
+                void query.refetch()
+                void stats.refetch()
+              }}
+            />
             <Link
               to='/messages/inbox'
               className='inline-flex h-9 items-center gap-1.5 rounded-lg border border-border-light bg-surface-container-lowest px-3.5 font-body-sm text-on-surface shadow-sm hover:bg-surface-subtle-light'
@@ -490,27 +500,26 @@ export function SentPage() {
       </SurfaceCard>
 
       <div className='grid grid-cols-1 items-start gap-space-lg lg:grid-cols-12'>
-        <SurfaceCard className='flex flex-col p-4 lg:col-span-4'>
-          <div className='mb-3 flex items-center justify-between gap-2'>
-            <div className='flex items-center gap-2'>
-              <h2 className='font-headline-sm'>{t('messages.history')}</h2>
-              <Badge>
-                {t('messages.sentHistoryCount', { count: filtered.length })}
-              </Badge>
-            </div>
-            <span className='inline-flex items-center gap-0.5 font-label-sm text-muted-foreground'>
+        <div className='flex flex-col gap-3 lg:col-span-4'>
+          <div className='flex items-center justify-between gap-2 px-1'>
+            <span className='font-label-sm font-semibold tracking-wider text-foreground-muted-light uppercase'>
+              {t('messages.history')}（当前 {filtered.length} 条）
+            </span>
+            <span className='inline-flex shrink-0 items-center gap-0.5 font-label-sm text-muted-foreground'>
               <MaterialIcon name='sort' size={14} />
               {t('messages.sortByTime')}
             </span>
           </div>
 
-          <div className='space-y-2'>
+          <div className='flex flex-col gap-3'>
             {pageItems.length === 0 ? (
-              <EmptyPanel
-                dense
-                title={t('common.empty')}
-                description={t('common.noResult')}
-              />
+              <SurfaceCard>
+                <EmptyPanel
+                  dense
+                  title={t('common.empty')}
+                  description={t('common.noResult')}
+                />
+              </SurfaceCard>
             ) : (
               pageItems.map((item) => {
                 const selected = active?.id === item.id
@@ -518,93 +527,40 @@ export function SentPage() {
                 const total = item.recipientCount ?? 0
                 const read = item.readCount ?? 0
                 const rateLabel = formatRate(item.readRate, dash)
-                const icon =
-                  item.category === 'todo'
-                    ? 'checklist'
-                    : item.priority === 'urgent'
-                      ? 'warning'
-                      : item.targetType === 4
-                        ? 'campaign'
-                        : 'mail'
                 return (
                   <button
                     key={item.id}
                     type='button'
                     onClick={() => setActiveId(item.id)}
                     className={cn(
-                      'flex w-full items-start justify-between gap-2 rounded-xl px-3 py-2.5 text-left transition-colors',
+                      'w-full rounded-xl bg-surface-container-lowest p-4 text-left shadow-xs transition-all',
                       selected
-                        ? 'bg-secondary-fixed/50'
-                        : 'hover:bg-surface-container-low'
+                        ? 'border-2 border-secondary shadow-sm ring-4 ring-secondary/10'
+                        : 'border border-border-light/80 hover:border-outline-variant hover:shadow-sm'
                     )}
                   >
-                    <span className='flex min-w-0 items-start gap-2'>
-                      <span
-                        className={cn(
-                          'mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
-                          selected
-                            ? 'bg-secondary text-on-primary'
-                            : 'bg-surface-container-low text-on-surface'
-                        )}
-                      >
-                        <MaterialIcon name={icon} size={18} />
+                    <span className='mb-2 flex items-center justify-between gap-2'>
+                      <span className='min-w-0 truncate font-code-sm text-xs font-semibold text-foreground-muted-light'>
+                        {formatDateTime(item.createdAt, i18n.language)}
                       </span>
-                      <span className='min-w-0 space-y-1'>
-                        <span className='flex flex-wrap items-center gap-1.5'>
-                          <span
-                            className={cn(
-                              'rounded px-2 py-0.5 font-label-sm font-medium',
-                              item.targetType === 4
-                                ? 'bg-secondary text-on-secondary'
-                                : 'bg-surface-container-high text-on-surface-variant'
-                            )}
-                          >
-                            {audienceLabel(item, t)}
-                          </span>
-                          <span
-                            className={cn(
-                              'rounded px-2 py-0.5 font-label-sm font-medium',
-                              tag.className
-                            )}
-                          >
-                            {tag.label}
-                          </span>
-                          <span className='font-code-sm text-muted-foreground'>
-                            {formatDateTime(item.createdAt, i18n.language)}
-                          </span>
-                        </span>
-                        <span
-                          className={cn(
-                            'block line-clamp-1 font-body-md-medium text-on-surface',
-                            selected && 'font-semibold'
-                          )}
-                        >
-                          {item.title}
-                        </span>
-                        <span className='block line-clamp-2 font-body-sm text-muted-foreground'>
-                          {item.body.replace(/\s+/g, ' ')}
-                        </span>
-                        <span className='flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-0.5 font-label-sm text-foreground-muted-light'>
-                          <span
-                            className={cn(
-                              selected && 'font-semibold text-secondary'
-                            )}
-                          >
-                            {t('messages.readProgress', {
-                              read,
-                              total: total || dash,
-                            })}
-                            {item.readRate != null ? ` (${rateLabel})` : ''}
-                          </span>
-                          <span className='inline-flex items-center gap-1 text-status-success'>
-                            <MaterialIcon name='done_all' size={14} />
-                            {item.deliveryRate != null
-                              ? t('messages.deliveryOk', {
-                                  rate: formatRate(item.deliveryRate, dash),
-                                })
-                              : t('messages.deliverySuccess')}
-                          </span>
-                        </span>
+                      <Badge>{tag.label}</Badge>
+                    </span>
+                    <h2
+                      className={cn(
+                        'mb-2 font-body-md-medium leading-snug text-on-surface',
+                        selected && 'font-semibold'
+                      )}
+                    >
+                      {item.title}
+                    </h2>
+                    <span className='flex items-center justify-between gap-2 border-t border-border-light/60 pt-2 font-body-sm text-on-surface-variant'>
+                      <span className='truncate'>{audienceLabel(item, t)}</span>
+                      <span className='shrink-0 font-code-sm text-[11px]'>
+                        {t('messages.readProgress', {
+                          read,
+                          total: total || dash,
+                        })}
+                        {item.readRate != null ? ` (${rateLabel})` : ''}
                       </span>
                     </span>
                   </button>
@@ -613,36 +569,14 @@ export function SentPage() {
             )}
           </div>
 
-          <div className='mt-3 flex items-center justify-between border-t border-border-light/60 pt-3 font-label-sm text-muted-foreground'>
-            <span>
-              {t('messages.sentPager', {
-                total: filtered.length,
-                page: safePage,
-                pages: pageCount,
-              })}
-            </span>
-            <div className='flex items-center gap-1'>
-              <button
-                type='button'
-                disabled={safePage <= 1}
-                onClick={() => setPage((value) => Math.max(1, value - 1))}
-                className='rounded p-1 hover:bg-surface-container-low disabled:opacity-40'
-              >
-                <MaterialIcon name='chevron_left' size={18} />
-              </button>
-              <button
-                type='button'
-                disabled={safePage >= pageCount}
-                onClick={() =>
-                  setPage((value) => Math.min(pageCount, value + 1))
-                }
-                className='rounded p-1 text-on-surface hover:bg-surface-container-low disabled:opacity-40'
-              >
-                <MaterialIcon name='chevron_right' size={18} />
-              </button>
-            </div>
-          </div>
-        </SurfaceCard>
+          <AppPagination
+            page={safePage}
+            pageSize={PAGE_SIZE}
+            total={filtered.length}
+            onPageChange={setPage}
+            className='border-0 px-1'
+          />
+        </div>
 
         <div className='flex flex-col gap-space-md lg:col-span-8'>
           {active ? (

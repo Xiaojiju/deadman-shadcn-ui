@@ -37,6 +37,8 @@ import { Route as AppSystemPermissionsRouteImport } from './routes/_app/system/p
 import { Route as AppSystemPositionsRouteImport } from './routes/_app/system/positions'
 import { Route as AppSystemRolesRouteImport } from './routes/_app/system/roles'
 import { Route as AppSystemUsersRouteImport } from './routes/_app/system/users'
+import { Route as AppProcessModelsFormRouteImport } from './routes/_app/process/models.form'
+import { Route as AppProcessModelsWorkbenchRouteImport } from './routes/_app/process/models.workbench'
 import { Route as AppSystemRolesRoleIdUsersRouteImport } from './routes/_app/system/roles_.$roleId.users'
 
 const AppRoute = AppRouteImport.update({
@@ -179,6 +181,17 @@ const AppSystemUsersRoute = AppSystemUsersRouteImport.update({
   path: '/system/users',
   getParentRoute: () => AppRoute,
 } as any)
+const AppProcessModelsFormRoute = AppProcessModelsFormRouteImport.update({
+  id: '/form',
+  path: '/form',
+  getParentRoute: () => AppProcessModelsRoute,
+} as any)
+const AppProcessModelsWorkbenchRoute =
+  AppProcessModelsWorkbenchRouteImport.update({
+    id: '/workbench',
+    path: '/workbench',
+    getParentRoute: () => AppProcessModelsRoute,
+  } as any)
 const AppSystemRolesRoleIdUsersRoute =
   AppSystemRolesRoleIdUsersRouteImport.update({
     id: '/system/roles_/$roleId/users',
@@ -198,7 +211,7 @@ export interface FileRoutesByFullPath {
   '/messages/inbox': typeof AppMessagesInboxRoute
   '/messages/sent': typeof AppMessagesSentRoute
   '/process/archived': typeof AppProcessArchivedRoute
-  '/process/models': typeof AppProcessModelsRoute
+  '/process/models': typeof AppProcessModelsRouteWithChildren
   '/process/tasks': typeof AppProcessTasksRoute
   '/settings/account': typeof AppSettingsAccountRoute
   '/settings/appearance': typeof AppSettingsAppearanceRoute
@@ -214,6 +227,8 @@ export interface FileRoutesByFullPath {
   '/files/': typeof AppFilesIndexRoute
   '/knowledge/': typeof AppKnowledgeIndexRoute
   '/settings/': typeof AppSettingsIndexRoute
+  '/process/models/form': typeof AppProcessModelsFormRoute
+  '/process/models/workbench': typeof AppProcessModelsWorkbenchRoute
   '/system/roles/$roleId/users': typeof AppSystemRolesRoleIdUsersRoute
 }
 export interface FileRoutesByTo {
@@ -227,7 +242,7 @@ export interface FileRoutesByTo {
   '/messages/inbox': typeof AppMessagesInboxRoute
   '/messages/sent': typeof AppMessagesSentRoute
   '/process/archived': typeof AppProcessArchivedRoute
-  '/process/models': typeof AppProcessModelsRoute
+  '/process/models': typeof AppProcessModelsRouteWithChildren
   '/process/tasks': typeof AppProcessTasksRoute
   '/settings/account': typeof AppSettingsAccountRoute
   '/settings/appearance': typeof AppSettingsAppearanceRoute
@@ -243,6 +258,8 @@ export interface FileRoutesByTo {
   '/files': typeof AppFilesIndexRoute
   '/knowledge': typeof AppKnowledgeIndexRoute
   '/settings': typeof AppSettingsIndexRoute
+  '/process/models/form': typeof AppProcessModelsFormRoute
+  '/process/models/workbench': typeof AppProcessModelsWorkbenchRoute
   '/system/roles/$roleId/users': typeof AppSystemRolesRoleIdUsersRoute
 }
 export interface FileRoutesById {
@@ -259,7 +276,7 @@ export interface FileRoutesById {
   '/_app/messages/inbox': typeof AppMessagesInboxRoute
   '/_app/messages/sent': typeof AppMessagesSentRoute
   '/_app/process/archived': typeof AppProcessArchivedRoute
-  '/_app/process/models': typeof AppProcessModelsRoute
+  '/_app/process/models': typeof AppProcessModelsRouteWithChildren
   '/_app/process/tasks': typeof AppProcessTasksRoute
   '/_app/settings/account': typeof AppSettingsAccountRoute
   '/_app/settings/appearance': typeof AppSettingsAppearanceRoute
@@ -275,6 +292,8 @@ export interface FileRoutesById {
   '/_app/files/': typeof AppFilesIndexRoute
   '/_app/knowledge/': typeof AppKnowledgeIndexRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
+  '/_app/process/models/form': typeof AppProcessModelsFormRoute
+  '/_app/process/models/workbench': typeof AppProcessModelsWorkbenchRoute
   '/_app/system/roles_/$roleId/users': typeof AppSystemRolesRoleIdUsersRoute
 }
 export interface FileRouteTypes {
@@ -307,6 +326,8 @@ export interface FileRouteTypes {
     | '/files/'
     | '/knowledge/'
     | '/settings/'
+    | '/process/models/form'
+    | '/process/models/workbench'
     | '/system/roles/$roleId/users'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -336,6 +357,8 @@ export interface FileRouteTypes {
     | '/files'
     | '/knowledge'
     | '/settings'
+    | '/process/models/form'
+    | '/process/models/workbench'
     | '/system/roles/$roleId/users'
   id:
     | '__root__'
@@ -367,6 +390,8 @@ export interface FileRouteTypes {
     | '/_app/files/'
     | '/_app/knowledge/'
     | '/_app/settings/'
+    | '/_app/process/models/form'
+    | '/_app/process/models/workbench'
     | '/_app/system/roles_/$roleId/users'
   fileRoutesById: FileRoutesById
 }
@@ -573,6 +598,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSystemUsersRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/process/models/form': {
+      id: '/_app/process/models/form'
+      path: '/form'
+      fullPath: '/process/models/form'
+      preLoaderRoute: typeof AppProcessModelsFormRouteImport
+      parentRoute: typeof AppProcessModelsRoute
+    }
+    '/_app/process/models/workbench': {
+      id: '/_app/process/models/workbench'
+      path: '/workbench'
+      fullPath: '/process/models/workbench'
+      preLoaderRoute: typeof AppProcessModelsWorkbenchRouteImport
+      parentRoute: typeof AppProcessModelsRoute
+    }
     '/_app/system/roles_/$roleId/users': {
       id: '/_app/system/roles_/$roleId/users'
       path: '/system/roles/$roleId/users'
@@ -602,6 +641,19 @@ const AppSettingsRouteRouteChildren: AppSettingsRouteRouteChildren = {
 const AppSettingsRouteRouteWithChildren =
   AppSettingsRouteRoute._addFileChildren(AppSettingsRouteRouteChildren)
 
+interface AppProcessModelsRouteChildren {
+  AppProcessModelsFormRoute: typeof AppProcessModelsFormRoute
+  AppProcessModelsWorkbenchRoute: typeof AppProcessModelsWorkbenchRoute
+}
+
+const AppProcessModelsRouteChildren: AppProcessModelsRouteChildren = {
+  AppProcessModelsFormRoute: AppProcessModelsFormRoute,
+  AppProcessModelsWorkbenchRoute: AppProcessModelsWorkbenchRoute,
+}
+
+const AppProcessModelsRouteWithChildren =
+  AppProcessModelsRoute._addFileChildren(AppProcessModelsRouteChildren)
+
 interface AppRouteChildren {
   AppSettingsRouteRoute: typeof AppSettingsRouteRouteWithChildren
   AppOverviewRoute: typeof AppOverviewRoute
@@ -613,7 +665,7 @@ interface AppRouteChildren {
   AppMessagesInboxRoute: typeof AppMessagesInboxRoute
   AppMessagesSentRoute: typeof AppMessagesSentRoute
   AppProcessArchivedRoute: typeof AppProcessArchivedRoute
-  AppProcessModelsRoute: typeof AppProcessModelsRoute
+  AppProcessModelsRoute: typeof AppProcessModelsRouteWithChildren
   AppProcessTasksRoute: typeof AppProcessTasksRoute
   AppSystemAuditRoute: typeof AppSystemAuditRoute
   AppSystemDepartmentsRoute: typeof AppSystemDepartmentsRoute
@@ -638,7 +690,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppMessagesInboxRoute: AppMessagesInboxRoute,
   AppMessagesSentRoute: AppMessagesSentRoute,
   AppProcessArchivedRoute: AppProcessArchivedRoute,
-  AppProcessModelsRoute: AppProcessModelsRoute,
+  AppProcessModelsRoute: AppProcessModelsRouteWithChildren,
   AppProcessTasksRoute: AppProcessTasksRoute,
   AppSystemAuditRoute: AppSystemAuditRoute,
   AppSystemDepartmentsRoute: AppSystemDepartmentsRoute,

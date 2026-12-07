@@ -20,8 +20,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { AppPagination } from '@/components/business/app-pagination'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
+import { RefreshButton } from '@/components/business/refresh-button'
 import { Forbidden, PageStatus } from '@/components/business/page-state'
 import {
   ScrollTable,
@@ -373,14 +375,11 @@ export function RoleUsersPage() {
                   : t('roles.membersBatchRemove')}
               </span>
             </button>
-            <button
-              type='button'
-              aria-label={t('common.refresh')}
-              className='inline-flex size-9 items-center justify-center rounded-lg bg-surface-container-lowest text-foreground-muted-light shadow-sm transition-colors hover:bg-surface-subtle-light hover:text-on-surface'
+            <RefreshButton
+              spinning={members.isFetching}
+              label={t('common.refresh')}
               onClick={() => void members.refetch()}
-            >
-              <MaterialIcon name='refresh' size={18} />
-            </button>
+            />
           </div>
         </section>
 
@@ -507,60 +506,13 @@ export function RoleUsersPage() {
         </section>
 
         <section className='flex flex-col gap-space-md'>
-          <div className='flex flex-col justify-between gap-space-md sm:flex-row sm:items-center'>
-            <div className='font-body-sm text-body-sm text-foreground-muted-light'>
-              {t('roles.membersPager', {
-                total: filtered.length,
-                size: PAGE_SIZE,
-              })}
-            </div>
-            <div className='flex items-center gap-space-xs'>
-              <button
-                type='button'
-                disabled={pageSafe <= 1}
-                className={cn(
-                  'inline-flex size-8 items-center justify-center rounded-lg bg-surface-container-lowest text-foreground-muted-light shadow-sm',
-                  pageSafe <= 1 && 'cursor-not-allowed opacity-50'
-                )}
-                onClick={() => setPage((current) => Math.max(1, current - 1))}
-              >
-                <MaterialIcon name='chevron_left' size={18} />
-              </button>
-              {Array.from({ length: totalPages }, (_, index) => index + 1)
-                .slice(
-                  Math.max(0, pageSafe - 3),
-                  Math.max(0, pageSafe - 3) + 5
-                )
-                .map((num) => (
-                  <button
-                    key={num}
-                    type='button'
-                    className={cn(
-                      'inline-flex size-8 items-center justify-center rounded-lg font-label-md text-label-md shadow-sm transition-colors',
-                      num === pageSafe
-                        ? 'bg-primary text-on-primary'
-                        : 'bg-surface-container-lowest text-on-surface hover:bg-surface-subtle-light'
-                    )}
-                    onClick={() => setPage(num)}
-                  >
-                    {num}
-                  </button>
-                ))}
-              <button
-                type='button'
-                disabled={pageSafe >= totalPages}
-                className={cn(
-                  'inline-flex size-8 items-center justify-center rounded-lg bg-surface-container-lowest text-on-surface shadow-sm transition-colors hover:bg-surface-subtle-light',
-                  pageSafe >= totalPages && 'cursor-not-allowed opacity-50'
-                )}
-                onClick={() =>
-                  setPage((current) => Math.min(totalPages, current + 1))
-                }
-              >
-                <MaterialIcon name='chevron_right' size={18} />
-              </button>
-            </div>
-          </div>
+          <AppPagination
+            page={pageSafe}
+            pageSize={PAGE_SIZE}
+            total={filtered.length}
+            onPageChange={setPage}
+            className='rounded-xl border-0 bg-surface-container-lowest px-4'
+          />
           <div className='flex items-center gap-space-sm rounded-lg bg-status-info-bg-light px-space-md py-space-sm text-status-info dark:bg-status-info-bg-dark/40'>
             <MaterialIcon name='info' size={18} className='shrink-0' />
             <span className='font-body-sm text-body-sm'>

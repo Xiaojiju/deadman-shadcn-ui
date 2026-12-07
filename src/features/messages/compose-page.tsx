@@ -49,15 +49,11 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { Dialog } from '@/components/ui/dialog'
-import { Sheet } from '@/components/ui/sheet'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MarkdownBody } from '@/components/business/markdown-body'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { SurfaceCard } from '@/components/business/surface-card'
-import {
-  UserIdentity,
-  toUserIdentity,
-} from '@/components/business/user-identity'
+import { UserAssigneePicker } from '@/features/process/assignee-pickers'
 
 type ContentKind = 'text' | 'kv' | 'table' | 'media' | 'alert'
 type PaletteKind = 'large' | 'small' | ContentKind
@@ -223,7 +219,7 @@ const AUDIENCE: {
     value: 'departments',
     label: 'messages.departments',
     meta: 'messages.deptMeta',
-    icon: 'account_tree',
+    icon: 'apartment',
   },
   {
     value: 'positions',
@@ -235,7 +231,7 @@ const AUDIENCE: {
     value: 'users',
     label: 'messages.users',
     meta: 'messages.userMeta',
-    icon: 'person_search',
+    icon: 'person',
   },
 ]
 
@@ -1027,7 +1023,7 @@ export function ComposePage({ draftId: initialDraftId }: { draftId?: string }) {
                 </span>
               </div>
               <div className='mt-0.5 flex flex-wrap items-center gap-2'>
-                <h1 className='font-headline-sm text-foreground-light'>
+                <h1 className='font-headline-lg text-foreground-light'>
                   {t('messages.workbenchTitle')}
                 </h1>
                 <Badge className='rounded-full bg-surface-container-high font-code-sm text-on-surface-variant'>
@@ -1110,7 +1106,6 @@ export function ComposePage({ draftId: initialDraftId }: { draftId?: string }) {
               usersSeeded={usersSeeded}
               departmentsSeeded={departmentsSeeded}
               positionsSeeded={positionsSeeded}
-              usersPending={users.isPending}
               departmentsPending={departments.isPending}
               positionsPending={positions.isPending}
             />
@@ -2005,7 +2000,7 @@ function PropsPanel({
         ))}
       </div>
 
-      <div className='min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1 pb-4'>
+      <div className='min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pb-4'>
         {propTab === 'global' ? (
           <div className='flex flex-col gap-3 pb-1'>
             <Field label={t('messages.saveTemplate')}>
@@ -2292,7 +2287,6 @@ function BasicsCard({
   usersSeeded,
   departmentsSeeded,
   positionsSeeded,
-  usersPending,
   departmentsPending,
   positionsPending,
 }: {
@@ -2314,7 +2308,6 @@ function BasicsCard({
   usersSeeded: { items: User[] }
   departmentsSeeded: { items: Department[] }
   positionsSeeded: { items: Position[] }
-  usersPending: boolean
   departmentsPending: boolean
   positionsPending: boolean
 }) {
@@ -2381,7 +2374,6 @@ function BasicsCard({
         users={usersSeeded.items}
         departments={departmentsSeeded.items}
         positions={positionsSeeded.items}
-        usersPending={usersPending}
         departmentsPending={departmentsPending}
         positionsPending={positionsPending}
       />
@@ -2475,27 +2467,35 @@ function TagGroup<T extends string>({
   return (
     <div className='flex flex-col gap-2'>
       <span className='font-label-sm text-foreground-muted-light'>{label}</span>
-      <div className='flex items-center gap-1.5 rounded-lg bg-surface-subtle-light p-1'>
+      <div className='flex h-9 items-center gap-1.5 rounded-lg bg-surface-subtle-light p-1'>
         {options.map((item) => {
           const active = value === item.id
+          const warning = active && item.id === warn
           return (
             <button
               key={item.id}
               type='button'
               onClick={() => onChange(item.id)}
               className={cn(
-                'flex flex-1 items-center justify-center gap-1 rounded-md px-2 py-1 font-label-sm',
+                'flex h-full min-w-0 flex-1 items-center justify-center gap-1 rounded-md px-2 font-label-sm whitespace-nowrap',
                 active
-                  ? item.id === warn
-                    ? 'bg-status-warning-bg-light font-body-md-medium text-status-warning shadow-xs'
-                    : 'bg-surface-container-lowest text-secondary shadow-xs'
+                  ? warning
+                    ? 'bg-status-warning-bg-light font-medium text-status-warning shadow-xs'
+                    : 'bg-surface-container-lowest font-medium text-secondary shadow-xs'
                   : 'text-foreground-muted-light hover:text-on-surface'
               )}
             >
-              {active && item.id !== warn ? (
-                <span className='h-1.5 w-1.5 rounded-full bg-secondary' />
-              ) : null}
-              {item.label}
+              {active ? (
+                <span
+                  className={cn(
+                    'h-1.5 w-1.5 shrink-0 rounded-full',
+                    warning ? 'bg-status-warning' : 'bg-secondary'
+                  )}
+                />
+              ) : (
+                <span className='h-1.5 w-1.5 shrink-0 rounded-full opacity-0' aria-hidden />
+              )}
+              <span className='truncate'>{item.label}</span>
             </button>
           )
         })}
@@ -2545,7 +2545,6 @@ function AudienceTargeting({
   users,
   departments,
   positions,
-  usersPending,
   departmentsPending,
   positionsPending,
 }: {
@@ -2561,19 +2560,13 @@ function AudienceTargeting({
   users: User[]
   departments: Department[]
   positions: Position[]
-  usersPending: boolean
   departmentsPending: boolean
   positionsPending: boolean
 }) {
-  const [drawerOpen, setDrawerOpen] = useState(false)
   const [deptQuery, setDeptQuery] = useState('')
   const [posQuery, setPosQuery] = useState('')
-  const [userQuery, setUserQuery] = useState('')
+  const [userPickerRequest, setUserPickerRequest] = useState(0)
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
-
-  useEffect(() => {
-    if (audience === 'all') setDrawerOpen(false)
-  }, [audience])
 
   useEffect(() => {
     if (!departments.length || expanded.size) return
@@ -2598,11 +2591,6 @@ function AudienceTargeting({
     () => new Map(positions.map((item) => [item.id, item])),
     [positions]
   )
-  const userById = useMemo(
-    () => new Map(users.map((item) => [item.id, item])),
-    [users]
-  )
-
   const totalPeople = useMemo(() => {
     const fromUsers = users.length
     const fromDepts = departments.reduce((sum, item) => sum + (item.members || 0), 0)
@@ -2639,7 +2627,7 @@ function AudienceTargeting({
 
   function selectMode(mode: SendAudience) {
     setAudience(mode)
-    if (mode !== 'all') setDrawerOpen(true)
+    if (mode === 'users') setUserPickerRequest((current) => current + 1)
   }
 
   function resetCurrent() {
@@ -2654,16 +2642,6 @@ function AudienceTargeting({
   const selectedPositions = positionIds
     .map((id) => posById.get(id))
     .filter((item): item is Position => Boolean(item))
-  const selectedUsers = userIds
-    .map((id) => userById.get(id))
-    .filter((item): item is User => Boolean(item))
-
-  const drawerTitle =
-    audience === 'departments'
-      ? t('messages.drawerDeptTitle')
-      : audience === 'positions'
-        ? t('messages.drawerPosTitle')
-        : t('messages.drawerUserTitle')
 
   function toggleExpandAll() {
     if (expanded.size >= departments.length) {
@@ -2702,18 +2680,6 @@ function AudienceTargeting({
         (item.grade ?? '').toLowerCase().includes(q)
     )
   }, [positions, posQuery])
-
-  const filteredUsers = useMemo(() => {
-    const q = userQuery.trim().toLowerCase()
-    if (!q) return users
-    return users.filter(
-      (item) =>
-        item.name.toLowerCase().includes(q) ||
-        item.username.toLowerCase().includes(q) ||
-        item.code.toLowerCase().includes(q) ||
-        item.phone.includes(q)
-    )
-  }, [users, userQuery])
 
   function modeMeta(mode: SendAudience) {
     if (mode === 'all') {
@@ -2798,46 +2764,29 @@ function AudienceTargeting({
               type='button'
               onClick={() => selectMode(item.value)}
               className={cn(
-                'flex items-center gap-2 rounded-lg border p-2.5 text-left transition-all',
+                'flex items-center gap-2 rounded-lg border p-2.5 text-left',
                 active
-                  ? 'border-secondary/20 bg-secondary-fixed/30 text-on-surface shadow-xs ring-2 ring-secondary'
-                  : 'border-transparent bg-surface-subtle-light text-on-surface hover:bg-surface-container-low'
+                  ? 'border-secondary/30 bg-surface-container ring-2 ring-secondary'
+                  : 'border-border-light/60 bg-surface-subtle-light hover:bg-surface-container-low'
               )}
             >
               <MaterialIcon
                 name={item.icon}
-                size={20}
+                size={18}
                 className={
                   active ? 'text-secondary' : 'text-foreground-muted-light'
                 }
               />
               <span className='min-w-0'>
-                <span className='flex items-center gap-1'>
-                  <span
-                    className={cn(
-                      'font-body-md-medium text-[13px]',
-                      active ? 'font-semibold text-secondary' : 'text-on-surface'
-                    )}
-                  >
-                    {t(item.label)}
-                  </span>
-                  {active && item.value !== 'all' ? (
-                    <span className='h-1.5 w-1.5 rounded-full bg-secondary' />
-                  ) : null}
-                  {!active && item.value === 'users' && userIds.length ? (
-                    <span className='rounded bg-surface-container-high px-1 py-0.5 font-code-sm text-[10px] text-on-surface-variant'>
-                      {userIds.length}
-                    </span>
-                  ) : null}
-                  {!active &&
-                  item.value === 'positions' &&
-                  positionIds.length ? (
-                    <span className='rounded bg-status-info-bg-light px-1 py-0.5 font-code-sm text-[10px] text-status-info'>
-                      {positionIds.length}
-                    </span>
-                  ) : null}
+                <span
+                  className={cn(
+                    'block font-body-sm',
+                    active && 'font-semibold text-secondary'
+                  )}
+                >
+                  {t(item.label)}
                 </span>
-                <span className='block truncate font-label-sm text-[11px] text-foreground-muted-light'>
+                <span className='block truncate font-label-sm text-foreground-muted-light'>
                   {modeMeta(item.value)}
                 </span>
               </span>
@@ -2850,6 +2799,18 @@ function AudienceTargeting({
         <div className='rounded-xl border border-border-light/70 bg-surface-subtle-light/40 p-3 font-body-sm text-foreground-muted-light'>
           {t('messages.everyoneHint')}
         </div>
+      ) : audience === 'users' ? (
+        <UserAssigneePicker
+          users={users}
+          departments={departments}
+          value={userIds.join(',')}
+          multiple
+          openRequest={userPickerRequest}
+          placeholder='选择接收用户'
+          onChange={(next) =>
+            setUserIds(next ? next.split(',').filter(Boolean) : [])
+          }
+        />
       ) : (
         <div className='flex flex-col gap-3 rounded-xl border border-border-light/70 bg-surface-subtle-light/40 p-3 transition-all'>
           <div className='flex flex-wrap items-center justify-between gap-2'>
@@ -2866,24 +2827,14 @@ function AudienceTargeting({
                 {t('messages.audienceCalibrated')}
               </span>
             </div>
-            <div className='flex items-center gap-2'>
-              <button
-                type='button'
-                onClick={resetCurrent}
-                className='flex items-center gap-1 font-label-sm text-[12px] text-foreground-muted-light transition-colors hover:text-on-surface'
-              >
-                <MaterialIcon name='restart_alt' size={14} />
-                {t('messages.resetAudience')}
-              </button>
-              <button
-                type='button'
-                onClick={() => setDrawerOpen(true)}
-                className='inline-flex h-8 items-center gap-1 rounded-lg bg-secondary px-3 font-label-sm text-on-secondary shadow-xs transition-colors hover:bg-secondary-container'
-              >
-                <MaterialIcon name='edit_square' size={15} />
-                {t('messages.openAudienceDrawer')}
-              </button>
-            </div>
+            <button
+              type='button'
+              onClick={resetCurrent}
+              className='flex items-center gap-1 font-label-sm text-[12px] text-foreground-muted-light transition-colors hover:text-on-surface'
+            >
+              <MaterialIcon name='restart_alt' size={14} />
+              {t('messages.resetAudience')}
+            </button>
           </div>
 
           {audience === 'departments' ? (
@@ -2954,61 +2905,11 @@ function AudienceTargeting({
             )
           ) : null}
 
-          {audience === 'users' ? (
-            selectedUsers.length === 0 ? (
-              <EmptyPanel
-                dense
-                title={t('messages.emptyAudienceSelection')}
-                description={t('messages.emptyAudienceSelectionHint')}
-              />
-            ) : (
-              <div className='flex flex-wrap items-center gap-1.5'>
-                {selectedUsers.map((user) => (
-                  <div
-                    key={user.id}
-                    className='inline-flex max-w-full items-center gap-1.5 rounded-lg border border-border-light bg-surface-container-lowest px-2.5 py-1.5 text-on-surface'
-                  >
-                    <UserIdentity
-                      size='sm'
-                      user={toUserIdentity(user)}
-                      className='min-w-0'
-                    />
-                    <button
-                      type='button'
-                      className='ml-1 shrink-0 text-foreground-muted-light hover:text-status-destructive'
-                      onClick={() =>
-                        setUserIds((current) =>
-                          current.filter((id) => id !== user.id)
-                        )
-                      }
-                    >
-                      <MaterialIcon name='close' size={14} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )
-          ) : null}
         </div>
       )}
 
-      <Sheet
-        open={drawerOpen && audience !== 'all'}
-        onClose={() => setDrawerOpen(false)}
-        title={drawerTitle}
-        description={t('messages.audienceDrawerHint')}
-        className='max-w-[480px]'
-        footer={
-          <div className='flex justify-end gap-2'>
-            <Button variant='outline' onClick={() => setDrawerOpen(false)}>
-              {t('common.cancel')}
-            </Button>
-            <Button onClick={() => setDrawerOpen(false)}>
-              {t('messages.confirmAudience')}
-            </Button>
-          </div>
-        }
-      >
+      {audience === 'departments' || audience === 'positions' ? (
+      <div className='rounded-lg border border-border-light/60 bg-surface-container-lowest p-3'>
         {audience === 'departments' ? (
           <DepartmentPicker
             t={t}
@@ -3059,37 +2960,8 @@ function AudienceTargeting({
             showSelectedFooter={false}
           />
         ) : null}
-        {audience === 'users' ? (
-          <UserPicker
-            t={t}
-            pending={usersPending}
-            query={userQuery}
-            setQuery={setUserQuery}
-            items={filteredUsers}
-            selectedIds={userIds}
-            onToggle={(id, checked) =>
-              setUserIds((current) =>
-                checked
-                  ? [...current, id]
-                  : current.filter((item) => item !== id)
-              )
-            }
-            selectedItems={selectedUsers}
-            onClear={() => setUserIds([])}
-            onRemove={(id) =>
-              setUserIds((current) => current.filter((item) => item !== id))
-            }
-            onAddFirstMatch={() => {
-              const first = filteredUsers[0]
-              if (!first) return
-              setUserIds((current) =>
-                current.includes(first.id) ? current : [...current, first.id]
-              )
-            }}
-            showSelectedFooter={false}
-          />
-        ) : null}
-      </Sheet>
+      </div>
+      ) : null}
     </div>
   )
 }
@@ -3444,148 +3316,6 @@ function PositionPicker({
               </span>
             ))}
           </div>
-          <button
-            type='button'
-            onClick={onClear}
-            className='font-label-sm text-foreground-muted-light hover:text-status-destructive'
-          >
-            {t('messages.clearSelection')}
-          </button>
-        </div>
-      ) : null}
-    </div>
-  )
-}
-
-function UserPicker({
-  t,
-  pending,
-  query,
-  setQuery,
-  items,
-  selectedIds,
-  onToggle,
-  selectedItems,
-  onClear,
-  onRemove,
-  onAddFirstMatch,
-  showSelectedFooter = true,
-}: {
-  t: (key: string, options?: Record<string, unknown>) => string
-  pending: boolean
-  query: string
-  setQuery: (value: string) => void
-  items: User[]
-  selectedIds: string[]
-  onToggle: (id: string, checked: boolean) => void
-  selectedItems: User[]
-  onClear: () => void
-  onRemove: (id: string) => void
-  onAddFirstMatch: () => void
-  showSelectedFooter?: boolean
-}) {
-  if (pending) {
-    return (
-      <div className='rounded-lg bg-surface-container-lowest px-3 py-4 font-body-sm text-foreground-muted-light'>
-        {t('common.loading')}
-      </div>
-    )
-  }
-  const selectedSet = new Set(selectedIds)
-
-  return (
-    <div className='flex flex-col gap-2.5'>
-      <div className='flex items-center gap-2'>
-        <div className='relative flex-1'>
-          <MaterialIcon
-            name='person_search'
-            size={16}
-            className='pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-foreground-muted-light'
-          />
-          <Input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t('messages.searchUserPlaceholder')}
-            className='h-8 rounded-lg border-border-light bg-surface-container-lowest pr-3 pl-8 shadow-none focus-visible:ring-2 focus-visible:ring-secondary/20'
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault()
-                onAddFirstMatch()
-              }
-            }}
-          />
-        </div>
-        <button
-          type='button'
-          onClick={onAddFirstMatch}
-          className='flex h-8 items-center gap-1 rounded-lg bg-secondary px-2.5 font-label-sm text-on-secondary shadow-xs transition-colors hover:bg-secondary-container'
-        >
-          <MaterialIcon name='add' size={15} />
-          {t('messages.addUserDirected')}
-        </button>
-      </div>
-
-      {selectedItems.length ? (
-        <div className='flex flex-wrap items-center gap-1.5 rounded-lg border border-border-light/60 bg-surface-container-lowest p-2'>
-          {selectedItems.map((user) => (
-            <div
-              key={user.id}
-              className='inline-flex max-w-full items-center gap-1.5 rounded-lg border border-border-light bg-surface-subtle-light px-2.5 py-1 text-on-surface'
-            >
-              <UserIdentity
-                size='sm'
-                user={toUserIdentity(user)}
-                className='min-w-0'
-              />
-              <button
-                type='button'
-                className='ml-1 shrink-0 text-foreground-muted-light hover:text-status-destructive'
-                onClick={() => onRemove(user.id)}
-              >
-                <MaterialIcon name='close' size={14} />
-              </button>
-            </div>
-          ))}
-        </div>
-      ) : null}
-
-      <div className='max-h-[min(52vh,420px)] space-y-1 overflow-y-auto rounded-lg border border-border-light/60 bg-surface-container-lowest p-2'>
-        {items.length === 0 ? (
-          <EmptyPanel dense title={t('messages.emptyRecipients')} />
-        ) : (
-          items.map((user) => {
-            const checked = selectedSet.has(user.id)
-            return (
-              <label
-                key={user.id}
-                className={cn(
-                  'flex cursor-pointer items-center justify-between rounded-md px-2 py-1.5 transition-colors',
-                  checked
-                    ? 'bg-secondary-fixed/20'
-                    : 'hover:bg-surface-subtle-light'
-                )}
-              >
-                <span className='flex min-w-0 items-center gap-2.5'>
-                  <Checkbox
-                    checked={checked}
-                    onCheckedChange={(value) =>
-                      onToggle(user.id, value === true)
-                    }
-                  />
-                  <UserIdentity
-                    size='md'
-                    user={toUserIdentity(user)}
-                    className='min-w-0'
-                  />
-                </span>
-              </label>
-            )
-          })
-        )}
-      </div>
-
-      {showSelectedFooter ? (
-        <div className='flex justify-end'>
           <button
             type='button'
             onClick={onClear}

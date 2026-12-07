@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { signIn } from '@/api/auth'
+import { Checkbox } from '@/components/ui/checkbox'
 import { BrandMark } from '@/components/business/brand-mark'
 import { MaterialIcon } from '@/components/business/material-icon'
+import { GridBackdrop } from '@/components/layout/grid-backdrop'
 import { useAppearance } from '@/components/providers/appearance-provider'
 
 export function LoginPage() {
@@ -54,9 +56,7 @@ export function LoginPage() {
 
   return (
     <div className='relative flex min-h-screen flex-col justify-between overflow-x-hidden bg-[#f8fafc] text-slate-800 antialiased selection:bg-blue-100 selection:text-blue-900 dark:bg-background dark:text-foreground'>
-      <div className='pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(226,232,240,0.6)_1px,transparent_1px),linear-gradient(to_bottom,rgba(226,232,240,0.6)_1px,transparent_1px)] bg-[size:32px_32px] opacity-60' />
-      <div className='pointer-events-none absolute -top-32 -left-32 h-96 w-96 rounded-full bg-blue-100/60 blur-3xl' />
-      <div className='pointer-events-none absolute top-1/2 -right-32 h-[30rem] w-[30rem] rounded-full bg-indigo-50/70 blur-3xl' />
+      <GridBackdrop />
 
       <header className='relative z-10 flex items-center justify-between px-8 py-6 lg:px-16'>
         <div className='flex items-center gap-3'>
@@ -296,11 +296,9 @@ export function LoginPage() {
 
               <div className='pt-2'>
                 <label className='flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-700 select-none'>
-                  <input
-                    type='checkbox'
+                  <Checkbox
                     checked={remember}
-                    onChange={(event) => setRemember(event.target.checked)}
-                    className='h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 focus:ring-offset-0'
+                    onCheckedChange={(next) => setRemember(next === true)}
                   />
                   {t('login.rememberDevice')}
                 </label>

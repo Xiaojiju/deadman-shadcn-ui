@@ -80,13 +80,13 @@ export function Dialog({
           <button
             type='button'
             className={cn(
-              'rounded-md p-1 text-muted-foreground hover:bg-muted',
+              'inline-flex size-8 shrink-0 items-center justify-center rounded-md p-0 text-muted-foreground hover:bg-muted',
               (leading || header) &&
                 'rounded-lg text-foreground-muted-light hover:bg-surface-container-low hover:text-on-surface'
             )}
             onClick={onClose}
           >
-            <X className={cn('h-4 w-4', (leading || header) && 'size-5')} />
+            <X className={cn('size-4', (leading || header) && 'size-5')} />
           </button>
         </div>
         <div

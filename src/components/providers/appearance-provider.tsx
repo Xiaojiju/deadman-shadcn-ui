@@ -27,6 +27,7 @@ import {
   type NotificationPrefs,
   type ThemePresetId,
 } from '@/lib/appearance'
+import { HappyModeEffects } from '@/components/providers/happy-mode-effects'
 
 interface AppearanceContextValue {
   appearance: AppearanceConfig
@@ -37,6 +38,8 @@ interface AppearanceContextValue {
   setLocale: (locale: AppLocale) => void
   setDensity: (density: Density) => void
   setCornerRadius: (radius: CornerRadius) => void
+  setGridBackground: (enabled: boolean) => void
+  setHappyMode: (enabled: boolean) => void
   resetAppearance: () => void
   setPrefs: (prefs: NotificationPrefs) => void
   resetPrefs: () => void
@@ -85,6 +88,8 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
       setLocale: (locale) => update({ locale }),
       setDensity: (density) => update({ density }),
       setCornerRadius: (cornerRadius) => update({ cornerRadius }),
+      setGridBackground: (gridBackground) => update({ gridBackground }),
+      setHappyMode: (happyMode) => update({ happyMode }),
       resetAppearance: () => setAppearance({ ...defaultAppearance }),
       setPrefs: (next) => {
         setPrefsState(next)
@@ -100,6 +105,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
 
   return (
     <AppearanceContext.Provider value={value}>
+      <HappyModeEffects enabled={appearance.happyMode} />
       {children}
     </AppearanceContext.Provider>
   )

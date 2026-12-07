@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   DndContext,
   DragOverlay,
@@ -11,17 +11,24 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
+import {
+  listEnabledDictOptions,
+  PROCESS_FLOW_CATEGORY_CODE,
+  type DictOption,
+} from '@/api/dictionaries'
 import {
   definitionsApi,
   instancesApi,
   type FlowDefinitionDetail,
-  type FlowDefinitionSummary,
 } from '@/api/process'
-import { departmentsApi, rolesApi, usersApi } from '@/api/system'
-import { cn } from '@/lib/utils'
+import { departmentsApi, positionsApi, rolesApi, usersApi } from '@/api/system'
+import type { Department, Position } from '@/types/system'
+import { cn, formatDateTime } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import {
@@ -31,7 +38,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Sheet } from '@/components/ui/sheet'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
@@ -40,9 +46,9 @@ import {
   RoleAssigneePicker,
   UserAssigneePicker,
 } from '@/features/process/assignee-pickers'
+import { ConditionBuilder, type ConditionField } from '@/features/process/condition-builder'
 import {
   amountGatewayStage,
-  collectGatewayFormFields,
   dslToStages,
   emptyStages,
   inclusiveGatewayStage,
@@ -52,76 +58,77 @@ import {
   type GatewayBranch,
   type LinearStage,
 } from '@/features/process/dsl-mapper'
+import { parseFormSchema } from '@/features/process/form-schema'
 
 const STRUCTURE = [
   {
     id: 'start',
-    mark: '起',
+    mark: 'copy.palette.startMark',
     markClass: 'bg-status-success-bg-light text-status-success',
-    label: '开始/结束节点',
-    hint: '发起触点与终态归档',
+    label: 'copy.palette.start',
+    hint: 'copy.palette.startHint',
   },
   {
     id: 'branch',
-    mark: '分',
+    mark: 'copy.palette.branchMark',
     markClass: 'bg-secondary-fixed text-secondary',
-    label: '审批分支块',
-    hint: '大阶段与多路决策流',
+    label: 'copy.palette.branch',
+    hint: 'copy.palette.branchHint',
   },
   {
     id: 'parallel',
-    mark: '并',
+    mark: 'copy.palette.parallelMark',
     markClass: 'bg-surface-container-high text-on-surface',
-    label: '并行任务组',
-    hint: '同时派发协同处理',
+    label: 'copy.palette.parallel',
+    hint: 'copy.palette.parallelHint',
   },
   {
     id: 'inclusive',
-    mark: '含',
+    mark: 'copy.palette.inclusiveMark',
     markClass: 'bg-status-info-bg-light text-status-info',
-    label: '包含网关',
-    hint: '多条件同时激活后汇合',
+    label: 'copy.palette.inclusive',
+    hint: 'copy.palette.inclusiveHint',
   },
   {
     id: 'sub',
-    mark: '子',
+    mark: 'copy.palette.subMark',
     markClass: 'bg-primary text-primary-foreground',
-    label: '子流程容器',
-    hint: '嵌套调用独立流程模版',
+    label: 'copy.palette.sub',
+    hint: 'copy.palette.subHint',
   },
 ] as const
 
 const NODES = [
   {
     id: 'approve',
-    mark: '审',
+    mark: 'copy.palette.approveMark',
     markClass: 'bg-secondary text-on-secondary',
-    label: '人工审批卡片',
-    hint: '支持单签/会签/或签',
+    label: 'copy.palette.approve',
+    hint: 'copy.palette.approveHint',
     core: true,
   },
   {
     id: 'gateway',
-    mark: '关',
+    mark: 'copy.palette.gatewayMark',
     markClass: 'bg-status-warning-bg-light text-status-warning',
-    label: '条件路由网关',
-    hint: '排他/包含条件规则分支',
+    label: 'copy.palette.gateway',
+    hint: 'copy.palette.gatewayHint',
     core: false,
   },
   {
     id: 'service',
-    mark: '服',
+    mark: 'copy.palette.serviceMark',
     markClass: 'bg-status-info-bg-light text-status-info',
-    label: '自动化服务接口',
-    hint: 'Webhook / 脚本调用',
+    label: 'copy.palette.service',
+    hint: 'copy.palette.serviceHint',
     core: false,
   },
   {
     id: 'cc',
-    mark: '抄',
+    mark: 'copy.palette.ccMark',
     markClass: 'bg-surface-container-high text-on-surface-variant',
-    label: '抄送/站内信通知',
-    hint: '多通道异步结果告知',
+    label: 'copy.palette.cc',
+    hint: 'copy.palette.ccHint',
     core: false,
   },
 ] as const
@@ -147,25 +154,68 @@ function isPaletteDragData(data: unknown): data is PaletteDragData {
   )
 }
 
-const CATEGORIES = ['IT权限', '财务审批', '版本发版', '安全审计'] as const
 const URGENCY = ['常规', '重要关注', '紧急阻断'] as const
-const SCOPE = [
-  { id: 'all', icon: 'public', label: '全员发起', hint: '组织全员可见' },
-  { id: 'dept', icon: 'domain', label: '指定部门', hint: '研发 / 运维团队' },
-  { id: 'post', icon: 'badge', label: '指定岗位', hint: '按职权规则' },
-  { id: 'user', icon: 'person_search', label: '特定用户', hint: '单点定向白名单' },
+const START_SCOPES = [
+  { id: 'ALL', icon: 'public', label: 'copy.scope.all', hint: 'copy.scope.allHint' },
+  { id: 'DEPT', icon: 'domain', label: 'copy.scope.dept', hint: 'copy.scope.deptHint' },
+  { id: 'POSITION', icon: 'badge', label: 'copy.scope.position', hint: 'copy.scope.positionHint' },
+  { id: 'USER', icon: 'person_search', label: 'copy.scope.user', hint: 'copy.scope.userHint' },
 ] as const
 
+type StartScopeType = (typeof START_SCOPES)[number]['id']
+
+/** 空或无法识别的发起范围按全员处理，与后端规范化一致。 */
+function normalizeStartScope(value?: string | null): StartScopeType {
+  const normalized = (value ?? '').trim().toUpperCase()
+  if (
+    normalized === 'DEPT' ||
+    normalized === 'POSITION' ||
+    normalized === 'USER'
+  ) {
+    return normalized
+  }
+  return 'ALL'
+}
+
+/**
+ * 从表单 Schema 取出可做网关条件的字段。
+ * 有字段勾了条件变量时只用这些；否则用全部有 key 的字段。
+ */
+function toConditionFields(raw?: string | null): ConditionField[] {
+  const schema = parseFormSchema(raw)
+  if (!schema) return []
+  const usable = schema.fields.filter((field) => field.key?.trim())
+  const marked = usable.filter((field) => field.conditionVar)
+  const source = marked.length > 0 ? marked : usable
+  return source.map((field) => ({
+    key: field.key,
+    label: field.label || field.key,
+    type: field.type,
+    options: field.options?.length
+      ? field.options.map((option) => ({
+          label: option.label,
+          value: option.value,
+        }))
+      : undefined,
+  }))
+}
+
+/** 字典选项里补上当前已保存、但字典中已不存在的值，避免下拉丢显示。 */
+function withCurrentOption(options: DictOption[], current: string) {
+  if (!current || options.some((item) => item.value === current)) return options
+  return [{ label: current, value: current }, ...options]
+}
+
 const DECISIONS = [
-  { id: 'SINGLE', icon: 'person', label: '单人审批' },
-  { id: 'ALL', icon: 'group', label: '全员会签' },
-  { id: 'ANY', icon: 'how_to_reg', label: '或签任一' },
+  { id: 'SINGLE', icon: 'person', label: 'copy.decision.single' },
+  { id: 'ALL', icon: 'group', label: 'copy.decision.all' },
+  { id: 'ANY', icon: 'how_to_reg', label: 'copy.decision.any' },
 ] as const
 
 const ASSIGNEE_SOURCES = [
-  { id: 'USER', label: '指定用户' },
-  { id: 'ROLE', label: '角色池' },
-  { id: 'MANAGER', label: '部门主管' },
+  { id: 'USER', label: 'copy.assignee.user' },
+  { id: 'ROLE', label: 'copy.assignee.role' },
+  { id: 'MANAGER', label: 'copy.assignee.manager' },
 ] as const
 
 type ConditionRow = {
@@ -184,23 +234,6 @@ type BranchRule = {
   kind: 'rule' | 'default'
   rows: ConditionRow[]
 }
-
-const CONDITION_FIELDS = [
-  'apply.privilege_type',
-  'apply.server_env',
-  'apply.duration_days',
-  'apply.privilege_level',
-] as const
-
-const CONDITION_OPS = [
-  { id: 'IN', label: '包含任一 (IN)' },
-  { id: '==', label: '等于 (==)' },
-  { id: '!=', label: '不等于 (!=)' },
-  { id: '<=', label: '小于等于 (<=)' },
-  { id: '>=', label: '大于等于 (>=)' },
-  { id: '>', label: '大于 (>)' },
-  { id: '<', label: '小于 (<)' },
-] as const
 
 const INITIAL_BRANCHES: BranchRule[] = [
   {
@@ -258,15 +291,6 @@ const INITIAL_BRANCHES: BranchRule[] = [
   },
 ]
 
-function newConditionRow(): ConditionRow {
-  return {
-    id: Math.random().toString(36).slice(2, 10),
-    field: 'apply.privilege_type',
-    operator: '==',
-    value: '',
-  }
-}
-
 function rowExpression(row: ConditionRow) {
   if (row.operator === 'IN') {
     const parts = row.value
@@ -279,12 +303,6 @@ function rowExpression(row: ConditionRow) {
   const numeric = /^-?\d+(\.\d+)?$/.test(row.value.trim())
   const value = numeric ? row.value.trim() : JSON.stringify(row.value)
   return `${row.field} ${row.operator} ${value}`
-}
-
-function branchExpression(branch: BranchRule) {
-  if (branch.kind === 'default') return ''
-  const joiner = branch.logic === 'and' ? ' && ' : ' || '
-  return branch.rows.map(rowExpression).join(joiner)
 }
 
 const CASES = [
@@ -336,7 +354,8 @@ const CASES = [
 
 type CaseId = (typeof CASES)[number]['id']
 
-type Stage = LinearStage & {
+type Stage = Omit<LinearStage, 'kind'> & {
+  /** auto 仅用于节点库提示，不会真正落画布 */
   kind: 'approve' | 'gateway' | 'parallel' | 'inclusive' | 'service' | 'auto'
   preset: boolean
   notes: string[]
@@ -419,7 +438,7 @@ function fromDetail(detail: FlowDefinitionDetail): {
   }))
   return {
     title: detail.title || detail.dsl.meta.title,
-    category: detail.category || detail.dsl.meta.category || CATEGORIES[0],
+    category: detail.category || detail.dsl.meta.category || '',
     urgency:
       detail.urgency === 'IMPORTANT'
         ? '重要关注'
@@ -434,17 +453,36 @@ function nextId(prefix: string) {
   return `${prefix}${Math.random().toString(36).slice(2, 8)}`
 }
 
-export function ProcessModelsPage() {
-  const { t } = useTranslation()
+/**
+ * 可视化工单流程编排工作台。
+ *
+ * @param initialDefinitionId 路由传入的定义 ID；缺省为新建草稿
+ * @param mode view=只读，edit=可编辑
+ */
+export function ProcessModelsPage({
+  initialDefinitionId,
+  mode = 'edit',
+}: {
+  initialDefinitionId?: string
+  mode?: 'view' | 'edit'
+} = {}) {
+  const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
-  const [definitionId, setDefinitionId] = useState<string>()
+  const readOnly = mode === 'view'
+  const [definitionId, setDefinitionId] = useState<string | undefined>(
+    initialDefinitionId
+  )
   const [defKey, setDefKey] = useState<string>()
   const [defStatus, setDefStatus] = useState<string>('DRAFT')
+  const [defVersion, setDefVersion] = useState<number>(0)
+  const [publishOpen, setPublishOpen] = useState(false)
+  const [publishPick, setPublishPick] = useState<string>()
   const [title, setTitle] = useState('串行审批流程')
-  const [category, setCategory] =
-    useState<(typeof CATEGORIES)[number]>('IT权限')
+  const [category, setCategory] = useState('')
   const [urgency, setUrgency] = useState<(typeof URGENCY)[number]>('常规')
-  const [scope, setScope] = useState<(typeof SCOPE)[number]['id']>('dept')
+  const [scope, setScope] = useState<StartScopeType>('ALL')
+  const [startScopeRefs, setStartScopeRefs] = useState('')
+  const [formSchemaJson, setFormSchemaJson] = useState<string | null>(null)
   const [stages, setStages] = useState(INITIAL_STAGES)
   const [selected, setSelected] = useState(0)
   const [folded, setFolded] = useState<Record<string, boolean>>({})
@@ -454,14 +492,7 @@ export function ProcessModelsPage() {
   const [contextView, setContextView] = useState<'form' | 'json'>('json')
   const [running, setRunning] = useState(false)
   const [expression, setExpression] = useState("#form['amount'] > 1000")
-  const [startForm, setStartForm] = useState<Record<string, string>>({
-    amount: '5000',
-  })
   const [localNote, setLocalNote] = useState<string>()
-  const [defListStatus, setDefListStatus] = useState<'ALL' | 'DRAFT' | 'PUBLISHED'>(
-    'ALL'
-  )
-  const [defKeyword, setDefKeyword] = useState('')
   const [branches] = useState(INITIAL_BRANCHES)
   const [priority, setPriority] = useState<'P1' | 'P2' | 'P3'>('P1')
   const [slaOn, setSlaOn] = useState(true)
@@ -473,15 +504,15 @@ export function ProcessModelsPage() {
     webhook: true,
   })
 
-  const definitionsQuery = useQuery({
-    queryKey: ['process-definitions', defListStatus, defKeyword],
-    queryFn: () =>
-      definitionsApi.page({
-        current: 1,
-        size: 50,
-        status: defListStatus === 'ALL' ? undefined : defListStatus,
-        keyword: defKeyword.trim() || undefined,
-      }),
+  const categoryDictQuery = useQuery({
+    queryKey: ['dict-options', PROCESS_FLOW_CATEGORY_CODE],
+    queryFn: () => listEnabledDictOptions(PROCESS_FLOW_CATEGORY_CODE),
+    staleTime: 5 * 60_000,
+  })
+  const versionsQuery = useQuery({
+    queryKey: ['process-definition-versions', defKey],
+    queryFn: () => definitionsApi.versions(defKey!),
+    enabled: Boolean(defKey),
   })
   const usersQuery = useQuery({
     queryKey: ['users'],
@@ -495,18 +526,31 @@ export function ProcessModelsPage() {
     queryKey: ['roles'],
     queryFn: () => rolesApi.list(),
   })
+  const positionsQuery = useQuery({
+    queryKey: ['positions'],
+    queryFn: () => positionsApi.list(),
+    enabled: scope === 'POSITION',
+  })
   const defaultAssigneeId = usersQuery.data?.[0]?.id ?? ''
   const users = usersQuery.data ?? []
   const departments = departmentsQuery.data ?? []
   const roles = rolesQuery.data ?? []
+  const positions = positionsQuery.data ?? []
+  const flowCategories = categoryDictQuery.data
+  const effectiveCategory =
+    category ||
+    (!definitionId ? (flowCategories?.[0]?.value ?? '') : '')
+  const categoryOptions = useMemo(
+    () => withCurrentOption(flowCategories ?? [], effectiveCategory),
+    [flowCategories, effectiveCategory]
+  )
+  const conditionFields = useMemo(
+    () => toConditionFields(formSchemaJson),
+    [formSchemaJson]
+  )
 
   const stage = stages[selected]
   const nodeTotal = countNodes(stages)
-  const definitions = definitionsQuery.data?.records ?? []
-  const gatewayFormFields = useMemo(
-    () => collectGatewayFormFields(stages),
-    [stages]
-  )
   const capabilityBadge = useMemo(() => {
     const tags: string[] = []
     if (stages.some((item) => item.kind === 'gateway')) tags.push('Gateway')
@@ -521,9 +565,11 @@ export function ProcessModelsPage() {
   const buildDsl = () =>
     stagesToDsl({
       title,
-      category,
+      category: effectiveCategory,
       urgency,
       defKey,
+      startScopeType: scope,
+      startScopeRefs,
       stages: toLinearStages(stages).map((item) => ({
         ...item,
         assigneeRef:
@@ -536,6 +582,7 @@ export function ProcessModelsPage() {
 
   const saveMutation = useMutation({
     mutationFn: async () => {
+      if (readOnly) throw new Error('只读模式下不可保存')
       const dsl = buildDsl()
       if (definitionId && defStatus === 'DRAFT') {
         return definitionsApi.update(definitionId, dsl)
@@ -545,22 +592,31 @@ export function ProcessModelsPage() {
     onSuccess: (detail) => {
       applyDefinition(detail)
       queryClient.invalidateQueries({ queryKey: ['process-definitions'] })
+      queryClient.invalidateQueries({ queryKey: ['process-definition-versions'] })
       setLocalNote(`草稿已保存：${detail.defKey}`)
     },
     onError: (error: Error) => setLocalNote(error.message),
   })
 
   const publishMutation = useMutation({
-    mutationFn: async () => {
-      const saved =
-        definitionId && defStatus === 'DRAFT'
-          ? await definitionsApi.update(definitionId, buildDsl())
-          : await definitionsApi.create(buildDsl())
-      return definitionsApi.publish(saved.id)
+    mutationFn: async (targetId?: string) => {
+      if (readOnly) throw new Error('只读模式下不可发布')
+      const id = targetId ?? definitionId
+      if (!id) {
+        const saved = await definitionsApi.create(buildDsl())
+        return definitionsApi.publish(saved.id)
+      }
+      if (defStatus === 'DRAFT' && id === definitionId) {
+        await definitionsApi.update(id, buildDsl())
+      }
+      return definitionsApi.publish(id)
     },
     onSuccess: (detail) => {
       applyDefinition(detail)
+      setPublishOpen(false)
+      setPublishPick(undefined)
       queryClient.invalidateQueries({ queryKey: ['process-definitions'] })
+      queryClient.invalidateQueries({ queryKey: ['process-definition-versions'] })
       setLocalNote(`已发布：${detail.defKey} v${detail.version}`)
     },
     onError: (error: Error) => setLocalNote(error.message),
@@ -571,23 +627,12 @@ export function ProcessModelsPage() {
       if (!defKey || defStatus !== 'PUBLISHED') {
         throw new Error('请先发布流程定义后再发起')
       }
-      const form: Record<string, string | number | boolean> = {
-        source: 'models-page',
-        title,
-      }
-      for (const key of gatewayFormFields) {
-        const raw = (startForm[key] ?? '').trim()
-        if (raw === '') continue
-        if (raw === 'true' || raw === 'false') {
-          form[key] = raw === 'true'
-          continue
-        }
-        const asNumber = Number(raw)
-        form[key] = Number.isFinite(asNumber) ? asNumber : raw
-      }
       return instancesApi.start({
         defKey,
-        formJson: JSON.stringify(form),
+        formJson: JSON.stringify({
+          source: 'models-page',
+          title,
+        }),
       })
     },
     onSuccess: (detail) => {
@@ -603,30 +648,49 @@ export function ProcessModelsPage() {
     setDefinitionId(detail.id)
     setDefKey(detail.defKey)
     setDefStatus(detail.status)
+    setDefVersion(detail.version ?? 0)
     setTitle(next.title)
-    setCategory((next.category as (typeof CATEGORIES)[number]) || 'IT权限')
+    setCategory(next.category)
     setUrgency((next.urgency as (typeof URGENCY)[number]) || '常规')
+    const nextScope = normalizeStartScope(detail.dsl.meta.startScopeType)
+    setScope(nextScope)
+    setStartScopeRefs(
+      nextScope === 'ALL' ? '' : (detail.dsl.meta.startScopeRefs ?? '')
+    )
+    setFormSchemaJson(detail.formSchemaJson ?? null)
     setStages(next.stages)
     setSelected(0)
   }
 
-  async function loadDefinition(item: FlowDefinitionSummary) {
+  async function loadDefinition(id: string) {
     try {
-      const detail = await definitionsApi.get(item.id)
+      const detail = await definitionsApi.get(id)
       applyDefinition(detail)
-      setLocalNote(`已加载定义 ${detail.defKey}（${detail.status}）`)
+      setLocalNote(
+        `已加载定义 ${detail.defKey} v${detail.version}（${detail.status}）`
+      )
     } catch (error) {
       setLocalNote(error instanceof Error ? error.message : '加载失败')
     }
   }
+
+  useEffect(() => {
+    if (!initialDefinitionId) return
+    void loadDefinition(initialDefinitionId)
+    // 仅在路由定义变更时回载
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialDefinitionId])
 
   function newDraft() {
     setDefinitionId(undefined)
     setDefKey(undefined)
     setDefStatus('DRAFT')
     setTitle('串行审批流程')
-    setCategory('IT权限')
+    setCategory(flowCategories?.[0]?.value ?? '')
     setUrgency('常规')
+    setScope('ALL')
+    setStartScopeRefs('')
+    setFormSchemaJson(null)
     setStages(
       emptyStages(defaultAssigneeId).map((item) => ({
         ...item,
@@ -742,11 +806,6 @@ export function ProcessModelsPage() {
         return next
       })
       setSelected(at)
-      setStartForm((current) => ({
-        ...current,
-        needLegal: current.needLegal ?? 'true',
-        needFinance: current.needFinance ?? 'true',
-      }))
       setLocalNote('已插入包含网关：命中多条条件会同时派发，全部办结后汇合。')
       return
     }
@@ -776,18 +835,18 @@ export function ProcessModelsPage() {
 
   function appendNode(label: string, nodeId?: string, insertAt?: number) {
     if (nodeId === 'gateway') {
-      addStage(label, '互斥条件网关', 'gateway', insertAt)
+      addStage(label, t('copy.palette.gatewayHintShort'), 'gateway', insertAt)
       return
     }
     if (nodeId === 'service') {
-      addStage(label, '同步 Webhook 回调', 'service', insertAt)
+      addStage(label, t('copy.palette.webhookHint'), 'service', insertAt)
       return
     }
     if (nodeId === 'cc') {
-      setLocalNote('抄送请在待办办理时操作；画布抄送节点后续再接入。')
+      setLocalNote(t('copy.palette.ccNote'))
       return
     }
-    addStage(label, '从节点库追加', 'approve', insertAt)
+    addStage(label, t('copy.palette.appendHint'), 'approve', insertAt)
   }
 
   /** 节点库点击或拖放到画布时的统一落点。 */
@@ -797,30 +856,32 @@ export function ProcessModelsPage() {
     insertAt?: number
   ) {
     if (group === 'structure') {
+      const label = t(item.label)
+      const hint = t(item.hint)
       if (item.id === 'parallel') {
-        addStage(item.label, item.hint, 'parallel', insertAt)
+        addStage(label, hint, 'parallel', insertAt)
         return
       }
       if (item.id === 'inclusive') {
-        addStage(item.label, item.hint, 'inclusive', insertAt)
+        addStage(label, hint, 'inclusive', insertAt)
         return
       }
       if (item.id === 'branch') {
-        addStage(item.label, item.hint, 'gateway', insertAt)
+        addStage(label, hint, 'gateway', insertAt)
         return
       }
       if (item.id === 'start' || item.id === 'sub') {
         setLocalNote(
           item.id === 'start'
-            ? '开始/结束由引擎隐式生成，请拖入审批或网关节点编排主路径。'
-            : '子流程容器暂未接入引擎，请使用审批 / 网关 / 服务节点。'
+            ? t('copy.palette.startNote')
+            : t('copy.palette.subNote')
         )
         return
       }
-      addStage(item.label, item.hint, 'approve', insertAt)
+      addStage(label, hint, 'approve', insertAt)
       return
     }
-    appendNode(item.label, item.id, insertAt)
+    appendNode(t(item.label), item.id, insertAt)
   }
 
   function moveStage(index: number, dir: -1 | 1) {
@@ -960,6 +1021,16 @@ export function ProcessModelsPage() {
     )
   }
 
+  const versionLabel =
+    defStatus === 'PUBLISHED'
+      ? `v${defVersion}-RELEASE`
+      : defStatus === 'DRAFT'
+        ? 'DRAFT'
+        : `v${defVersion}`
+  const draftVersions = (versionsQuery.data ?? []).filter(
+    (item) => item.status === 'DRAFT'
+  )
+
   return (
     <DndContext
       sensors={sensors}
@@ -968,44 +1039,75 @@ export function ProcessModelsPage() {
       onDragCancel={() => setPaletteDrag(null)}
     >
     <div className='space-y-space-md'>
+      <div className='flex flex-wrap items-center gap-2 font-body-sm text-foreground-muted-light'>
+        <Link
+          to='/process/models'
+          className='inline-flex items-center gap-1 font-body-md-medium text-secondary hover:text-on-surface'
+        >
+          <MaterialIcon name='arrow_back' size={16} />
+          返回流程定义列表
+        </Link>
+        <span className='text-outline-variant'>/</span>
+        <span>流程中心</span>
+        <span className='text-outline-variant'>/</span>
+        <span className='font-body-md-medium text-on-surface'>编排工作台</span>
+      </div>
       <PageHeader
-        title={t('process.modelsTitle')}
+        title={t('copy.model.title')}
         badge={
           <>
+            <Badge tone='brand'>{versionLabel} Canvas</Badge>
             <Badge>{capabilityBadge}</Badge>
-            <Badge tone='brand'>{statusLabel}</Badge>
+            <Badge>{statusLabel}</Badge>
           </>
         }
-        description={t('process.modelsSubtitle')}
+        description='基于 DAG 拓扑执行模型与角色权限池，可视化编排多级审批分支、SLA 流转时限与自动化系统集成接口。'
         actions={
           <>
-            <Button variant='outline' onClick={newDraft}>
-              <MaterialIcon name='note_add' size={16} />
-              新建草稿
-            </Button>
+            {defKey ? (
+              <Select
+                value={definitionId}
+                onValueChange={(id) => {
+                  if (!id) return
+                  void loadDefinition(id)
+                }}
+              >
+                <SelectTrigger className='w-[220px]'>
+                  <SelectValue placeholder='切换版本' />
+                </SelectTrigger>
+                <SelectContent>
+                  {(versionsQuery.data ?? []).map((item) => (
+                    <SelectItem key={item.id} value={item.id}>
+                      {item.status === 'DRAFT'
+                        ? '草稿'
+                        : `v${item.version}`}{' '}
+                      · {item.status} ·{' '}
+                      {formatDateTime(item.updateTime, i18n.language)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : null}
+            <Link
+              to='/process/models/form'
+              search={{ definitionId }}
+              disabled={!definitionId}
+              className={cn(
+                'inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-medium transition-colors hover:bg-accent',
+                !definitionId && 'pointer-events-none opacity-50'
+              )}
+            >
+              <MaterialIcon name='dynamic_form' size={16} />
+              表单编排
+            </Link>
             <Button
               variant='outline'
-              disabled={saveMutation.isPending}
+              disabled={readOnly || saveMutation.isPending}
               onClick={() => saveMutation.mutate()}
             >
               <MaterialIcon name='bookmark' size={16} />
               存为模板
             </Button>
-            {gatewayFormFields.map((field) => (
-              <Input
-                key={field}
-                className='w-28'
-                value={startForm[field] ?? ''}
-                onChange={(event) =>
-                  setStartForm((current) => ({
-                    ...current,
-                    [field]: event.target.value,
-                  }))
-                }
-                placeholder={field}
-                title={`发起表单 #form['${field}']（网关条件）`}
-              />
-            ))}
             <Button
               variant='outline'
               disabled={
@@ -1019,83 +1121,96 @@ export function ProcessModelsPage() {
               发起实例
             </Button>
             <Button
-              disabled={publishMutation.isPending}
-              onClick={() => publishMutation.mutate()}
+              disabled={readOnly || publishMutation.isPending}
+              onClick={() => {
+                setPublishPick(
+                  defStatus === 'DRAFT' ? definitionId : draftVersions[0]?.id
+                )
+                setPublishOpen(true)
+              }}
             >
               <MaterialIcon name='rocket_launch' size={16} />
-              {t('process.publish')}
+              发布并生效流程
             </Button>
           </>
         }
       />
       <p className='font-label-sm text-foreground-muted-light'>
-        {localNote ?? t('process.gap')}
+        {localNote ??
+          (readOnly
+            ? '当前为只读详情，切换到编辑或从列表进入可改草稿。'
+            : t('process.gap'))}
       </p>
+      <Dialog
+        open={publishOpen}
+        onClose={() => setPublishOpen(false)}
+        title='发布流程版本'
+        description='选择要发布的草稿版本；发布后将覆盖当前已生效版本，历史版本保留为 DEPRECATED。'
+        footer={
+          <>
+            <Button variant='outline' onClick={() => setPublishOpen(false)}>
+              取消
+            </Button>
+            <Button
+              disabled={!publishPick || publishMutation.isPending}
+              onClick={() => publishMutation.mutate(publishPick)}
+            >
+              确认发布
+            </Button>
+          </>
+        }
+      >
+        <div className='space-y-2'>
+          {(versionsQuery.data ?? []).length === 0 ? (
+            <p className='font-body-sm text-foreground-muted-light'>
+              暂无版本记录，将发布当前画布为新版本。
+            </p>
+          ) : (
+            (versionsQuery.data ?? []).map((item) => {
+              const disabled = item.status !== 'DRAFT'
+              return (
+                <label
+                  key={item.id}
+                  className={cn(
+                    'flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5',
+                    publishPick === item.id
+                      ? 'border-secondary bg-secondary-fixed/30'
+                      : 'border-border-light',
+                    disabled && 'cursor-not-allowed opacity-60'
+                  )}
+                >
+                  <input
+                    type='radio'
+                    className='mt-1'
+                    name='publish-version'
+                    disabled={disabled}
+                    checked={publishPick === item.id}
+                    onChange={() => setPublishPick(item.id)}
+                  />
+                  <span className='min-w-0 flex-1'>
+                    <span className='block font-body-md-medium text-on-surface'>
+                      {item.status === 'DRAFT'
+                        ? '草稿（待发布）'
+                        : `v${item.version}`}{' '}
+                      · {item.status}
+                    </span>
+                    <span className='font-label-sm text-foreground-muted-light'>
+                      更新时间：
+                      {formatDateTime(item.updateTime, i18n.language) || '—'}
+                      {item.publishedAt
+                        ? ` · 发布时间：${formatDateTime(item.publishedAt, i18n.language)}`
+                        : ''}
+                    </span>
+                  </span>
+                </label>
+              )
+            })
+          )}
+        </div>
+      </Dialog>
 
       <div className='grid items-start gap-space-md xl:grid-cols-12'>
         <SurfaceCard className='flex flex-col gap-space-md border border-border-light p-space-md xl:sticky xl:top-4 xl:col-span-3'>
-          <div className='space-y-2 border-b border-border-light/60 pb-3'>
-            <div className='flex items-center justify-between'>
-              <h2 className='font-headline-sm'>流程定义</h2>
-              <Button size='sm' variant='ghost' onClick={() => definitionsQuery.refetch()}>
-                刷新
-              </Button>
-            </div>
-            <div className='flex flex-wrap gap-1'>
-              {(
-                [
-                  ['ALL', '全部'],
-                  ['PUBLISHED', '已发布'],
-                  ['DRAFT', '草稿'],
-                ] as const
-              ).map(([value, label]) => (
-                <Button
-                  key={value}
-                  size='sm'
-                  variant={defListStatus === value ? 'default' : 'outline'}
-                  onClick={() => setDefListStatus(value)}
-                >
-                  {label}
-                </Button>
-              ))}
-            </div>
-            <Input
-              value={defKeyword}
-              onChange={(event) => setDefKeyword(event.target.value)}
-              placeholder='搜索标题 / 定义键 / 分类'
-              className='h-8'
-            />
-            <div className='max-h-48 space-y-1 overflow-y-auto'>
-              {definitions.length === 0 ? (
-                <p className='font-label-sm text-foreground-muted-light'>
-                  {definitionsQuery.isLoading
-                    ? '加载中…'
-                    : '暂无定义，可新建草稿或检查筛选条件'}
-                </p>
-              ) : (
-                definitions.map((item) => (
-                  <button
-                    key={item.id}
-                    type='button'
-                    onClick={() => loadDefinition(item)}
-                    className={cn(
-                      'flex w-full flex-col rounded-md border px-2 py-1.5 text-left transition-colors',
-                      definitionId === item.id
-                        ? 'border-primary bg-primary/5'
-                        : 'border-border-light hover:bg-surface-container-low'
-                    )}
-                  >
-                    <span className='font-body-sm font-medium'>{item.title}</span>
-                    <span className='font-label-sm text-foreground-muted-light'>
-                      {item.defKey} · {item.status}
-                      {item.version ? ` · v${item.version}` : ''}
-                      {item.category ? ` · ${item.category}` : ''}
-                    </span>
-                  </button>
-                ))
-              )}
-            </div>
-          </div>
           <div className='flex items-center justify-between border-b border-border-light/60 pb-2'>
             <div>
               <h2 className='font-headline-sm'>{t('process.nodeLibrary')}</h2>
@@ -1163,16 +1278,46 @@ export function ProcessModelsPage() {
               />
             </div>
             <div className='grid gap-space-md sm:grid-cols-2'>
+              <div>
+                <div className='mb-1.5 font-label-sm text-foreground-muted-light'>
+                  {t('copy.def.categoryLabel')}
+                </div>
+                <Select
+                  value={effectiveCategory || undefined}
+                  disabled={readOnly}
+                  onValueChange={(value) => {
+                    if (value) setCategory(value)
+                  }}
+                >
+                  <SelectTrigger className='w-full'>
+                    <SelectValue
+                      placeholder={
+                        categoryDictQuery.isLoading
+                          ? t('copy.def.loadingCategories')
+                          : t('copy.def.pickCategory')
+                      }
+                    />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {categoryOptions.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
               <Segment
-                label='流程所属类别'
-                value={category}
-                options={CATEGORIES}
-                onChange={setCategory}
-              />
-              <Segment
-                label='工单紧急度策略'
+                label={t('copy.def.urgencyPolicy')}
                 value={urgency}
                 options={URGENCY}
+                labelOf={(item) =>
+                  item === '重要关注'
+                    ? t('copy.urgency.important')
+                    : item === '紧急阻断'
+                      ? t('copy.urgency.urgent')
+                      : t('copy.urgency.normal')
+                }
                 warn={urgency === '重要关注'}
                 danger={urgency === '紧急阻断'}
                 onChange={setUrgency}
@@ -1180,18 +1325,23 @@ export function ProcessModelsPage() {
             </div>
             <div>
               <div className='mb-1.5 font-label-sm text-foreground-muted-light'>
-                适用发起范围
+                {t('copy.def.startScope')}
               </div>
               <div className='grid grid-cols-2 gap-2 sm:grid-cols-4'>
-                {SCOPE.map((item) => {
+                {START_SCOPES.map((item) => {
                   const active = scope === item.id
                   return (
                     <button
                       key={item.id}
                       type='button'
-                      onClick={() => setScope(item.id)}
+                      disabled={readOnly}
+                      onClick={() => {
+                        if (item.id === scope) return
+                        setScope(item.id)
+                        setStartScopeRefs('')
+                      }}
                       className={cn(
-                        'flex items-center gap-2 rounded-lg border p-2.5 text-left',
+                        'flex items-center gap-2 rounded-lg border p-2.5 text-left disabled:cursor-not-allowed disabled:opacity-60',
                         active
                           ? 'border-secondary/30 bg-surface-container ring-2 ring-secondary'
                           : 'border-border-light/60 bg-surface-subtle-light hover:bg-surface-container-low'
@@ -1211,16 +1361,49 @@ export function ProcessModelsPage() {
                             active && 'font-semibold text-secondary'
                           )}
                         >
-                          {item.label}
+                          {t(item.label)}
                         </span>
                         <span className='block font-label-sm text-foreground-muted-light'>
-                          {item.hint}
+                          {t(item.hint)}
                         </span>
                       </span>
                     </button>
                   )
                 })}
               </div>
+              {scope === 'DEPT' ? (
+                <StartDeptPicker
+                  className='mt-2'
+                  departments={departments}
+                  pending={departmentsQuery.isLoading}
+                  disabled={readOnly}
+                  value={startScopeRefs}
+                  onChange={setStartScopeRefs}
+                />
+              ) : null}
+              {scope === 'POSITION' ? (
+                <StartPositionPicker
+                  className='mt-2'
+                  positions={positions}
+                  pending={positionsQuery.isLoading}
+                  disabled={readOnly}
+                  value={startScopeRefs}
+                  onChange={setStartScopeRefs}
+                />
+              ) : null}
+              {scope === 'USER' ? (
+                <div className='mt-2'>
+                  <UserAssigneePicker
+                    users={users}
+                    departments={departments}
+                    value={startScopeRefs}
+                    multiple
+                    disabled={readOnly}
+                    placeholder='选择可发起的用户'
+                    onChange={setStartScopeRefs}
+                  />
+                </div>
+              ) : null}
             </div>
           </SurfaceCard>
 
@@ -1408,7 +1591,7 @@ export function ProcessModelsPage() {
                 <>
                   <div>
                     <div className='mb-1.5 font-label-sm font-medium'>
-                      办理策略
+                      {t('copy.def.strategy')}
                     </div>
                     <div className='grid grid-cols-3 gap-1.5 rounded-lg border border-border-light/50 bg-surface-subtle-light p-1'>
                       {DECISIONS.map((item) => {
@@ -1423,7 +1606,7 @@ export function ProcessModelsPage() {
                             disabled={disabled}
                             title={
                               disabled
-                                ? '部门主管仅支持单签'
+                                ? t('copy.decision.managerSingle')
                                 : undefined
                             }
                             onClick={() => {
@@ -1449,14 +1632,14 @@ export function ProcessModelsPage() {
                             )}
                           >
                             <MaterialIcon name={item.icon} size={16} />
-                            <span className='text-[12px]'>{item.label}</span>
+                            <span className='text-[12px]'>{t(item.label)}</span>
                           </button>
                         )
                       })}
                     </div>
                   </div>
                   <div className='flex flex-col gap-1.5 border-t border-border-light/60 pt-3'>
-                    <span className='font-label-sm font-medium'>审批人来源</span>
+                    <span className='font-label-sm font-medium'>{t('copy.def.assigneeSource')}</span>
                     <div className='grid grid-cols-3 gap-1.5'>
                       {ASSIGNEE_SOURCES.map((item) => {
                         const active =
@@ -1487,7 +1670,7 @@ export function ProcessModelsPage() {
                                 : 'border-border-light/60 text-foreground-muted-light'
                             )}
                           >
-                            {item.label}
+                            {t(item.label)}
                           </button>
                         )
                       })}
@@ -1575,16 +1758,14 @@ export function ProcessModelsPage() {
                     key={key}
                     className='mb-1.5 flex items-center gap-2 font-body-sm'
                   >
-                    <input
-                      type='checkbox'
+                    <Checkbox
                       checked={notices[key]}
-                      onChange={(event) =>
+                      onCheckedChange={(next) =>
                         setNotices((current) => ({
                           ...current,
-                          [key]: event.target.checked,
+                          [key]: next === true,
                         }))
                       }
-                      className='accent-secondary'
                     />
                     {label}
                   </label>
@@ -1701,25 +1882,17 @@ export function ProcessModelsPage() {
                           : '默认边（条件不命中时走此分支）'}
                       </label>
                       {!branch.defaultEdge ? (
-                        <>
-                          <Input
-                            value={branch.conditionExpr ?? ''}
-                            placeholder={
-                              stage.kind === 'inclusive'
-                                ? "#form['needLegal'] == true"
-                                : "#form['amount'] > 1000"
-                            }
-                            onChange={(event) =>
-                              patchGatewayBranch(bi, {
-                                conditionExpr: event.target.value,
-                                defaultEdge: false,
-                              })
-                            }
-                          />
-                          <p className='font-label-sm text-foreground-muted-light'>
-                            过渡期可写表单字段条件；上线表单构建后将改为点选字段配置审批人路由。
-                          </p>
-                        </>
+                        <ConditionBuilder
+                          fields={conditionFields}
+                          value={branch.conditionExpr ?? ''}
+                          disabled={readOnly}
+                          onChange={(expr) =>
+                            patchGatewayBranch(bi, {
+                              conditionExpr: expr || undefined,
+                              defaultEdge: false,
+                            })
+                          }
+                        />
                       ) : null}
                       <BranchAssigneeFields
                         branch={branch}
@@ -1752,11 +1925,6 @@ export function ProcessModelsPage() {
                           })
                         }
                         setExpression("#form['needLegal'] == true")
-                        setStartForm((current) => ({
-                          ...current,
-                          needLegal: current.needLegal || 'true',
-                          needFinance: current.needFinance || 'true',
-                        }))
                         setLocalNote(
                           '已填入包含网关示例：needLegal / needFinance。'
                         )
@@ -1773,11 +1941,7 @@ export function ProcessModelsPage() {
                         })
                       }
                       setExpression("#form['amount'] > 1000")
-                      setStartForm((current) => ({
-                        ...current,
-                        amount: current.amount || '5000',
-                      }))
-                      setLocalNote('已填入金额分流示例条件；发起时请填写 amount。')
+                      setLocalNote('已填入金额分流示例条件。')
                     }}
                   >
                     {stage.kind === 'inclusive'
@@ -1880,14 +2044,14 @@ export function ProcessModelsPage() {
               paletteDrag.markClass
             )}
           >
-            {paletteDrag.mark}
+            {t(paletteDrag.mark)}
           </span>
           <span className='min-w-0 flex-1'>
             <span className='block font-body-sm leading-snug'>
-              {paletteDrag.label}
+              {t(paletteDrag.label)}
             </span>
             <span className='block truncate font-label-sm text-foreground-muted-light'>
-              拖到画布松开放入
+              {t('copy.palette.drop')}
             </span>
           </span>
         </div>
@@ -2021,6 +2185,7 @@ function PaletteItem<
   item: T
   onPick: () => void
 }) {
+  const { t } = useTranslation()
   const data: PaletteDragData = {
     type: 'palette',
     group,
@@ -2057,19 +2222,19 @@ function PaletteItem<
           item.markClass
         )}
       >
-        {item.mark}
+        {t(item.mark)}
       </span>
       <span className='min-w-0 flex-1'>
         <span className='flex items-center gap-1'>
-          <span className='font-body-sm leading-snug'>{item.label}</span>
+          <span className='font-body-sm leading-snug'>{t(item.label)}</span>
           {item.core ? (
             <span className='rounded bg-secondary px-1.5 py-0.5 font-label-sm text-[10px] text-on-secondary'>
-              核心
+              {t('copy.palette.core')}
             </span>
           ) : null}
         </span>
         <span className='block truncate font-label-sm text-foreground-muted-light'>
-          {item.hint}
+          {t(item.hint)}
         </span>
       </span>
       <MaterialIcon
@@ -2158,11 +2323,326 @@ function CanvasEndDropZone({
   )
 }
 
+function parseScopeIds(value: string) {
+  return value
+    .split(/[,，\s]+/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+}
+
+function deptChildrenMap(departments: Department[]) {
+  const children = new Map<string, Department[]>()
+  for (const item of departments) {
+    const key = item.parentId ?? '__root__'
+    const list = children.get(key) ?? []
+    list.push(item)
+    children.set(key, list)
+  }
+  for (const list of children.values()) {
+    list.sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
+  }
+  return children
+}
+
+function deptDescendants(rootId: string, children: Map<string, Department[]>) {
+  const result: string[] = []
+  const stack = [rootId]
+  while (stack.length) {
+    const id = stack.pop()!
+    result.push(id)
+    for (const child of children.get(id) ?? []) stack.push(child.id)
+  }
+  return result
+}
+
+/** 适用发起范围的部门选择，交互对齐通知工作台的指定部门。 */
+function StartDeptPicker({
+  departments,
+  pending,
+  disabled,
+  value,
+  className,
+  onChange,
+}: {
+  departments: Department[]
+  pending: boolean
+  disabled?: boolean
+  value: string
+  className?: string
+  onChange: (next: string) => void
+}) {
+  const [query, setQuery] = useState('')
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
+  const selected = parseScopeIds(value)
+  const selectedSet = new Set(selected)
+  const children = useMemo(() => deptChildrenMap(departments), [departments])
+  const keyword = query.trim().toLowerCase()
+  const filtered = keyword
+    ? departments.filter(
+        (item) =>
+          item.name.toLowerCase().includes(keyword) ||
+          item.code.toLowerCase().includes(keyword)
+      )
+    : departments
+  const roots = keyword
+    ? filtered.filter(
+        (item) => !item.parentId || !filtered.some((row) => row.id === item.parentId)
+      )
+    : (children.get('__root__') ?? departments.filter((item) => !item.parentId))
+  const selectedItems = selected
+    .map((id) => departments.find((item) => item.id === id))
+    .filter((item): item is Department => Boolean(item))
+
+  useEffect(() => {
+    if (!departments.length || expanded.size) return
+    setExpanded(new Set(departments.map((item) => item.id).slice(0, 8)))
+  }, [departments, expanded.size])
+
+  function toggle(id: string, checked: boolean) {
+    const ids = deptDescendants(id, children)
+    const next = new Set(selected)
+    if (checked) ids.forEach((item) => next.add(item))
+    else ids.forEach((item) => next.delete(item))
+    onChange([...next].join(','))
+  }
+
+  function renderNode(item: Department, depth: number) {
+    const kids = children.get(item.id) ?? []
+    const childIds = deptDescendants(item.id, children).filter((id) => id !== item.id)
+    const selectedChildCount = childIds.filter((id) => selectedSet.has(id)).length
+    const checked = selectedSet.has(item.id)
+    const partial =
+      !checked && selectedChildCount > 0 && selectedChildCount < childIds.length
+    const isOpen = Boolean(keyword) || expanded.has(item.id)
+    return (
+      <div key={item.id} className='space-y-1'>
+        <div
+          className={cn(
+            'flex items-center justify-between rounded p-1.5',
+            checked
+              ? 'border border-secondary/20 bg-secondary-fixed/20'
+              : 'hover:bg-surface-subtle-light'
+          )}
+          style={{ marginLeft: depth > 0 ? Math.min(depth, 3) * 12 : 0 }}
+        >
+          <div className='flex min-w-0 items-center gap-2'>
+            <Checkbox
+              checked={partial ? 'indeterminate' : checked}
+              disabled={disabled}
+              onCheckedChange={(next) => toggle(item.id, next === true)}
+            />
+            {kids.length && !keyword ? (
+              <button
+                type='button'
+                className='text-foreground-muted-light hover:text-on-surface'
+                onClick={() =>
+                  setExpanded((current) => {
+                    const next = new Set(current)
+                    if (next.has(item.id)) next.delete(item.id)
+                    else next.add(item.id)
+                    return next
+                  })
+                }
+              >
+                <MaterialIcon
+                  name={isOpen ? 'folder_open' : 'folder'}
+                  size={16}
+                  className={checked || partial ? 'text-secondary' : 'text-outline-variant'}
+                />
+              </button>
+            ) : (
+              <MaterialIcon
+                name='folder'
+                size={15}
+                className={checked ? 'text-secondary' : 'text-outline-variant'}
+              />
+            )}
+            <span className={cn('truncate font-body-sm', checked && 'font-medium text-secondary')}>
+              {item.name}
+            </span>
+          </div>
+          <span className='shrink-0 font-code-sm text-[11px] text-foreground-muted-light'>
+            {item.members} 人
+          </span>
+        </div>
+        {isOpen && !keyword ? kids.map((child) => renderNode(child, depth + 1)) : null}
+      </div>
+    )
+  }
+
+  if (pending) {
+    return <p className={cn('font-body-sm text-foreground-muted-light', className)}>部门加载中…</p>
+  }
+
+  return (
+    <div className={cn('flex flex-col gap-2.5 rounded-lg border border-border-light/60 bg-surface-container-lowest p-3', className)}>
+      <div className='relative'>
+        <MaterialIcon
+          name='search'
+          size={16}
+          className='pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-foreground-muted-light'
+        />
+        <Input
+          value={query}
+          disabled={disabled}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder='搜索部门名称或编码'
+          className='h-8 pl-8'
+        />
+      </div>
+      <div className='max-h-72 space-y-1 overflow-y-auto'>
+        {roots.length === 0 ? (
+          <EmptyPanel dense title='没有匹配的部门' />
+        ) : (
+          roots.map((item) => renderNode(item, 0))
+        )}
+      </div>
+      <div className='flex flex-wrap items-center gap-1.5'>
+        {selectedItems.map((item) => (
+          <span
+            key={item.id}
+            className='inline-flex items-center gap-1 rounded-full bg-secondary-fixed px-2 py-0.5 font-body-sm text-[12px] text-on-secondary-fixed'
+          >
+            {item.name}
+            <button
+              type='button'
+              disabled={disabled}
+              className='hover:text-status-destructive'
+              onClick={() => toggle(item.id, false)}
+            >
+              <MaterialIcon name='close' size={13} />
+            </button>
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** 适用发起范围的岗位选择，交互对齐通知工作台的指定岗位。 */
+function StartPositionPicker({
+  positions,
+  pending,
+  disabled,
+  value,
+  className,
+  onChange,
+}: {
+  positions: Position[]
+  pending: boolean
+  disabled?: boolean
+  value: string
+  className?: string
+  onChange: (next: string) => void
+}) {
+  const [query, setQuery] = useState('')
+  const selected = parseScopeIds(value)
+  const selectedSet = new Set(selected)
+  const keyword = query.trim().toLowerCase()
+  const items = positions.filter((item) => {
+    if (!keyword) return true
+    return `${item.name} ${item.code} ${item.grade ?? ''} ${item.department}`.toLowerCase().includes(keyword)
+  })
+
+  function toggle(id: string, checked: boolean) {
+    const next = checked
+      ? selected.includes(id)
+        ? selected
+        : [...selected, id]
+      : selected.filter((item) => item !== id)
+    onChange(next.join(','))
+  }
+
+  if (pending) {
+    return <p className={cn('font-body-sm text-foreground-muted-light', className)}>岗位加载中…</p>
+  }
+
+  return (
+    <div className={cn('flex flex-col gap-2.5 rounded-lg border border-border-light/60 bg-surface-container-lowest p-3', className)}>
+      <div className='relative max-w-[240px]'>
+        <MaterialIcon
+          name='search'
+          size={15}
+          className='pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-foreground-muted-light'
+        />
+        <Input
+          value={query}
+          disabled={disabled}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder='搜索岗位'
+          className='h-8 pl-7'
+        />
+      </div>
+      <div className='grid max-h-72 grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2'>
+        {items.length === 0 ? (
+          <EmptyPanel dense title='没有匹配的岗位' />
+        ) : (
+          items.map((item) => {
+            const checked = selectedSet.has(item.id)
+            return (
+              <label
+                key={item.id}
+                className={cn(
+                  'flex cursor-pointer items-center justify-between rounded-lg border bg-surface-container-lowest p-2',
+                  checked
+                    ? 'border-secondary/30 shadow-xs'
+                    : 'border-border-light/70 hover:bg-surface-subtle-light',
+                  disabled && 'pointer-events-none opacity-60'
+                )}
+              >
+                <span className='flex min-w-0 items-center gap-2'>
+                  <Checkbox
+                    checked={checked}
+                    disabled={disabled}
+                    onCheckedChange={(next) => toggle(item.id, next === true)}
+                  />
+                  <span className='min-w-0'>
+                    <span className='block truncate font-body-sm text-on-surface'>{item.name}</span>
+                    <span className='block truncate font-code-sm text-[11px] text-foreground-muted-light'>
+                      {item.grade || item.code}
+                      {item.department ? ` · ${item.department}` : ''}
+                    </span>
+                  </span>
+                </span>
+                <span className='shrink-0 font-code-sm text-[11px] text-foreground-muted-light'>
+                  {item.members} 人
+                </span>
+              </label>
+            )
+          })
+        )}
+      </div>
+      <div className='flex flex-wrap items-center gap-1.5'>
+        {selected
+          .map((id) => positions.find((item) => item.id === id))
+          .filter((item): item is Position => Boolean(item))
+          .map((item) => (
+            <span
+              key={item.id}
+              className='inline-flex items-center gap-1 rounded-full bg-secondary-fixed px-2 py-0.5 font-body-sm text-[12px] text-on-secondary-fixed'
+            >
+              {item.name}
+              <button
+                type='button'
+                disabled={disabled}
+                className='hover:text-status-destructive'
+                onClick={() => toggle(item.id, false)}
+              >
+                <MaterialIcon name='close' size={13} />
+              </button>
+            </span>
+          ))}
+      </div>
+    </div>
+  )
+}
+
 function Segment<T extends string>({
   label,
   value,
   options,
   onChange,
+  labelOf,
   warn,
   danger,
 }: {
@@ -2170,6 +2650,8 @@ function Segment<T extends string>({
   value: T
   options: readonly T[]
   onChange: (value: T) => void
+  /** 选项展示文案；缺省直接显示选项值 */
+  labelOf?: (value: T) => string
   warn?: boolean
   danger?: boolean
 }) {
@@ -2194,7 +2676,7 @@ function Segment<T extends string>({
                 !active && 'text-foreground-muted-light hover:text-on-surface'
               )}
             >
-              {item}
+              {labelOf ? labelOf(item) : item}
             </button>
           )
         })}
@@ -2298,7 +2780,7 @@ function StageCard({
               <span className='h-1.5 w-1.5 rounded-full bg-on-surface' />
               并行任务组
             </span>
-          ) : stage.kind === 'service' || stage.kind === 'auto' ? (
+          ) : stage.kind === 'service' ? (
             <span className='inline-flex items-center gap-1 rounded bg-status-info-bg-light px-2 py-0.5 font-label-sm text-status-info'>
               <span className='h-1.5 w-1.5 rounded-full bg-status-info' />
               Webhook 服务节点
@@ -2328,7 +2810,7 @@ function StageCard({
           {stage.preset && stage.kind === 'gateway' ? (
             <GatewayBody onOpen={onOpenGateway} />
           ) : null}
-          {stage.preset && stage.kind === 'auto' ? <AutoBody /> : null}
+          {stage.preset && stage.kind === 'service' ? <AutoBody /> : null}
           {!stage.preset ? (
             <p className='font-body-sm text-on-surface-variant'>{stage.body}</p>
           ) : null}
@@ -2579,471 +3061,6 @@ function ToggleRow({
   )
 }
 
-function GatewaySheet({
-  open,
-  gatewayName,
-  gatewayCode,
-  strategy,
-  branches,
-  dryRun,
-  onName,
-  onCode,
-  onStrategy,
-  onBranches,
-  onDryRun,
-  onClose,
-  onReset,
-  onApply,
-  onSimulate,
-}: {
-  open: boolean
-  gatewayName: string
-  gatewayCode: string
-  strategy: 'first' | 'strict'
-  branches: BranchRule[]
-  dryRun: boolean
-  onName: (value: string) => void
-  onCode: (value: string) => void
-  onStrategy: (value: 'first' | 'strict') => void
-  onBranches: (value: BranchRule[] | ((current: BranchRule[]) => BranchRule[])) => void
-  onDryRun: (value: boolean) => void
-  onClose: () => void
-  onReset: () => void
-  onApply: () => void
-  onSimulate: () => void
-}) {
-  return (
-    <Sheet
-      open={open}
-      onClose={onClose}
-      className='max-w-[520px]'
-      title='分支路由网关配置'
-      description='XOR Gateway · 从多个互斥分支中评估首个匹配成功的条件并继续向下流转'
-      footer={
-        <div className='flex w-full items-center justify-between gap-2'>
-          <Button variant='outline' onClick={onSimulate}>
-            <MaterialIcon name='science' size={16} className='text-secondary' />
-            规则模拟测试
-          </Button>
-          <div className='flex gap-2'>
-            <Button variant='outline' onClick={onReset}>
-              重置
-            </Button>
-            <Button onClick={onApply}>
-              <MaterialIcon name='save' size={16} />
-              应用并更新网关
-            </Button>
-          </div>
-        </div>
-      }
-    >
-      <div className='mb-4 flex items-center gap-2'>
-        <span className='flex h-10 w-10 items-center justify-center rounded-lg bg-secondary text-on-secondary shadow-sm'>
-          <MaterialIcon name='alt_route' size={22} />
-        </span>
-        <div>
-          <div className='flex items-center gap-2'>
-            <span className='font-headline-sm'>XOR Gateway</span>
-            <Badge>GATEWAY_SEC_ROUTER_01</Badge>
-          </div>
-          <p className='font-code-sm text-secondary'>引擎版本: SpEL v3.2</p>
-        </div>
-      </div>
-
-      <section className='mb-5 space-y-3'>
-        <h3 className='font-label-sm font-semibold tracking-wider text-foreground-muted-light uppercase'>
-          1. 节点基础属性
-        </h3>
-        <label className='block space-y-1'>
-          <span className='font-body-sm font-medium'>网关节点名称</span>
-          <Input value={gatewayName} onChange={(event) => onName(event.target.value)} />
-        </label>
-        <div className='grid grid-cols-2 gap-3'>
-          <label className='block space-y-1'>
-            <span className='font-body-sm font-medium'>节点唯一编码</span>
-            <Input
-              value={gatewayCode}
-              onChange={(event) => onCode(event.target.value)}
-              className='font-code-sm'
-            />
-          </label>
-          <label className='block space-y-1'>
-            <span className='font-body-sm font-medium'>条件评估策略</span>
-            <Select
-              value={strategy}
-              onValueChange={(value) => onStrategy(value as 'first' | 'strict')}
-            >
-              <SelectTrigger className='w-full'>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value='first'>逐条首个命中 (First-Match-Wins)</SelectItem>
-                <SelectItem value='strict'>全条件严格互斥检验 (Strict XOR)</SelectItem>
-              </SelectContent>
-            </Select>
-          </label>
-        </div>
-      </section>
-
-      <section className='space-y-3'>
-        <div className='flex items-center justify-between gap-2'>
-          <h3 className='font-label-sm font-semibold tracking-wider text-foreground-muted-light uppercase'>
-            2. 分支流向与规则构建器 ({branches.length} 条路径)
-          </h3>
-          <button
-            type='button'
-            className='inline-flex items-center gap-1 font-label-sm text-secondary'
-            onClick={() =>
-              onBranches((current) => [
-                ...current.filter((item) => item.kind !== 'default'),
-                {
-                  id: nextId('b'),
-                  name: '新分支',
-                  priority: current.filter((item) => item.kind === 'rule').length + 1,
-                  target: '',
-                  logic: 'and',
-                  kind: 'rule',
-                  rows: [newConditionRow()],
-                },
-                ...current.filter((item) => item.kind === 'default'),
-              ])
-            }
-          >
-            <MaterialIcon name='add_circle' size={16} />
-            添加分支
-          </button>
-        </div>
-        {branches.length === 0 ? (
-          <EmptyPanel
-            dense
-            icon='alt_route'
-            title='还没有分支规则'
-            description='添加一条条件分支，或保留兜底流向。规则只在本地演示中编辑。'
-          />
-        ) : null}
-        {branches.map((branch, index) => (
-          <BranchCard
-            key={branch.id}
-            branch={branch}
-            index={index}
-            totalRules={branches.filter((item) => item.kind === 'rule').length}
-            onBranches={onBranches}
-          />
-        ))}
-      </section>
-
-      <section className='mt-5 space-y-3'>
-        <h3 className='font-label-sm font-semibold tracking-wider text-foreground-muted-light uppercase'>
-          3. 高级执行策略
-        </h3>
-        <div className='rounded-xl bg-surface-container-low p-3'>
-          <ToggleRow
-            title='多分支并发评估预检 (Dry-Run Check)'
-            hint='运行时在命中首条分支前，日志记录全分支匹配矩阵'
-            checked={dryRun}
-            onChange={onDryRun}
-          />
-          <div className='mt-2 flex items-center justify-between border-t border-border-light/40 pt-2'>
-            <span>
-              <span className='block font-body-sm'>空条件异常处理</span>
-              <span className='block font-label-sm text-foreground-muted-light'>
-                变量缺失时自动挂起并向运维告警中心派发事件
-              </span>
-            </span>
-            <span className='rounded bg-status-warning-bg-light px-2 py-0.5 font-label-sm text-status-warning'>
-              挂起并告警
-            </span>
-          </div>
-        </div>
-      </section>
-    </Sheet>
-  )
-}
-
-function BranchCard({
-  branch,
-  index,
-  totalRules,
-  onBranches,
-}: {
-  branch: BranchRule
-  index: number
-  totalRules: number
-  onBranches: (value: BranchRule[] | ((current: BranchRule[]) => BranchRule[])) => void
-}) {
-  const dot =
-    branch.kind === 'default'
-      ? 'bg-status-success'
-      : index === 0
-        ? 'bg-status-destructive'
-        : 'bg-status-info'
-  return (
-    <div
-      className={cn(
-        'space-y-3 rounded-xl p-3.5 shadow-sm',
-        branch.kind === 'default'
-          ? 'bg-status-success-bg-light/40'
-          : 'bg-surface-container-lowest'
-      )}
-    >
-      <div className='flex items-start justify-between gap-2'>
-        <div className='flex min-w-0 flex-1 items-center gap-2'>
-          {branch.kind === 'default' ? (
-            <MaterialIcon name='shield' size={18} className='text-status-success' />
-          ) : (
-            <span className={cn('h-2 w-2 shrink-0 rounded-full', dot)} />
-          )}
-          <Input
-            value={branch.name}
-            onChange={(event) =>
-              onBranches((current) =>
-                current.map((item) =>
-                  item.id === branch.id ? { ...item, name: event.target.value } : item
-                )
-              )
-            }
-          />
-        </div>
-        <div className='flex items-center gap-1'>
-          <span
-            className={cn(
-              'rounded px-2 py-0.5 font-code-sm text-[11px] font-medium',
-              branch.kind === 'default'
-                ? 'bg-status-success text-white'
-                : index === 0
-                  ? 'bg-status-destructive-bg-light text-status-destructive'
-                  : 'bg-status-info-bg-light text-status-info'
-            )}
-          >
-            {branch.kind === 'default' ? '默认生效' : `优先级 ${branch.priority}`}
-          </span>
-          {branch.kind === 'rule' ? (
-            <>
-              <IconButton
-                icon='arrow_upward'
-                label='上移'
-                disabled={index === 0}
-                onClick={() =>
-                  onBranches((current) => swapBranch(current, index, -1))
-                }
-              />
-              <IconButton
-                icon='arrow_downward'
-                label='下移'
-                disabled={index >= totalRules - 1}
-                onClick={() =>
-                  onBranches((current) => swapBranch(current, index, 1))
-                }
-              />
-              <IconButton
-                icon='delete'
-                label='删除分支'
-                danger
-                onClick={() =>
-                  onBranches((current) =>
-                    current
-                      .filter((item) => item.id !== branch.id)
-                      .map((item, order) => ({ ...item, priority: order + 1 }))
-                  )
-                }
-              />
-            </>
-          ) : null}
-        </div>
-      </div>
-      <div className='flex items-center gap-2 font-body-sm'>
-        <span className='shrink-0 text-foreground-muted-light'>流向目标:</span>
-        <Input
-          value={branch.target}
-          placeholder='流向目标'
-          onChange={(event) =>
-            onBranches((current) =>
-              current.map((item) =>
-                item.id === branch.id ? { ...item, target: event.target.value } : item
-              )
-            )
-          }
-        />
-      </div>
-      {branch.kind === 'default' ? (
-        <p className='font-body-sm text-foreground-muted-light'>
-          当上述所有分支条件均未匹配命中时，流程将自动沿此兜底路径流转，防止工单死锁停滞。此配置仅在本地演示中生效。
-        </p>
-      ) : (
-        <>
-          <div className='flex flex-wrap items-center gap-2'>
-            <span className='font-label-sm text-foreground-muted-light'>条件逻辑:</span>
-            <div className='inline-flex rounded-lg bg-surface-container-high p-0.5'>
-              <Chip
-                active={branch.logic === 'and'}
-                onClick={() =>
-                  onBranches((current) =>
-                    current.map((item) =>
-                      item.id === branch.id ? { ...item, logic: 'and' } : item
-                    )
-                  )
-                }
-              >
-                满足所有条件 (AND)
-              </Chip>
-              <Chip
-                active={branch.logic === 'or'}
-                onClick={() =>
-                  onBranches((current) =>
-                    current.map((item) =>
-                      item.id === branch.id ? { ...item, logic: 'or' } : item
-                    )
-                  )
-                }
-              >
-                满足任一条件 (OR)
-              </Chip>
-            </div>
-          </div>
-          {branch.rows.map((row) => (
-            <div
-              key={row.id}
-              className='flex flex-col gap-2 rounded-lg bg-surface-container-low p-2 sm:flex-row sm:items-center'
-            >
-              <div className='min-w-0 flex-1'>
-                <Select
-                  value={row.field}
-                  onValueChange={(value) =>
-                    patchRow(onBranches, branch.id, row.id, { field: value })
-                  }
-                >
-                  <SelectTrigger className='h-8 w-full font-code-sm'>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {CONDITION_FIELDS.map((field) => (
-                      <SelectItem key={field} value={field}>
-                        {field}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className='w-full shrink-0 sm:w-[7.5rem]'>
-                <Select
-                  value={row.operator}
-                  onValueChange={(value) =>
-                    patchRow(onBranches, branch.id, row.id, { operator: value })
-                  }
-                >
-                  <SelectTrigger className='h-8 w-full font-code-sm'>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {CONDITION_OPS.map((op) => (
-                      <SelectItem key={op.id} value={op.id}>
-                        {op.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className='min-w-0 flex-1'>
-                <Input
-                  className='h-8 w-full font-code-sm'
-                  value={row.value}
-                  onChange={(event) =>
-                    patchRow(onBranches, branch.id, row.id, {
-                      value: event.target.value,
-                    })
-                  }
-                />
-              </div>
-              <button
-                type='button'
-                className='inline-flex size-8 shrink-0 items-center justify-center self-end rounded-md text-foreground-muted-light hover:bg-surface-container hover:text-status-destructive sm:self-center'
-                onClick={() =>
-                  onBranches((current) =>
-                    current.map((item) =>
-                      item.id === branch.id
-                        ? {
-                            ...item,
-                            rows: item.rows.filter((entry) => entry.id !== row.id),
-                          }
-                        : item
-                    )
-                  )
-                }
-              >
-                <MaterialIcon name='delete' size={16} />
-              </button>
-            </div>
-          ))}
-          <Button
-            variant='outline'
-            size='sm'
-            onClick={() =>
-              onBranches((current) =>
-                current.map((item) =>
-                  item.id === branch.id
-                    ? { ...item, rows: [...item.rows, newConditionRow()] }
-                    : item
-                )
-              )
-            }
-          >
-            <MaterialIcon name='add_circle' size={16} />
-            添加条件行
-          </Button>
-          <div className='flex flex-col gap-1.5 rounded-lg bg-primary-container p-2.5 text-on-primary-container'>
-            <div className='flex items-center justify-between font-code-sm text-[11px]'>
-              <span className='tracking-wider uppercase'>SpEL 语法输出</span>
-              <span className='inline-flex items-center gap-1 font-medium text-status-success'>
-                <MaterialIcon name='check_circle' size={14} />
-                语法校验通过
-              </span>
-            </div>
-            <pre className='overflow-auto font-code-sm text-[12px] leading-relaxed break-all text-white'>
-              {`\${${branchExpression(branch)}}`}
-            </pre>
-          </div>
-        </>
-      )}
-    </div>
-  )
-}
-
-function swapBranch(current: BranchRule[], index: number, dir: -1 | 1) {
-  const next = [...current]
-  const target = index + dir
-  const swap = next[target]
-  if (!swap || swap.kind === 'default' || next[index]?.kind === 'default') {
-    return current
-  }
-  next[target] = next[index]
-  next[index] = swap
-  return next.map((item, order) => ({ ...item, priority: order + 1 }))
-}
-
-function patchRow(
-  onBranches: (value: BranchRule[] | ((current: BranchRule[]) => BranchRule[])) => void,
-  branchId: string,
-  rowId: string,
-  patch: Partial<ConditionRow>
-) {
-  onBranches((current) =>
-    current.map((item) =>
-      item.id === branchId
-        ? {
-            ...item,
-            rows: item.rows.map((entry) =>
-              entry.id === rowId ? { ...entry, ...patch } : entry
-            ),
-          }
-        : item
-    )
-  )
-}
-
-/**
- * 规则模拟弹层。用例 D 展示 EVALUATION_FAILED 诊断；
- * A/B/C 展示命中分支与短路跳过，全部在本地沙箱计算。
- */
 function SimulatorDialog({
   open,
   caseId,
@@ -3617,33 +3634,5 @@ function Diag({
         {value}
       </span>
     </div>
-  )
-}
-
-function Chip({
-  active,
-  onClick,
-  children,
-  className,
-}: {
-  active?: boolean
-  onClick?: () => void
-  children: ReactNode
-  className?: string
-}) {
-  return (
-    <button
-      type='button'
-      onClick={onClick}
-      className={cn(
-        'inline-flex items-center justify-center gap-1 rounded-md px-2.5 py-0.5 font-label-sm',
-        active
-          ? 'bg-surface-container-lowest font-medium text-on-surface shadow-xs'
-          : 'text-on-surface-variant hover:text-on-surface',
-        className
-      )}
-    >
-      {children}
-    </button>
   )
 }

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { auditApi, type AdminChange } from '@/api/audit'
 import type { Position } from '@/types/system'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
@@ -14,12 +16,11 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { MaterialIcon } from '@/components/business/material-icon'
+import { RefreshButton } from '@/components/business/refresh-button'
 
 type AuditKind = 'entry' | 'exit' | 'secondary' | 'quota'
 type FilterKind = 'all' | AuditKind
 type RangeKey = '30' | '90' | '180' | 'all'
-type Translate = (key: string, options?: Record<string, unknown>) => string
-
 type AuditEvent = {
   id: string
   kind: AuditKind
@@ -40,16 +41,45 @@ type AuditEvent = {
   destination?: string
 }
 
-const LEDGER: Record<FilterKind, number> = {
-  all: 38,
-  entry: 21,
-  exit: 9,
-  secondary: 5,
-  quota: 3,
-}
-
 const FILTERS: FilterKind[] = ['all', 'entry', 'exit', 'secondary', 'quota']
 const RANGES: RangeKey[] = ['30', '90', '180', 'all']
+
+function mapChange(item: AdminChange): AuditEvent {
+  const action = (item.action ?? '').toLowerCase()
+  const changes = item.changesJson ?? ''
+  let kind: AuditKind = 'secondary'
+  if (action === 'create' || (action.includes('assign') && changes.includes('added'))) {
+    kind = 'entry'
+  } else if (
+    action === 'delete' ||
+    (action.includes('assign') && changes.includes('removed'))
+  ) {
+    kind = 'exit'
+  } else if (
+    action === 'enable' ||
+    action === 'disable' ||
+    action === 'update' ||
+    changes.includes('编制') ||
+    changes.includes('capacity')
+  ) {
+    kind = 'quota'
+  }
+  const name = item.resourceName || item.resourceCode || item.action
+  return {
+    id: String(item.id),
+    kind,
+    at: item.createTime || new Date().toISOString(),
+    operator: item.actor || '—',
+    operatorCode: item.resourceCode || '—',
+    ip: item.ip || '—',
+    person: name,
+    initials: String(name).trim().slice(0, 1) || 'P',
+    employeeNo: item.resourceCode || undefined,
+    fromTitle: item.action,
+    toTitle: changes || item.action,
+    ticket: item.id,
+  }
+}
 
 const FILTER_LABEL: Record<FilterKind, string> = {
   all: 'positions.audit.filterAll',
@@ -114,7 +144,6 @@ export function PositionAuditDrawer({
   const [kind, setKind] = useState<FilterKind>('all')
   const [range, setRange] = useState<RangeKey>('90')
   const [keyword, setKeyword] = useState('')
-  const [spinning, setSpinning] = useState(false)
   const displayName = position.grade
     ? t('positions.audit.targetNamed', {
         name: position.name,
@@ -124,10 +153,31 @@ export function PositionAuditDrawer({
   const filled = position.members
   const quota =
     position.capacity && position.capacity > 0 ? position.capacity : filled
+  const fromTime = useMemo(() => rangeStartIso(range), [range])
+  const auditQuery = useQuery({
+    queryKey: ['position-audit', position.id, fromTime],
+    queryFn: () =>
+      auditApi.position(position.id, {
+        current: 1,
+        size: 100,
+        fromTime,
+      }),
+  })
   const events = useMemo(
-    () => buildEvents(displayName, t),
-    [displayName, t]
+    () => (auditQuery.data?.records ?? []).map(mapChange),
+    [auditQuery.data?.records]
   )
+  const ledger = useMemo(() => {
+    const counts: Record<FilterKind, number> = {
+      all: events.length,
+      entry: 0,
+      exit: 0,
+      secondary: 0,
+      quota: 0,
+    }
+    for (const event of events) counts[event.kind] += 1
+    return counts
+  }, [events])
   const visible = events.filter((event) => {
     if (kind !== 'all' && event.kind !== kind) return false
     if (!withinRange(event.at, range)) return false
@@ -149,12 +199,11 @@ export function PositionAuditDrawer({
     }
   }, [onClose])
 
-  function refresh() {
+  async function refresh() {
     setKind('all')
     setRange('90')
     setKeyword('')
-    setSpinning(true)
-    window.setTimeout(() => setSpinning(false), 700)
+    await auditQuery.refetch()
     toast.success(t('positions.audit.refreshed'))
   }
 
@@ -228,24 +277,11 @@ export function PositionAuditDrawer({
               </p>
             </div>
             <div className='flex shrink-0 items-center gap-1.5'>
-              <Button
-                variant='secondary'
-                size='sm'
-                title={t('positions.audit.refreshTitle')}
-                className='h-auto bg-surface-subtle-light px-2.5 py-1.5 font-body-sm text-foreground-muted-light hover:bg-surface-container hover:text-on-surface'
-                leftIcon={
-                  <MaterialIcon
-                    name='sync'
-                    size={16}
-                    className={cn(spinning && 'animate-spin')}
-                  />
-                }
-                onClick={refresh}
-              >
-                <span className='hidden sm:inline'>
-                  {t('positions.audit.refresh')}
-                </span>
-              </Button>
+              <RefreshButton
+                spinning={auditQuery.isFetching}
+                label={t('common.refresh')}
+                onClick={() => void refresh()}
+              />
               <Button
                 size='sm'
                 title={t('positions.audit.exportTitle')}
@@ -277,7 +313,7 @@ export function PositionAuditDrawer({
               </span>
               <p className='mt-1 flex items-baseline gap-1'>
                 <span className='font-headline-sm font-semibold text-on-surface'>
-                  {LEDGER.all}
+                  {ledger.all}
                 </span>
                 <span className='font-label-sm text-foreground-muted-light'>
                   {t('positions.audit.metricEvents')}
@@ -339,7 +375,7 @@ export function PositionAuditDrawer({
                 )}
                 onClick={() => setKind(id)}
               >
-                {t(FILTER_LABEL[id])} ({LEDGER[id]})
+                {t(FILTER_LABEL[id])} ({ledger[id]})
               </button>
             ))}
           </div>
@@ -701,61 +737,6 @@ function Person({
   )
 }
 
-function buildEvents(displayName: string, t: Translate): AuditEvent[] {
-  return [
-    {
-      id: 'REC-884920',
-      kind: 'entry',
-      at: '2026-10-24T10:45:12',
-      operator: t('positions.audit.opSuper'),
-      operatorCode: 'SUPER_ADMIN',
-      ip: '192.168.10.88',
-      person: t('positions.audit.personChen'),
-      initials: t('positions.audit.personChenInitials'),
-      employeeNo: 'DEV-0108',
-      fromTitle: t('positions.audit.fromTitle'),
-      toTitle: displayName,
-      ticket: 'HR-TRANS-20261023-09',
-    },
-    {
-      id: 'REC-883109',
-      kind: 'secondary',
-      at: '2026-10-22T14:20:00',
-      operator: t('positions.audit.opLi'),
-      operatorCode: 'SEC_ADMIN',
-      ip: '10.200.1.42',
-      person: t('positions.audit.personLin'),
-      initials: t('positions.audit.personLinInitials'),
-      employeeNo: 'DEV-0089',
-      until: '2027-04-26',
-      primary: t('positions.audit.primaryHome'),
-      toTitle: displayName,
-    },
-    {
-      id: 'REC-879412',
-      kind: 'quota',
-      at: '2026-10-15T09:30:15',
-      operator: t('positions.audit.opSuper'),
-      operatorCode: 'SUPER_ADMIN',
-      ip: '192.168.10.88',
-      fromQuota: 12,
-      toQuota: 15,
-    },
-    {
-      id: 'REC-876201',
-      kind: 'exit',
-      at: '2026-09-30T18:00:22',
-      operator: t('positions.audit.opWang'),
-      operatorCode: 'HR_BP',
-      ip: '192.168.12.10',
-      person: t('positions.audit.personZhang'),
-      initials: t('positions.audit.personZhangInitials'),
-      employeeNo: 'DEV-0045',
-      destination: t('positions.audit.exitDestination'),
-    },
-  ]
-}
-
 function haystack(event: AuditEvent) {
   return [
     event.id,
@@ -786,6 +767,13 @@ function withinRange(at: string, range: RangeKey) {
   if (Number.isNaN(time)) return true
   const days = range === '30' ? 30 : range === '90' ? 90 : 180
   return Date.now() - time <= days * 86_400_000
+}
+
+/** 将时间范围换算成 ISO 起点，供后端 fromTime 过滤。 */
+function rangeStartIso(range: RangeKey) {
+  if (range === 'all') return undefined
+  const days = range === '30' ? 30 : range === '90' ? 90 : 180
+  return new Date(Date.now() - days * 86_400_000).toISOString()
 }
 
 function formatStamp(value: string) {

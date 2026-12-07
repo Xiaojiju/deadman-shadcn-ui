@@ -2,11 +2,17 @@ import { useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { Check } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { themePresets, type CornerRadius } from '@/lib/appearance'
+import {
+  premiumThemePresets,
+  standardThemePresets,
+  type CornerRadius,
+  type ThemePresetItem,
+} from '@/lib/appearance'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Sheet } from '@/components/ui/sheet'
+import { Switch } from '@/components/ui/switch'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { useAppearance } from '@/components/providers/appearance-provider'
 
@@ -27,6 +33,8 @@ export function AppearanceDrawer({
     setLocale,
     setDensity,
     setCornerRadius,
+    setGridBackground,
+    setHappyMode,
     resetAppearance,
   } = useAppearance()
   const [draftColor, setDraftColor] = useState(appearance.brandColor)
@@ -85,7 +93,7 @@ export function AppearanceDrawer({
         </div>
         <button
           type='button'
-          className='rounded-lg p-1.5 text-foreground-muted-light transition-colors hover:bg-surface-subtle-light hover:text-on-surface'
+          className='inline-flex size-8 shrink-0 items-center justify-center rounded-lg p-0 text-foreground-muted-light transition-colors hover:bg-surface-subtle-light hover:text-on-surface'
           onClick={onClose}
           aria-label='close'
         >
@@ -135,6 +143,40 @@ export function AppearanceDrawer({
         </section>
 
         <section className='space-y-2'>
+          <h3 className='font-headline-sm'>{t('settings.experienceTitle')}</h3>
+          <div className='space-y-2 rounded-xl bg-surface-container-low p-2.5'>
+            <div className='flex items-center justify-between gap-3 px-1 py-1'>
+              <div className='min-w-0'>
+                <div className='font-body-md-medium text-on-surface'>
+                  {t('settings.gridBackground')}
+                </div>
+                <p className='font-label-sm text-muted-foreground'>
+                  {t('settings.gridBackgroundShort')}
+                </p>
+              </div>
+              <Switch
+                checked={appearance.gridBackground}
+                onCheckedChange={setGridBackground}
+              />
+            </div>
+            <div className='flex items-center justify-between gap-3 px-1 py-1'>
+              <div className='min-w-0'>
+                <div className='font-body-md-medium text-on-surface'>
+                  {t('settings.happyMode')}
+                </div>
+                <p className='font-label-sm text-muted-foreground'>
+                  {t('settings.happyModeShort')}
+                </p>
+              </div>
+              <Switch
+                checked={appearance.happyMode}
+                onCheckedChange={setHappyMode}
+              />
+            </div>
+          </div>
+        </section>
+
+        <section className='space-y-2'>
           <div className='flex items-center justify-between gap-2'>
             <h3 className='font-headline-sm'>{t('settings.presets')}</h3>
             <span className='font-code-sm text-secondary'>
@@ -142,30 +184,40 @@ export function AppearanceDrawer({
             </span>
           </div>
           <div className='grid grid-cols-2 gap-2'>
-            {themePresets.map((preset) => (
-              <button
+            {standardThemePresets.map((preset) => (
+              <DrawerPresetButton
                 key={preset.id}
-                type='button'
-                onClick={() => setPreset(preset.id)}
-                className={cn(
-                  'flex items-center gap-2 rounded-lg bg-surface-container-low px-2.5 py-2.5 text-left transition-all',
-                  appearance.preset === preset.id
-                    ? 'ring-1 ring-secondary'
-                    : 'hover:bg-surface-subtle-light'
-                )}
-              >
-                <span
-                  className='flex h-5 w-5 items-center justify-center rounded-full border border-white shadow-xs'
-                  style={{ backgroundColor: preset.color }}
-                >
-                  {appearance.preset === preset.id ? (
-                    <Check className='h-3 w-3 text-white' />
-                  ) : null}
-                </span>
-                <span className='font-body-sm font-body-md-medium text-on-surface'>
-                  {appearance.locale === 'en' ? preset.nameEn : preset.name}
-                </span>
-              </button>
+                preset={preset}
+                selected={appearance.preset === preset.id}
+                locale={appearance.locale}
+                onSelect={() => setPreset(preset.id)}
+              />
+            ))}
+          </div>
+        </section>
+
+        <section className='space-y-2'>
+          <div className='flex items-center justify-between gap-2'>
+            <h3 className='font-headline-sm'>{t('settings.premiumPresets')}</h3>
+            <span className='font-label-sm text-muted-foreground'>
+              {t('settings.premiumPresetCount', {
+                count: premiumThemePresets.length,
+              })}
+            </span>
+          </div>
+          <p className='font-body-sm text-muted-foreground'>
+            {t('settings.premiumPresetsHint')}
+          </p>
+          <div className='grid grid-cols-2 gap-2'>
+            {premiumThemePresets.map((preset) => (
+              <DrawerPresetButton
+                key={preset.id}
+                preset={preset}
+                selected={appearance.preset === preset.id}
+                locale={appearance.locale}
+                onSelect={() => setPreset(preset.id)}
+                multiSwatch
+              />
             ))}
           </div>
         </section>
@@ -339,6 +391,62 @@ export function AppearanceDrawer({
         </section>
       </div>
     </Sheet>
+  )
+}
+
+function DrawerPresetButton({
+  preset,
+  selected,
+  locale,
+  onSelect,
+  multiSwatch = false,
+}: {
+  preset: ThemePresetItem
+  selected: boolean
+  locale: string
+  onSelect: () => void
+  multiSwatch?: boolean
+}) {
+  return (
+    <button
+      type='button'
+      onClick={onSelect}
+      className={cn(
+        'flex items-center gap-2 rounded-lg bg-surface-container-low px-2.5 py-2.5 text-left transition-all',
+        selected ? 'ring-1 ring-secondary' : 'hover:bg-surface-subtle-light'
+      )}
+    >
+      {multiSwatch ? (
+        <span className='flex shrink-0 items-center'>
+          {preset.colors.map((tone, index) => (
+            <span
+              key={`${preset.id}-${tone}`}
+              className={cn(
+                'h-5 w-5 rounded-full border border-white shadow-xs',
+                index > 0 && '-ml-1.5'
+              )}
+              style={{
+                backgroundColor: tone,
+                zIndex: preset.colors.length - index,
+              }}
+            />
+          ))}
+        </span>
+      ) : (
+        <span
+          className='flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-white shadow-xs'
+          style={{ backgroundColor: preset.color }}
+        >
+          {selected ? <Check className='h-3 w-3 text-white' /> : null}
+        </span>
+      )}
+      <span className='min-w-0 flex-1 truncate font-body-sm font-body-md-medium text-on-surface'>
+        {locale === 'en' ? preset.nameEn : preset.name}
+      </span>
+      {selected && multiSwatch ? (
+        <Check className='h-3.5 w-3.5 shrink-0 text-secondary' />
+      ) : null}
+    </button>
   )
 }
 

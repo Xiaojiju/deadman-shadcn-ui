@@ -3,19 +3,42 @@ import {
   themePalettes,
   tokensFromBrand,
   type ThemeModeTokens,
+  type ThemePaletteGroup,
 } from '@/lib/theme-palettes'
 
 export const APPEARANCE_KEY = 'THEME_CONFIG_V1'
 export const NOTIFICATION_PREFS_KEY = 'NOTIFY_CONFIG_V1'
 const LEGACY_NOTIFICATION_PREFS_KEY = 'NOTIFICATION_PREFS_V1'
 
-/** 外观页可选主题（shadcn Themes 色系）。 */
-export const themePresets = themePalettes.map((item) => ({
+/** 外观页可选主题条目。 */
+export type ThemePresetItem = {
+  id: string
+  name: string
+  nameEn: string
+  color: string
+  colors: string[]
+  group: ThemePaletteGroup
+}
+
+/** 全部可选主题（标准 + 高级原色），用于查找与持久化。 */
+export const themePresets: ThemePresetItem[] = themePalettes.map((item) => ({
   id: item.id,
   name: item.name,
   nameEn: item.nameEn,
   color: item.color,
+  colors: item.colors ?? [item.color],
+  group: item.group ?? 'standard',
 }))
+
+/** 标准 shadcn 色系。 */
+export const standardThemePresets = themePresets.filter(
+  (item) => item.group === 'standard'
+)
+
+/** 高级原色（独立栏目）。 */
+export const premiumThemePresets = themePresets.filter(
+  (item) => item.group === 'premium'
+)
 
 export type ThemePresetId = (typeof themePresets)[number]['id'] | 'custom'
 export type ColorMode = 'light' | 'dark' | 'system'
@@ -30,6 +53,10 @@ export interface AppearanceConfig {
   locale: AppLocale
   density: Density
   cornerRadius: CornerRadius
+  /** 控制台内容区使用登录同款网格背景 */
+  gridBackground: boolean
+  /** 开心模式：点击按钮绽放烟花 */
+  happyMode: boolean
 }
 
 export interface NotificationPrefs {
@@ -47,6 +74,8 @@ export const defaultAppearance: AppearanceConfig = {
   locale: 'zh-CN',
   density: 'comfortable',
   cornerRadius: 8,
+  gridBackground: false,
+  happyMode: false,
 }
 
 export const defaultNotificationPrefs: NotificationPrefs = {
@@ -105,6 +134,8 @@ export function readAppearance(): AppearanceConfig {
         raw?.cornerRadius === 4 || raw?.cornerRadius === 12
           ? raw.cornerRadius
           : 8,
+      gridBackground: raw?.gridBackground === true,
+      happyMode: raw?.happyMode === true,
     }
   } catch {
     return { ...defaultAppearance }
@@ -230,6 +261,8 @@ export function applyAppearance(config: AppearanceConfig) {
   applyTokens(root, resolveTokens(config))
   root.style.setProperty('--radius', `${config.cornerRadius}px`)
   root.dataset.density = config.density
+  root.dataset.gridBackground = config.gridBackground ? 'on' : 'off'
+  root.dataset.happyMode = config.happyMode ? 'on' : 'off'
   root.lang = config.locale === 'en' ? 'en' : 'zh-CN'
 }
 

@@ -1,9 +1,12 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { DEMO_FILES, type DemoFile } from '@/lib/demo-seed'
-import { cn } from '@/lib/utils'
+import { filesApi, type FileMetadata } from '@/api/files'
+import { type DemoFile } from '@/lib/demo-seed'
+import { cn, formatDateTime } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Select,
   SelectContent,
@@ -13,10 +16,10 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
-import { DemoMark } from '@/components/business/demo-mark'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
+import { RefreshButton } from '@/components/business/refresh-button'
 import {
   ScrollTable,
   StickyActionTd,
@@ -37,19 +40,70 @@ type Policy = {
   siem: boolean
 }
 
-const DIRECTORIES = Array.from(new Set(DEMO_FILES.map((file) => file.path)))
-
 /** L3 卡片上的部门胶囊，与设计稿一致，仅作本地展示。 */
 const L3_DEPARTMENTS = ['技术研发部', '架构评审委员会']
 
-const LEVELS: { id: LevelFilter; label: string; count: string }[] = [
-  { id: 'all', label: '全部层级', count: '3,842' },
-  { id: 'L1', label: '公开阅读 (L1)', count: '1,420' },
-  { id: 'L2', label: '全员可见 (L2)', count: '1,206' },
-  { id: 'L3', label: '部门限定 (L3)', count: '820' },
-  { id: 'L4', label: '高密角色 (L4)', count: '312' },
-  { id: 'L5', label: '审批解密件 (L5)', count: '84' },
+const LEVELS: { id: LevelFilter; label: string }[] = [
+  { id: 'all', label: '全部层级' },
+  { id: 'L1', label: '公开阅读 (L1)' },
+  { id: 'L2', label: '全员可见 (L2)' },
+  { id: 'L3', label: '部门限定 (L3)' },
+  { id: 'L4', label: '高密角色 (L4)' },
+  { id: 'L5', label: '审批解密件 (L5)' },
 ]
+
+function formatBytes(value?: number | null) {
+  if (value == null || Number.isNaN(value)) return '—'
+  if (value < 1024) return `${value} B`
+  if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`
+  if (value < 1024 * 1024 * 1024) return `${(value / (1024 * 1024)).toFixed(1)} MB`
+  return `${(value / (1024 * 1024 * 1024)).toFixed(1)} GB`
+}
+
+function extOf(name: string, contentType?: string | null): DemoFile['ext'] {
+  const lower = name.toLowerCase()
+  if (lower.endsWith('.pdf') || contentType?.includes('pdf')) return 'pdf'
+  if (lower.endsWith('.docx') || lower.endsWith('.doc') || contentType?.includes('word')) {
+    return 'docx'
+  }
+  if (
+    lower.endsWith('.png') ||
+    lower.endsWith('.jpg') ||
+    lower.endsWith('.jpeg') ||
+    lower.endsWith('.gif') ||
+    lower.endsWith('.webp') ||
+    contentType?.startsWith('image/')
+  ) {
+    return 'png'
+  }
+  if (
+    lower.endsWith('.xlsx') ||
+    lower.endsWith('.xls') ||
+    contentType?.includes('sheet') ||
+    contentType?.includes('excel')
+  ) {
+    return 'xlsx'
+  }
+  if (lower.endsWith('.zip') || contentType?.includes('zip')) return 'zip'
+  return 'pdf'
+}
+
+function toDemoFile(item: FileMetadata, locale: string): DemoFile {
+  return {
+    id: String(item.id),
+    name: item.originalFilename,
+    ext: extOf(item.originalFilename, item.contentType),
+    path: item.bizType ? `/${item.bizType}/` : '/document/',
+    size: formatBytes(item.sizeBytes),
+    updated: formatDateTime(item.createTime ?? undefined, locale) || '—',
+    level: 'L2',
+    hint: item.bizType || item.providerId,
+    levelLabel: '全员内部开放 (L2)',
+    owner: item.uploaderUserId ? `UID ${item.uploaderUserId}` : '—',
+    creator: item.fileCode,
+    hash: item.fileCode,
+  }
+}
 
 const EXT_OPTIONS: { id: ExtFilter; label: string }[] = [
   { id: 'all', label: '' },
@@ -206,36 +260,81 @@ function glyphOf(file: DemoFile) {
 }
 
 export function FilesPage() {
-  const { t } = useTranslation()
-  const initial = DEMO_FILES[0]
+  const { t, i18n } = useTranslation()
+  const queryClient = useQueryClient()
+  const uploadRef = useRef<HTMLInputElement>(null)
+  const locale = i18n.language === 'en' ? 'en' : 'zh-CN'
   const [view, setView] = useState<'list' | 'grid'>('list')
   const [level, setLevel] = useState<LevelFilter>('all')
   const [ext, setExt] = useState<ExtFilter>('all')
   const [directory, setDirectory] = useState('all')
   const [keyword, setKeyword] = useState('')
+  const [draftKeyword, setDraftKeyword] = useState('')
   const [policies, setPolicies] = useState<Record<string, Policy>>({})
-  const [selectedId, setSelectedId] = useState(initial.id)
+  const [selectedId, setSelectedId] = useState<string>()
   const [policyOpen, setPolicyOpen] = useState(true)
-  const [checked, setChecked] = useState<string[]>([initial.id])
-  const [draft, setDraft] = useState<Policy>(() => defaultPolicy(initial.level))
+  const [checked, setChecked] = useState<string[]>([])
+  const [draft, setDraft] = useState<Policy>(() => defaultPolicy('L2'))
+  const [refreshSpin, setRefreshSpin] = useState(false)
+
+  const listQuery = useQuery({
+    queryKey: ['files', keyword, ext === 'all' ? undefined : ext],
+    queryFn: () =>
+      filesApi.page({
+        current: 1,
+        size: 100,
+        keyword: keyword || undefined,
+        contentType: ext === 'all' ? undefined : ext,
+      }),
+  })
+
+  const files = useMemo(
+    () => (listQuery.data?.records ?? []).map((item) => toDemoFile(item, locale)),
+    [listQuery.data?.records, locale]
+  )
+  const directories = useMemo(
+    () => Array.from(new Set(files.map((file) => file.path))),
+    [files]
+  )
+
+  const uploadMutation = useMutation({
+    mutationFn: (file: File) => filesApi.upload(file, 'document'),
+    onSuccess: async () => {
+      toast.success(t('files.uploaded'))
+      await queryClient.invalidateQueries({ queryKey: ['files'] })
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => filesApi.remove(id),
+    onSuccess: async (_, id) => {
+      toast.success(t('files.deleted'))
+      setChecked((ids) => ids.filter((item) => item !== id))
+      if (selectedId === id) setSelectedId(undefined)
+      await queryClient.invalidateQueries({ queryKey: ['files'] })
+    },
+    onError: (error: Error) => toast.error(error.message),
+  })
 
   const visible = useMemo(() => {
-    const query = keyword.trim().toLowerCase()
-    return DEMO_FILES.filter((file) => {
+    return files.filter((file) => {
       const current = policies[file.id]?.level ?? file.level
       if (level !== 'all' && current !== level) return false
-      if (ext !== 'all' && file.ext !== ext) return false
       if (directory !== 'all' && file.path !== directory) return false
-      if (!query) return true
-      const hay =
-        `${file.name} ${file.ext} ${file.owner} ${file.creator} ${file.path} ${file.hint}`.toLowerCase()
-      return hay.includes(query)
+      return true
     })
-  }, [directory, ext, keyword, level, policies])
+  }, [directory, files, level, policies])
 
-  const selected = DEMO_FILES.find((file) => file.id === selectedId)
+  const selected = files.find((file) => file.id === selectedId) ?? visible[0]
   const allChecked =
     visible.length > 0 && visible.every((file) => checked.includes(file.id))
+
+  async function refreshAll() {
+    setRefreshSpin(true)
+    await listQuery.refetch()
+    window.setTimeout(() => setRefreshSpin(false), 400)
+  }
 
   function levelOf(file: DemoFile) {
     return policies[file.id]?.level ?? file.level
@@ -278,29 +377,47 @@ export function FilesPage() {
     })
   }
 
-  function unsupported() {
-    toast(t('common.unsupported'))
-  }
+  const controlledCount = files.filter((file) => {
+    const current = policies[file.id]?.level ?? file.level
+    return current === 'L3' || current === 'L4' || current === 'L5'
+  }).length
 
   return (
     <div className='flex flex-col gap-space-lg'>
       <PageHeader
         title={t('files.title')}
-        status={<DemoMark />}
         description={t('files.subtitle')}
         actions={
           <>
-            <Button variant='outline' onClick={unsupported}>
-              <MaterialIcon name='create_new_folder' size={18} />
-              {t('files.newFolder')}
-            </Button>
-            <Button variant='brand' onClick={unsupported}>
+            <RefreshButton
+              spinning={refreshSpin || listQuery.isFetching}
+              onClick={() => void refreshAll()}
+            />
+            <input
+              ref={uploadRef}
+              type='file'
+              className='hidden'
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                event.target.value = ''
+                if (file) uploadMutation.mutate(file)
+              }}
+            />
+            <Button
+              variant='brand'
+              disabled={uploadMutation.isPending}
+              onClick={() => uploadRef.current?.click()}
+            >
               <MaterialIcon name='cloud_upload' size={18} />
               {t('files.upload')}
             </Button>
           </>
         }
       />
+
+      <SurfaceCard className='border border-dashed border-border-light/80 bg-surface-container-low/40 px-space-md py-space-sm font-body-sm text-foreground-muted-light'>
+        {t('files.gap')}
+      </SurfaceCard>
 
       <div className='grid grid-cols-1 gap-space-md sm:grid-cols-2 lg:grid-cols-4'>
         <SurfaceCard className='flex flex-col justify-between border border-border-light/80 p-space-md'>
@@ -312,19 +429,13 @@ export function FilesPage() {
           </div>
           <div className='mt-space-sm'>
             <div className='flex items-baseline gap-1.5'>
-              <span className='font-headline-lg text-on-surface'>642.8 GB</span>
-              <span className='font-body-sm text-foreground-muted-light'>
-                / 2 TB
-              </span>
+              <span className='font-headline-lg text-on-surface'>—</span>
             </div>
             <div className='mt-space-sm h-1.5 overflow-hidden rounded-full bg-surface-subtle-light'>
-              <div className='h-1.5 w-[31.4%] rounded-full bg-secondary' />
+              <div className='h-1.5 w-0 rounded-full bg-secondary' />
             </div>
             <div className='mt-space-xs flex justify-between font-label-sm text-foreground-muted-light'>
-              <span>{t('files.allocated')}</span>
-              <span className='font-code-sm font-medium text-on-surface'>
-                31.4%
-              </span>
+              <span>{t('files.capacityLocal')}</span>
             </div>
           </div>
         </SurfaceCard>
@@ -338,14 +449,18 @@ export function FilesPage() {
           </div>
           <div className='mt-space-sm'>
             <div className='flex items-baseline gap-1.5'>
-              <span className='font-headline-lg text-on-surface'>3,842</span>
+              <span className='font-headline-lg text-on-surface'>
+                {Number(listQuery.data?.total ?? files.length).toLocaleString(
+                  locale
+                )}
+              </span>
               <span className='font-body-sm text-foreground-muted-light'>
                 {t('files.objects')}
               </span>
             </div>
-            <p className='mt-space-sm flex items-center gap-1 font-label-sm text-status-success'>
-              <MaterialIcon name='trending_up' size={16} />
-              <span className='font-medium'>{t('files.weekAdded')}</span>
+            <p className='mt-space-sm flex items-center gap-1 font-label-sm text-foreground-muted-light'>
+              <MaterialIcon name='inventory_2' size={16} />
+              <span className='font-medium'>{t('files.assetsFromApi')}</span>
             </p>
           </div>
         </SurfaceCard>
@@ -359,9 +474,11 @@ export function FilesPage() {
           </div>
           <div className='mt-space-sm'>
             <div className='flex items-baseline gap-1.5'>
-              <span className='font-headline-lg text-on-surface'>1,216</span>
+              <span className='font-headline-lg text-on-surface'>
+                {controlledCount.toLocaleString(locale)}
+              </span>
               <span className='font-code-sm text-foreground-muted-light'>
-                (31.6%)
+                {t('files.controlledLocal')}
               </span>
             </div>
             <p className='mt-space-sm flex items-center gap-1 font-label-sm text-foreground-muted-light'>
@@ -380,14 +497,14 @@ export function FilesPage() {
           </div>
           <div className='mt-space-sm'>
             <div className='flex items-baseline gap-1.5'>
-              <span className='font-headline-lg text-on-surface'>14,290</span>
+              <span className='font-headline-lg text-on-surface'>—</span>
               <span className='font-body-sm text-foreground-muted-light'>
                 {t('files.verifications')}
               </span>
             </div>
-            <p className='mt-space-sm flex items-center gap-1 font-label-sm text-status-destructive'>
+            <p className='mt-space-sm flex items-center gap-1 font-label-sm text-foreground-muted-light'>
               <MaterialIcon name='shield_lock' size={16} />
-              <span className='font-medium'>{t('files.blocked')}</span>
+              <span className='font-medium'>{t('files.auditsUnavailable')}</span>
             </p>
           </div>
         </SurfaceCard>
@@ -403,8 +520,12 @@ export function FilesPage() {
                 className='absolute top-2.5 left-3 text-foreground-muted-light'
               />
               <input
-                value={keyword}
-                onChange={(event) => setKeyword(event.target.value)}
+                value={draftKeyword}
+                onChange={(event) => setDraftKeyword(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter') return
+                  setKeyword(draftKeyword.trim())
+                }}
                 placeholder={t('files.search')}
                 className='h-9 w-full rounded-lg border border-border-light bg-surface-subtle-light pr-14 pl-9 font-body-sm text-on-surface outline-none placeholder:text-foreground-muted-light focus:border-secondary focus:ring-1 focus:ring-secondary'
               />
@@ -444,7 +565,7 @@ export function FilesPage() {
               <SelectContent position='popper'>
                 <SelectGroup>
                   <SelectItem value='all'>{t('files.root')}</SelectItem>
-                  {DIRECTORIES.map((path) => (
+                  {directories.map((path) => (
                     <SelectItem key={path} value={path}>
                       {path}
                     </SelectItem>
@@ -482,34 +603,40 @@ export function FilesPage() {
                 {t('files.grid')}
               </button>
             </div>
-            <button
-              type='button'
-              title={t('common.refresh')}
-              onClick={() => toast('已刷新本地演示列表')}
-              className='flex size-9 items-center justify-center rounded-lg border border-border-light text-foreground-muted-light hover:bg-surface-subtle-light hover:text-on-surface'
-            >
-              <MaterialIcon name='refresh' size={18} />
-            </button>
+            <RefreshButton
+              label={t('common.refresh')}
+              onClick={() => {
+                void refreshAll().then(() => toast.success(t('files.refreshed')))
+              }}
+            />
           </div>
         </div>
         <div className='flex items-center gap-space-xs overflow-x-auto border-t border-border-light/60 pt-space-xs'>
           <span className='pr-1 font-label-sm whitespace-nowrap text-foreground-muted-light'>
             {t('files.levelPolicy')}:
           </span>
-          {LEVELS.map((item) => (
-            <button
-              key={item.id}
-              type='button'
-              onClick={() => setLevel(item.id)}
-              className={cn(
-                'rounded-full px-3 py-1 font-label-sm whitespace-nowrap',
-                chipClass(item.id, level === item.id)
-              )}
-            >
-              {item.label}
-              <span className='ml-1 font-code-sm opacity-80'>{item.count}</span>
-            </button>
-          ))}
+          {LEVELS.map((item) => {
+            const count =
+              item.id === 'all'
+                ? files.length
+                : files.filter(
+                    (file) => (policies[file.id]?.level ?? file.level) === item.id
+                  ).length
+            return (
+              <button
+                key={item.id}
+                type='button'
+                onClick={() => setLevel(item.id)}
+                className={cn(
+                  'rounded-full px-3 py-1 font-label-sm whitespace-nowrap',
+                  chipClass(item.id, level === item.id)
+                )}
+              >
+                {item.label}
+                <span className='ml-1 font-code-sm opacity-80'>{count}</span>
+              </button>
+            )
+          })}
         </div>
       </SurfaceCard>
 
@@ -521,12 +648,10 @@ export function FilesPage() {
               <thead>
                 <tr>
                   <TableTh className='w-10'>
-                    <input
-                      type='checkbox'
+                    <Checkbox
                       checked={allChecked}
-                      onChange={toggleAll}
+                      onCheckedChange={() => toggleAll()}
                       aria-label={t('common.all')}
-                      className='accent-secondary'
                     />
                   </TableTh>
                   <TableTh>{t('files.name')}</TableTh>
@@ -571,13 +696,11 @@ export function FilesPage() {
                         )}
                       >
                         <TableTd>
-                          <input
-                            type='checkbox'
+                          <Checkbox
                             checked={checked.includes(file.id)}
                             onClick={(event) => event.stopPropagation()}
-                            onChange={() => toggleCheck(file.id)}
+                            onCheckedChange={() => toggleCheck(file.id)}
                             aria-label={file.name}
-                            className='accent-secondary'
                           />
                         </TableTd>
                         <TableTd className='max-w-[320px] whitespace-normal'>
@@ -645,10 +768,14 @@ export function FilesPage() {
                             </button>
                             <button
                               type='button'
-                              title='下载'
+                              title={t('files.download')}
                               onClick={(event) => {
                                 event.stopPropagation()
-                                unsupported()
+                                void filesApi
+                                  .download(file.id, file.name)
+                                  .catch((error: Error) =>
+                                    toast.error(error.message)
+                                  )
                               }}
                               className='rounded p-1 text-foreground-muted-light hover:bg-surface-subtle-light hover:text-on-surface'
                             >
@@ -656,14 +783,15 @@ export function FilesPage() {
                             </button>
                             <button
                               type='button'
-                              title={t('common.more')}
+                              title={t('common.delete')}
+                              disabled={deleteMutation.isPending}
                               onClick={(event) => {
                                 event.stopPropagation()
-                                unsupported()
+                                deleteMutation.mutate(file.id)
                               }}
                               className='rounded p-1 text-foreground-muted-light hover:bg-surface-subtle-light hover:text-on-surface'
                             >
-                              <MaterialIcon name='more_vert' size={18} />
+                              <MaterialIcon name='delete' size={18} />
                             </button>
                             </div>
                         </StickyActionTd>
@@ -779,7 +907,7 @@ export function FilesPage() {
                 ...current,
                 [selected.id]: draft,
               }))
-              toast.success('权限策略已保存在本地演示，未写入服务器。')
+              toast.success(t('files.policySavedLocal'))
             }}
           />
         ) : null}

@@ -11,9 +11,11 @@ import { initials } from '@/components/business/avatar-uploader'
 export function AccountMenu({
   open,
   onClose,
+  onOpenSearch,
 }: {
   open: boolean
   onClose: () => void
+  onOpenSearch?: () => void
 }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -100,7 +102,7 @@ export function AccountMenu({
           hint='⌘K'
           onClick={() => {
             onClose()
-            document.getElementById('global-search')?.focus()
+            onOpenSearch?.()
           }}
         />
       </div>

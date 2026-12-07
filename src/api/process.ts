@@ -15,6 +15,10 @@ export type WorkflowDslMeta = {
   defKey?: string
   /** 画布 DSL 规范版本 */
   dslVersion?: number
+  /** 适用发起范围：ALL / DEPT / POSITION / USER */
+  startScopeType?: string
+  /** 发起范围引用，部门 / 岗位 / 用户 ID，逗号分隔 */
+  startScopeRefs?: string
 }
 
 export type WorkflowDslNode = {
@@ -58,6 +62,36 @@ export type FlowDefinitionSummary = {
 
 export type FlowDefinitionDetail = FlowDefinitionSummary & {
   dsl: WorkflowDsl
+  /** 表单编排 Schema JSON（label/key/控件定义） */
+  formSchemaJson?: string | null
+}
+
+/** 下线策略：平滑过渡保留原版本绑定，强制迁移改绑到另一已发布版本。 */
+export type DeprecateStrategy = 'SMOOTH' | 'MIGRATE'
+
+/** 下线预览。 */
+export type DeprecationPreview = {
+  runningInstanceCount: number | string
+}
+
+/** 下线结果。 */
+export type DeprecateDefinitionResult = {
+  id: string
+  status: string
+  strategy: DeprecateStrategy
+  runningInstanceCount: number | string
+  migratedInstanceCount: number | string
+  targetDefinitionId?: string | null
+}
+
+/** 列表页顶部统计。 */
+export type ProcessDefinitionStats = {
+  total: number | string
+  published: number | string
+  draft: number | string
+  deprecated: number | string
+  runningInstances: number | string
+  runningByDefKey: Array<{ defKey: string; count: number | string }>
 }
 
 export type FlowInstanceSummary = {
@@ -153,14 +187,26 @@ function toQuery(params: Record<string, string | number | boolean | undefined>) 
 }
 
 export const definitionsApi = {
-  page: (query: PageQuery & { status?: string; keyword?: string } = {}) =>
+  page: (query: PageQuery & {
+    status?: string
+    keyword?: string
+    defKey?: string
+  } = {}) =>
     request<ProcessPage<FlowDefinitionSummary>>(
       `/api/process/definitions${toQuery({
         current: query.current ?? 1,
         size: query.size ?? 20,
         status: query.status,
         keyword: query.keyword,
+        defKey: query.defKey,
       })}`
+    ),
+  /** 列表页顶部统计：定义状态计数 + 在途实例汇总。 */
+  stats: () => request<ProcessDefinitionStats>('/api/process/definitions/stats'),
+  /** 同定义键下全部版本（含草稿/已发布/已废弃）。 */
+  versions: (defKey: string) =>
+    request<FlowDefinitionSummary[]>(
+      `/api/process/definitions/versions${toQuery({ defKey })}`
     ),
   publishLogs: (defKey: string, query: PageQuery = {}) =>
     request<ProcessPage<FlowDefPublishLog>>(
@@ -176,8 +222,33 @@ export const definitionsApi = {
     request<FlowDefinitionDetail>('/api/process/definitions', 'POST', dsl),
   update: (id: string, dsl: WorkflowDsl) =>
     request<FlowDefinitionDetail>(`/api/process/definitions/${id}`, 'PUT', dsl),
+  /** 基于已有版本复制为新草稿（编辑已发布版本时使用）。 */
+  forkDraft: (id: string) =>
+    request<FlowDefinitionDetail>(
+      `/api/process/definitions/${id}/fork-draft`,
+      'POST'
+    ),
   publish: (id: string) =>
     request<FlowDefinitionDetail>(`/api/process/definitions/${id}/publish`, 'POST'),
+  /** 删除未被实例引用的流程定义版本。 */
+  remove: (id: string) => request<void>(`/api/process/definitions/${id}`, 'DELETE'),
+  /** 下线前统计该版本运行中实例。 */
+  deprecationPreview: (id: string) =>
+    request<DeprecationPreview>(`/api/process/definitions/${id}/deprecation`),
+  /** 下线已发布版本。SMOOTH 保留在途绑定，MIGRATE 改绑到另一已发布版本。 */
+  deprecate: (id: string, strategy: DeprecateStrategy) =>
+    request<DeprecateDefinitionResult>(
+      `/api/process/definitions/${id}/deprecate`,
+      'POST',
+      { strategy }
+    ),
+  /** 保存并关联自定义表单 Schema。 */
+  saveFormSchema: (id: string, formSchemaJson: string) =>
+    request<FlowDefinitionDetail>(
+      `/api/process/definitions/${id}/form-schema`,
+      'PUT',
+      { formSchemaJson }
+    ),
 }
 
 export const instancesApi = {

@@ -17,6 +17,8 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { DemoMark } from '@/components/business/demo-mark'
+import { RefreshButton } from '@/components/business/refresh-button'
+import { AppPagination } from '@/components/business/app-pagination'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import {
@@ -251,6 +253,15 @@ export function KnowledgePage() {
               ⌘F
             </kbd>
           </label>
+          <RefreshButton
+            label={t('common.refresh')}
+            onClick={() => {
+              setGroups(SPACE_GROUPS)
+              setDocs(KNOWLEDGE_DOCS)
+              setPage(1)
+              setQuery('')
+            }}
+          />
           <Button variant='outline' onClick={() => setOpen(true)}>
             <MaterialIcon name='create_new_folder' size={18} />
             {t('knowledge.newSpace')}
@@ -786,40 +797,16 @@ export function KnowledgePage() {
               </ScrollTable>
             )}
 
-            <div className='flex flex-wrap items-center justify-between gap-2 border-t border-border-light/60 bg-surface-container-lowest px-space-md py-2.5 font-body-sm text-foreground-muted-light'>
-              <div className='flex flex-wrap items-center gap-2'>
-                <span>
-                  {visibleDocs.length === 0
-                    ? '没有可显示的文档'
-                    : `显示 ${(safePage - 1) * PAGE_SIZE + 1} 至 ${Math.min(safePage * PAGE_SIZE, visibleDocs.length)} 篇，共 ${visibleDocs.length} 篇`}
-                </span>
-                <span className='text-outline'>|</span>
-                <span className='text-[12px]'>
-                  {policyNote || '全部文档已被企业 DLP 安全审计链跟踪 · 本地演示'}
-                </span>
-              </div>
-              <div className='flex items-center gap-1'>
-                <button
-                  type='button'
-                  disabled={safePage <= 1}
-                  className='rounded border border-border-light/60 px-2 py-1 disabled:cursor-not-allowed disabled:opacity-50'
-                  onClick={() => setPage((value) => Math.max(1, value - 1))}
-                >
-                  上一页
-                </button>
-                <span className='rounded bg-secondary-fixed px-2 py-1 font-medium text-on-secondary-fixed'>
-                  {safePage}
-                </span>
-                <button
-                  type='button'
-                  disabled={safePage >= pageCount}
-                  className='rounded border border-border-light/60 px-2 py-1 disabled:cursor-not-allowed disabled:opacity-50'
-                  onClick={() => setPage((value) => value + 1)}
-                >
-                  下一页
-                </button>
-              </div>
-            </div>
+            <p className='border-t border-border-light/60 px-space-md pt-2.5 font-body-sm text-[12px] text-foreground-muted-light'>
+              {policyNote || '全部文档已被企业 DLP 安全审计链跟踪 · 本地演示'}
+            </p>
+            <AppPagination
+              page={safePage}
+              pageSize={PAGE_SIZE}
+              total={visibleDocs.length}
+              onPageChange={setPage}
+              className='border-0 bg-surface-container-lowest'
+            />
           </section>
         </div>
       </div>

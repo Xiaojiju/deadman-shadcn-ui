@@ -35,8 +35,10 @@ import { DemoMark } from '@/components/business/demo-mark'
 import { PositionAssignDialog } from '@/features/system/position-assign-dialog'
 import { PositionAuditDrawer } from '@/features/system/position-audit-drawer'
 import { PositionDeleteDialog } from '@/features/system/position-delete-dialog'
+import { AppPagination } from '@/components/business/app-pagination'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
+import { RefreshButton } from '@/components/business/refresh-button'
 import { Forbidden, PageStatus } from '@/components/business/page-state'
 import {
   ScrollTable,
@@ -111,7 +113,6 @@ export function PositionsPage() {
   const [batchKind, setBatchKind] = useState<BatchKind | null>(null)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
-  const [jump, setJump] = useState('1')
   const [compact, setCompact] = useState(false)
   const [hiddenColumns, setHiddenColumns] = useState<TableColumn[]>([])
   const positionsSeeded = withSeed(query.data, SEED_POSITIONS, {
@@ -159,8 +160,6 @@ export function PositionsPage() {
     (safePage - 1) * pageSize,
     safePage * pageSize
   )
-  const rangeFrom = visible.length === 0 ? 0 : (safePage - 1) * pageSize + 1
-  const rangeTo = Math.min(safePage * pageSize, visible.length)
   const pageIds = pageRows.map((item) => item.id)
   const allPageSelected =
     pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id))
@@ -169,10 +168,6 @@ export function PositionsPage() {
     (column) => !hiddenColumns.includes(column)
   )
   const departmentChoices = departmentOptions(departmentsSeeded.items)
-
-  useEffect(() => {
-    setJump(String(safePage))
-  }, [safePage])
 
   function runQuery() {
     setAppliedKeyword(keyword.trim())
@@ -190,16 +185,6 @@ export function PositionsPage() {
     setStatus('all')
     setAppliedStatus('all')
     setPage(1)
-  }
-
-  function goTo(next: number) {
-    if (!Number.isFinite(next)) {
-      setJump(String(safePage))
-      return
-    }
-    const clamped = Math.min(pageCount, Math.max(1, Math.trunc(next)))
-    setPage(clamped)
-    setJump(String(clamped))
   }
 
   function togglePage(checked: boolean) {
@@ -424,15 +409,11 @@ export function PositionsPage() {
             ))}
           </div>
           <div className='flex items-center gap-1 text-foreground-muted-light'>
-            <Button
-              variant='ghost'
-              size='icon'
-              title={t('positions.refresh')}
-              aria-label={t('positions.refresh')}
+            <RefreshButton
+              spinning={query.isFetching}
+              label={t('common.refresh')}
               onClick={() => void query.refetch()}
-            >
-              <MaterialIcon name='refresh' size={20} />
-            </Button>
+            />
             <DropdownMenu>
               <DropdownMenuTrigger
                 className={buttonVariants({ variant: 'ghost', size: 'icon' })}
@@ -880,99 +861,18 @@ export function PositionsPage() {
                 })}
               </tbody>
           </ScrollTable>
-          <div className='flex flex-wrap items-center justify-between gap-2 border-t border-surface-container-low bg-surface-container-lowest px-4 py-3 font-body-sm'>
-            <div className='flex flex-wrap items-center gap-2 text-foreground-muted-light'>
-              <CountText
-                text={t('positions.pagerTotal')}
-                count={visible.length}
-              />
-              <span className='text-outline-variant'>·</span>
-              <span>
-                {t('positions.pagerRange', {
-                  from: rangeFrom,
-                  to: rangeTo,
-                })}
-              </span>
-            </div>
-            <div className='flex flex-wrap items-center gap-2'>
-              <div className='flex items-center gap-1 text-foreground-muted-light'>
-                <span>{t('positions.perPage')}</span>
-                <Select
-                  value={String(pageSize)}
-                  onValueChange={(value) => {
-                    setPageSize(Number(value))
-                    setPage(1)
-                  }}
-                >
-                  <SelectTrigger className='h-8 w-[108px] border-transparent bg-surface-container-low shadow-none'>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {[10, 20, 50].map((size) => (
-                        <SelectItem key={size} value={String(size)}>
-                          {t('positions.pageSize', { size })}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className='inline-flex items-center gap-1'>
-                <button
-                  type='button'
-                  className='flex size-8 items-center justify-center rounded-md bg-surface-container-low/50 text-foreground-muted-light disabled:cursor-not-allowed disabled:opacity-50'
-                  disabled={safePage <= 1}
-                  onClick={() => goTo(safePage - 1)}
-                >
-                  <MaterialIcon name='chevron_left' size={18} />
-                </button>
-                {pageNumbers(safePage, pageCount).map((item) => (
-                  <button
-                    key={item}
-                    type='button'
-                    className={cn(
-                      'flex size-8 items-center justify-center rounded-md font-body-md-medium',
-                      item === safePage
-                        ? 'bg-primary text-primary-foreground shadow-xs'
-                        : 'text-on-surface hover:bg-surface-container-low'
-                    )}
-                    onClick={() => goTo(item)}
-                  >
-                    {item}
-                  </button>
-                ))}
-                <button
-                  type='button'
-                  className='flex size-8 items-center justify-center rounded-md text-foreground-muted-light hover:bg-surface-container-low hover:text-on-surface disabled:cursor-not-allowed disabled:opacity-50'
-                  disabled={safePage >= pageCount}
-                  onClick={() => goTo(safePage + 1)}
-                >
-                  <MaterialIcon name='chevron_right' size={18} />
-                </button>
-              </div>
-              <form
-                className='flex items-center gap-1 pl-2 text-foreground-muted-light'
-                onSubmit={(event) => {
-                  event.preventDefault()
-                  goTo(Number(jump))
-                }}
-              >
-                <span>{t('positions.goto')}</span>
-                <input
-                  type='number'
-                  min={1}
-                  max={pageCount}
-                  value={jump}
-                  aria-label={t('positions.goto')}
-                  className='h-8 w-12 rounded-md bg-surface-container-low text-center font-body-sm text-on-surface outline-none'
-                  onChange={(event) => setJump(event.target.value)}
-                  onBlur={() => goTo(Number(jump))}
-                />
-                <span>{t('positions.page')}</span>
-              </form>
-            </div>
-          </div>
+          <AppPagination
+            page={safePage}
+            pageSize={pageSize}
+            total={visible.length}
+            pageSizeOptions={[10, 20, 50]}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size)
+              setPage(1)
+            }}
+            className='bg-surface-container-lowest'
+          />
         </div>
       </PageStatus>
 
@@ -1189,12 +1089,6 @@ function formatStamp(value?: string | null) {
   if (Number.isNaN(date.getTime())) return value
   const pad = (part: number) => String(part).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
-}
-
-function pageNumbers(current: number, total: number) {
-  if (total <= 5) return Array.from({ length: total }, (_, index) => index + 1)
-  const start = Math.min(Math.max(1, current - 1), Math.max(1, total - 2))
-  return [start, start + 1, start + 2].filter((item) => item <= total)
 }
 
 function ActionDialog({

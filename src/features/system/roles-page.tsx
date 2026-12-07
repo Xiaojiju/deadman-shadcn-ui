@@ -21,6 +21,7 @@ import { DemoMark } from '@/components/business/demo-mark'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { Forbidden, PageStatus } from '@/components/business/page-state'
+import { RefreshButton } from '@/components/business/refresh-button'
 import { SurfaceCard } from '@/components/business/surface-card'
 import { RoleAssignUsersDialog } from '@/features/system/role-assign-users-dialog'
 
@@ -305,7 +306,7 @@ export function RolesPage() {
         onRetry={() => void query.refetch()}
       >
         <div className='grid grid-cols-1 items-start gap-space-lg lg:grid-cols-12'>
-          <section className='flex flex-col gap-space-md lg:col-span-4'>
+          <section className='flex flex-col gap-3 lg:col-span-4'>
             <SurfaceCard className='p-4'>
               <div className='mb-3 flex items-center justify-between gap-2'>
                 <div className='flex items-center gap-2'>
@@ -314,20 +315,13 @@ export function RolesPage() {
                     {t('roles.listCount', { count: rolesSeeded.items.length })}
                   </Badge>
                 </div>
-                <button
-                  type='button'
-                  title={t('roles.refreshList')}
-                  className='rounded-md p-1 text-muted-foreground transition-colors hover:bg-surface-container-low hover:text-on-surface'
+                <RefreshButton
+                  spinning={query.isFetching}
+                  label={t('common.refresh')}
                   onClick={() => void query.refetch()}
-                >
-                  <MaterialIcon
-                    name='refresh'
-                    size={18}
-                    className={query.isFetching ? 'animate-spin' : undefined}
-                  />
-                </button>
+                />
               </div>
-              <div className='relative mb-3'>
+              <div className='relative'>
                 <MaterialIcon
                   name='search'
                   size={16}
@@ -340,158 +334,92 @@ export function RolesPage() {
                   onChange={(event) => setKeyword(event.target.value)}
                 />
               </div>
-              <div className='space-y-2'>
+            </SurfaceCard>
+            <div className='flex flex-col gap-3'>
               {filtered.length === 0 ? (
-                <EmptyPanel
-                  dense
-                  title={t('common.empty')}
-                  description={t('common.noResult')}
-                />
-              ) : null}
-              {filtered.map((role) => {
-                const active = current?.id === role.id
-                const isSuper = role.code === 'SUPER_ADMIN'
-                const builtin = role.systemBuiltin || isSuper
-                const granted = grantedCodes(role.permissions, allCodes)
-                const total = allCodes.length
-                const coversAll =
-                  (role.permissions ?? []).includes('*') ||
-                  (total > 0 && granted.length === total)
-                return (
-                  <button
-                    key={role.id}
-                    type='button'
-                    onClick={() => chooseRole(role.id)}
-                    className={cn(
-                      'flex w-full items-start justify-between gap-2 rounded-xl px-3 py-2.5 text-left transition-colors',
-                      active
-                        ? 'bg-secondary-fixed/50'
-                        : !role.enabled
-                          ? 'bg-surface-container-low/50 opacity-80 hover:bg-surface-container-low'
-                          : 'hover:bg-surface-container-low'
-                    )}
-                  >
-                    <span className='flex min-w-0 items-start gap-2'>
-                      <span
-                        className={cn(
-                          'mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
-                          active
-                            ? 'bg-secondary text-on-primary'
-                            : 'bg-surface-container-low text-on-surface'
-                        )}
-                      >
-                        <MaterialIcon
-                          name={isSuper ? 'verified_user' : builtin ? 'shield' : 'badge'}
-                          size={18}
-                        />
-                      </span>
-                      <span className='min-w-0 space-y-1'>
-                        <span className='flex flex-wrap items-center gap-1.5'>
-                          <span
-                            className={cn(
-                              'truncate font-body-md-medium',
-                              role.enabled
-                                ? 'text-on-surface'
-                                : 'text-foreground-muted-light'
-                            )}
-                          >
-                            {role.name}
-                          </span>
-                          {role.enabled && !isSuper ? (
-                            <span
-                              className='size-1.5 rounded-full bg-status-success'
-                              title={t('roles.statusRunning')}
-                            />
-                          ) : null}
-                          {isSuper ? (
-                            <span className='rounded border border-status-warning/20 bg-status-warning-bg-light px-1.5 py-0.5 font-label-sm text-[11px] text-status-warning dark:bg-status-warning-bg-dark'>
-                              {t('roles.systemBuiltin')}
-                            </span>
-                          ) : null}
-                          {isSuper ? (
-                            <span className='rounded bg-amber-50 px-1.5 py-0.5 font-label-sm text-[11px] text-amber-700 dark:bg-status-warning-bg-dark dark:text-amber-200'>
-                              {t('roles.protectedTag')}
-                            </span>
-                          ) : null}
-                          {builtin && !isSuper ? (
-                            <span className='rounded bg-surface-subtle-light px-1.5 py-0.5 font-label-sm text-[11px] text-foreground-muted-light'>
-                              {t('roles.builtinShort')}
-                            </span>
-                          ) : null}
-                          {!role.enabled ? (
-                            <span className='rounded bg-status-destructive-bg-light px-1.5 py-0.5 font-label-sm text-[11px] text-status-destructive dark:bg-status-destructive-bg-dark'>
-                              {t('roles.statusInactive')}
-                            </span>
-                          ) : null}
-                        </span>
-                        <span
-                          className={cn(
-                            'block truncate font-code-sm text-muted-foreground',
-                            !role.enabled && 'opacity-70'
-                          )}
-                        >
+                <SurfaceCard>
+                  <EmptyPanel
+                    dense
+                    title={t('common.empty')}
+                    description={t('common.noResult')}
+                  />
+                </SurfaceCard>
+              ) : (
+                filtered.map((role) => {
+                  const active = current?.id === role.id
+                  const isSuper = role.code === 'SUPER_ADMIN'
+                  const builtin = role.systemBuiltin || isSuper
+                  const granted = grantedCodes(role.permissions, allCodes)
+                  const total = allCodes.length
+                  const coversAll =
+                    (role.permissions ?? []).includes('*') ||
+                    (total > 0 && granted.length === total)
+                  const permissionSummary = coversAll
+                    ? t('roles.allPermissions', {
+                        selected: total || granted.length,
+                        total: total || granted.length,
+                      })
+                    : t('roles.authorizedShort', {
+                        selected: granted.length,
+                        total: total || granted.length,
+                      })
+                  return (
+                    <button
+                      key={role.id}
+                      type='button'
+                      onClick={() => chooseRole(role.id)}
+                      className={cn(
+                        'w-full rounded-xl bg-surface-container-lowest p-4 text-left shadow-xs transition-all',
+                        active
+                          ? 'border-2 border-secondary shadow-sm ring-4 ring-secondary/10'
+                          : 'border border-border-light/80 hover:border-outline-variant hover:shadow-sm',
+                        !role.enabled && 'opacity-80'
+                      )}
+                    >
+                      <span className='mb-2 flex items-center justify-between gap-2'>
+                        <span className='min-w-0 truncate font-code-sm text-xs font-semibold text-foreground-muted-light'>
                           {role.code}
                         </span>
-                        <span
-                          className={cn(
-                            'flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 font-label-sm text-foreground-muted-light',
-                            !role.enabled && 'opacity-80'
-                          )}
+                        <Badge
+                          tone={
+                            isSuper ? 'brand' : role.enabled ? 'success' : 'default'
+                          }
                         >
-                          <span className='inline-flex items-center gap-1'>
-                            <MaterialIcon name='people' size={14} />
-                            {t('roles.memberCount', { count: role.members })}
-                          </span>
-                          <span className='inline-flex items-center gap-1'>
-                            <MaterialIcon
-                              name={coversAll ? 'verified' : 'verified_user'}
-                              size={14}
-                              className={
-                                coversAll
-                                  ? 'text-status-success'
-                                  : active
-                                    ? 'text-secondary'
-                                    : undefined
-                              }
-                            />
-                            {coversAll
-                              ? t('roles.allPermissions', {
-                                  selected: total || granted.length,
-                                  total: total || granted.length,
-                                })
-                              : active
-                                ? t('roles.authorized', {
-                                    selected: granted.length,
-                                    total: total || granted.length,
-                                  })
-                                : t('roles.authorizedShort', {
-                                    selected: granted.length,
-                                    total: total || granted.length,
-                                  })}
-                          </span>
+                          {isSuper
+                            ? t('roles.locked')
+                            : role.enabled
+                              ? t('roles.statusActive')
+                              : t('roles.statusStopped')}
+                        </Badge>
+                      </span>
+                      <h2
+                        className={cn(
+                          'mb-2 font-body-md-medium leading-snug',
+                          role.enabled
+                            ? 'text-on-surface'
+                            : 'text-foreground-muted-light'
+                        )}
+                      >
+                        {role.name}
+                      </h2>
+                      <span className='flex items-center justify-between gap-2 border-t border-border-light/60 pt-2 font-body-sm text-on-surface-variant'>
+                        <span className='truncate'>
+                          {t('roles.memberCount', { count: role.members })}
+                          {isSuper
+                            ? ` · ${t('roles.systemBuiltin')}`
+                            : builtin
+                              ? ` · ${t('roles.builtinShort')}`
+                              : ''}
+                        </span>
+                        <span className='max-w-[55%] shrink-0 truncate text-right font-code-sm text-[11px]'>
+                          {permissionSummary}
                         </span>
                       </span>
-                    </span>
-                    <Badge
-                      tone={
-                        isSuper
-                          ? 'brand'
-                          : role.enabled
-                            ? 'success'
-                            : 'default'
-                      }
-                    >
-                      {isSuper
-                        ? t('roles.locked')
-                        : role.enabled
-                          ? t('roles.statusActive')
-                          : t('roles.statusStopped')}
-                    </Badge>
-                  </button>
-                )
-              })}
-              </div>
-            </SurfaceCard>
+                    </button>
+                  )
+                })
+              )}
+            </div>
           </section>
           {current ? (
             <div className='flex flex-col gap-space-lg lg:col-span-8'>

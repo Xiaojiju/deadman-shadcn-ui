@@ -2,21 +2,26 @@ import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import {
+  definitionsApi,
   instancesApi,
   tasksApi,
   type FlowInstanceDetail,
   type FlowInstanceSummary,
   type FlowTask,
 } from '@/api/process'
+import { parseFormSchema } from '@/features/process/form-schema'
+import { FormValuesPanel } from '@/features/process/form-values'
 import { departmentsApi, usersApi } from '@/api/system'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/textarea'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
+import { RefreshButton } from '@/components/business/refresh-button'
 import { SurfaceCard } from '@/components/business/surface-card'
 import { UserAssigneePicker } from '@/features/process/assignee-pickers'
 import { COMMENT_TEMPLATES, type ProcessTab } from '@/features/process/demo-data'
@@ -193,6 +198,11 @@ export function ProcessTasksPage() {
     queryFn: () => instancesApi.get(selected!.instanceId),
     enabled: Boolean(selected?.instanceId),
   })
+  const definitionQuery = useQuery({
+    queryKey: ['process-definition', detailQuery.data?.definitionId],
+    queryFn: () => definitionsApi.get(detailQuery.data!.definitionId),
+    enabled: Boolean(detailQuery.data?.definitionId),
+  })
 
   const completeMutation = useMutation({
     mutationFn: (decision: 'APPROVED' | 'REJECTED') => {
@@ -326,11 +336,28 @@ export function ProcessTasksPage() {
         }
         actions={
           <>
+            <RefreshButton
+              spinning={
+                pendingQuery.isFetching ||
+                approvedQuery.isFetching ||
+                rejectedQuery.isFetching ||
+                transferredQuery.isFetching ||
+                ccQuery.isFetching ||
+                startedQuery.isFetching
+              }
+              label={t('common.refresh')}
+              onClick={() => {
+                void queryClient.invalidateQueries({ queryKey: ['process-tasks'] })
+                void queryClient.invalidateQueries({
+                  queryKey: ['process-instances', 'mine'],
+                })
+              }}
+            />
             <Button variant='outline' disabled title={t('common.unsupported')}>
               <MaterialIcon name='download' size={16} />
               {t('process.exportList')}
             </Button>
-            <Button disabled title='批量通过暂未开放'>
+            <Button disabled title={t('copy.task.batchDisabled')}>
               <MaterialIcon name='done_all' size={16} />
               {t('process.batchApprove')}
             </Button>
@@ -340,52 +367,52 @@ export function ProcessTasksPage() {
 
       <div className='grid gap-4 sm:grid-cols-2 xl:grid-cols-4'>
         <Metric
-          title='待我审批'
+          title={t('copy.task.pending')}
           glyph='pending_actions'
           glyphClass='text-status-destructive'
           value={todoItems.length}
+          max={Math.max(allItems.length, 1)}
           chip={`临近 SLA ${todoItems.filter((item) => item.urgent).length} 项`}
           chipClass='bg-status-destructive-bg-light text-status-destructive'
           meta='来自 /api/process/tasks/mine'
           metaClass='text-status-success'
           metaIcon='verified'
           barClass='bg-status-destructive'
-          bar='w-full'
         />
         <Metric
-          title='经我已办'
+          title={t('copy.task.done')}
           glyph='task_alt'
           glyphClass='text-secondary'
           value={doneItems.length}
+          max={Math.max(allItems.length, 1)}
           chip='同意 / 驳回'
           chipClass='bg-secondary-fixed text-on-secondary-fixed'
           meta='含 APPROVED 与 REJECTED'
           barClass='bg-secondary'
-          bar='w-4/5'
         />
         <Metric
-          title='我发起的申请'
+          title={t('copy.task.mine')}
           glyph='outgoing_mail'
           glyphClass='text-secondary'
           value={startItems.length}
+          max={Math.max(allItems.length, 1)}
           chip={`全部 ${startItems.length} 项`}
           chipClass='bg-status-info-bg-light text-status-info'
           meta='mine=true 实例列表'
           barClass='bg-secondary'
-          bar='w-3/4'
         />
         <Metric
-          title='待阅抄送件'
+          title={t('copy.task.cc')}
           glyph='forward_to_inbox'
           glyphClass='text-status-warning'
           value={ccUnreadCount}
+          max={Math.max(ccItems.length, 1)}
           chip={`全部抄送 ${ccItems.length}`}
           chipClass='bg-status-warning-bg-light text-status-warning'
           meta='kind=CC · CC_UNREAD'
           metaClass='text-status-success'
           metaIcon='verified'
           barClass='bg-secondary'
-          bar='w-3/5'
         />
       </div>
 
@@ -450,7 +477,7 @@ export function ProcessTasksPage() {
               <EmptyPanel
                 dense
                 icon='inbox'
-                title='没有匹配的条目'
+                title={t('copy.task.noMatch')}
                 description={
                   tab === 'cc'
                     ? '暂无抄送；办理人可在待办中发起抄送。'
@@ -502,7 +529,8 @@ export function ProcessTasksPage() {
             <TaskDetailPanel
               item={selected}
               detail={detailQuery.data}
-              loading={detailQuery.isLoading}
+              formSchemaJson={definitionQuery.data?.formSchemaJson}
+              loading={detailQuery.isLoading || definitionQuery.isLoading}
               comment={comment}
               notify={notify}
               busy={
@@ -537,7 +565,7 @@ export function ProcessTasksPage() {
             <SurfaceCard className='p-space-md'>
               <EmptyPanel
                 icon='assignment'
-                title='未选中任务'
+                title={t('copy.task.none')}
                 description='从左侧队列点开一条工单，查看时间轴并办理。'
               />
             </SurfaceCard>
@@ -548,7 +576,7 @@ export function ProcessTasksPage() {
       <Dialog
         open={transferOpen}
         onClose={() => setTransferOpen(false)}
-        title='转办待办'
+        title={t('copy.task.transfer')}
         description='将当前待办交给他人继续办理，不推进流程节点。'
         footer={
           <div className='flex justify-end gap-2'>
@@ -587,7 +615,7 @@ export function ProcessTasksPage() {
       <Dialog
         open={ccOpen}
         onClose={() => setCcOpen(false)}
-        title='抄送知会'
+        title={t('copy.task.notify')}
         description='知会指定同事，不推进流程、不进入办理时间轴。'
         footer={
           <div className='flex justify-end gap-2'>
@@ -627,7 +655,7 @@ export function ProcessTasksPage() {
       <Dialog
         open={addSignOpen}
         onClose={() => setAddSignOpen(false)}
-        title='后加签'
+        title={t('copy.task.addSign')}
         description='同节点新增审批人；你与加签人办结后才会推进（或签节点不可用）。'
         footer={
           <div className='flex justify-end gap-2'>
@@ -670,6 +698,7 @@ export function ProcessTasksPage() {
 function TaskDetailPanel({
   item,
   detail,
+  formSchemaJson,
   loading,
   comment,
   notify,
@@ -685,6 +714,7 @@ function TaskDetailPanel({
 }: {
   item: QueueItem
   detail?: FlowInstanceDetail
+  formSchemaJson?: string | null
   loading: boolean
   comment: string
   notify: boolean
@@ -698,6 +728,7 @@ function TaskDetailPanel({
   onAddSign: () => void
   onReadCc: () => void
 }) {
+  const formSchema = parseFormSchema(formSchemaJson)
   return (
     <>
       <SurfaceCard className='border border-border-light/70 p-6 shadow-xs'>
@@ -730,14 +761,12 @@ function TaskDetailPanel({
       </SurfaceCard>
 
       <SurfaceCard className='border border-border-light/70 p-6 shadow-xs'>
-        <h3 className='mb-3 font-headline-sm'>表单 JSON</h3>
-        <pre className='overflow-x-auto rounded-lg bg-surface-container-low p-3 font-code-sm text-[12px] whitespace-pre-wrap'>
-          {loading
-            ? '加载中…'
-            : detail?.formJson?.trim()
-              ? detail.formJson
-              : '（无表单数据）'}
-        </pre>
+        <FormValuesPanel
+          title={formSchema?.title || '申请表单'}
+          formJson={detail?.formJson}
+          schema={formSchema}
+          loading={loading}
+        />
       </SurfaceCard>
 
       <SurfaceCard className='border border-border-light/70 p-6 shadow-xs'>
@@ -815,34 +844,31 @@ function TaskDetailPanel({
             placeholder='填写审批意见（可选）'
             rows={4}
           />
-          <label className='flex items-center gap-2 font-body-sm text-on-surface-variant'>
-            <input
-              type='checkbox'
-              checked={notify}
-              onChange={(event) => onNotify(event.target.checked)}
-            />
-            办理后通知相关人（本地开关，暂不落库；请用「抄送」指定人员）
-          </label>
-          <div className='flex flex-wrap gap-2'>
-            <Button disabled={busy} onClick={onApprove}>
-              同意
-            </Button>
-            <Button
-              variant='outline'
-              disabled={busy}
-              onClick={onReject}
-            >
-              驳回
-            </Button>
-            <Button variant='outline' disabled={busy} onClick={onTransfer}>
-              转办
-            </Button>
-            <Button variant='outline' disabled={busy} onClick={onAddSign}>
-              加签
-            </Button>
-            <Button variant='outline' disabled={busy} onClick={onCc}>
-              抄送
-            </Button>
+          <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
+            <label className='flex items-center gap-2 font-body-sm text-on-surface-variant'>
+              <Checkbox
+                checked={notify}
+                onCheckedChange={(next) => onNotify(next === true)}
+              />
+              办理后通知相关人（本地开关，暂不落库；请用「抄送」指定人员）
+            </label>
+            <div className='flex flex-wrap justify-end gap-2'>
+              <Button disabled={busy} onClick={onApprove}>
+                同意
+              </Button>
+              <Button variant='outline' disabled={busy} onClick={onReject}>
+                驳回
+              </Button>
+              <Button variant='outline' disabled={busy} onClick={onTransfer}>
+                转办
+              </Button>
+              <Button variant='outline' disabled={busy} onClick={onAddSign}>
+                加签
+              </Button>
+              <Button variant='outline' disabled={busy} onClick={onCc}>
+                抄送
+              </Button>
+            </div>
           </div>
         </SurfaceCard>
       ) : item.tab === 'cc' && item.taskId ? (
@@ -880,26 +906,29 @@ function Metric({
   glyph,
   glyphClass,
   value,
+  max,
   chip,
   chipClass,
   meta,
   metaClass,
   metaIcon,
   barClass,
-  bar,
 }: {
   title: string
   glyph: string
   glyphClass: string
   value: number
+  /** 进度分母；为 0 或 value 为 0 时不展示填充 */
+  max: number
   chip: string
   chipClass: string
   meta: string
   metaClass?: string
   metaIcon?: string
   barClass: string
-  bar: string
 }) {
+  const ratio =
+    value <= 0 || max <= 0 ? 0 : Math.min(100, Math.round((value / max) * 100))
   return (
     <SurfaceCard className='border border-border-light/70 p-4 shadow-xs'>
       <div className='mb-2 flex items-center justify-between'>
@@ -923,7 +952,12 @@ function Metric({
         {meta}
       </div>
       <div className='mt-2.5 h-1.5 overflow-hidden rounded-full bg-surface-container-low'>
-        <div className={cn('h-full rounded-full', barClass, bar)} />
+        {ratio > 0 ? (
+          <div
+            className={cn('h-full rounded-full transition-[width]', barClass)}
+            style={{ width: `${ratio}%` }}
+          />
+        ) : null}
       </div>
     </SurfaceCard>
   )

@@ -7,9 +7,10 @@ import { useAuthority } from '@/api/authority'
 import { inboxApi, type InboxMessage } from '@/api/notifications'
 import { DEMO_INBOX, type DemoInbox } from '@/lib/demo-seed'
 import { cn, formatDateTime } from '@/lib/utils'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { RefreshButton } from '@/components/business/refresh-button'
 import { ConfirmDialog } from '@/components/business/confirm-dialog'
+import { AppPagination } from '@/components/business/app-pagination'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MarkdownBody } from '@/components/business/markdown-body'
 import { MaterialIcon } from '@/components/business/material-icon'
@@ -17,6 +18,7 @@ import { Forbidden, PageStatus } from '@/components/business/page-state'
 import { SurfaceCard } from '@/components/business/surface-card'
 import {
   UserIdentity,
+  userDisplayName,
   type UserIdentityData,
 } from '@/components/business/user-identity'
 
@@ -39,8 +41,10 @@ type Mail = {
   priority?: string
   body: string
   paragraphs: string[]
+  /** 详情里的完整投递范围（可含人数） */
   scope: string
-  senderTag: string
+  /** 列表脚标：全员广播 / 指定部门 / 指定职位 / 指定用户 */
+  scopeBadge: string
   attachment?: { name: string; meta: string }
 }
 
@@ -57,7 +61,7 @@ const SCOPE_LABEL: Record<number, string> = {
   1: '指定用户',
   2: '指定部门',
   3: '指定职位',
-  4: '全员广播通知',
+  4: '全员广播',
 }
 
 function fromDemo(item: DemoInbox): Mail {
@@ -78,13 +82,18 @@ function fromDemo(item: DemoInbox): Mail {
     body: item.body.join('\n\n'),
     paragraphs: item.body,
     scope: featured
-      ? '全员广播通知（共投递 1,280 人）'
+      ? '全员广播（共投递 1,280 人）'
       : item.category === 'todo'
-        ? '待办处理人'
+        ? '指定用户'
         : item.category === 'notice'
-          ? '公告订阅范围'
-          : '收件箱',
-    senderTag: item.from.slice(0, 2),
+          ? '全员广播'
+          : '指定部门',
+    scopeBadge:
+      item.category === 'todo'
+        ? '指定用户'
+        : item.category === 'system' && !featured
+          ? '指定部门'
+          : '全员广播',
     attachment: featured
       ? {
           name: '2026Q4_核心数据库平滑升级窗口实施方案.pdf',
@@ -134,8 +143,36 @@ function fromApi(message: InboxMessage, locale: string): Mail {
     body: message.body,
     paragraphs: paragraphs.length ? paragraphs : [message.body],
     scope,
-    senderTag: (sender?.name || '系').slice(0, 2),
+    scopeBadge: message.targetType
+      ? (SCOPE_LABEL[message.targetType] ?? '全员广播')
+      : '全员广播',
   }
+}
+
+function isUrgent(mail: Mail) {
+  return (
+    mail.tag.includes('紧急') ||
+    mail.priority === '高优先级' ||
+    mail.priority === 'urgent'
+  )
+}
+
+/** 列表左侧图标：未读为实心未读信，已读为打开的草稿信。 */
+function categoryGlyph(mail: Mail): { name: string; box: string } {
+  if (mail.unread) {
+    return {
+      name: 'mark_email_unread',
+      box: 'bg-secondary text-on-secondary',
+    }
+  }
+  return {
+    name: 'drafts',
+    box: 'bg-surface-container-high text-foreground-muted-light',
+  }
+}
+
+function mailCode(id: string) {
+  return id.startsWith('#') ? id : `#${id}`
 }
 
 function categoryBadge(
@@ -156,11 +193,7 @@ function contentTag(
   mail: Mail,
   t: (key: string) => string
 ): { label: string; className: string } | null {
-  if (
-    mail.tag.includes('紧急') ||
-    mail.priority === '高优先级' ||
-    mail.priority === 'urgent'
-  ) {
+  if (isUrgent(mail)) {
     return {
       label: t('messages.tagUrgent'),
       className: 'bg-status-destructive-bg-light text-status-destructive',
@@ -173,7 +206,7 @@ function contentTag(
   ) {
     return {
       label: t('messages.tagSecurity'),
-      className: 'bg-status-destructive-bg-light text-status-destructive',
+      className: 'bg-status-warning-bg-light text-status-warning',
     }
   }
   if (
@@ -188,19 +221,6 @@ function contentTag(
     }
   }
   return null
-}
-
-function listIcon(mail: Mail) {
-  if (mail.category === 'todo') return 'checklist'
-  if (
-    mail.tag.includes('紧急') ||
-    mail.priority === '高优先级' ||
-    mail.priority === 'urgent'
-  ) {
-    return 'warning'
-  }
-  if (mail.category === 'notice') return 'campaign'
-  return 'mail'
 }
 
 function senderIdentity(
@@ -355,8 +375,8 @@ export function InboxPage() {
   if (!canOpen('/messages/inbox')) return <Forbidden />
 
   return (
-    <div className='space-y-space-md'>
-      <SurfaceCard className='p-space-lg'>
+    <div className='w-full space-y-space-md'>
+      <SurfaceCard className='p-space-lg shadow-sm'>
         <div className='flex flex-col justify-between gap-space-md lg:flex-row lg:items-center'>
           <div className='space-y-1'>
             <div className='flex flex-wrap items-center gap-space-sm'>
@@ -366,9 +386,9 @@ export function InboxPage() {
               <h1 className='font-headline-lg tracking-tight text-on-surface'>
                 {t('messages.centerTitle')}
               </h1>
-              <Badge className='font-code-sm tracking-wider uppercase'>
+              <span className='rounded bg-surface-subtle-light px-2 py-0.5 font-code-sm font-medium tracking-wider text-foreground-muted-light uppercase'>
                 {t('messages.badge')}
-              </Badge>
+              </span>
             </div>
             <p className='font-body-sm text-foreground-muted-light'>
               {t('messages.subtitle')}
@@ -387,8 +407,15 @@ export function InboxPage() {
             ) : null}
           </div>
           <div className='flex flex-wrap items-center gap-space-sm'>
+            <RefreshButton
+              spinning={query.isFetching}
+              label={t('common.refresh')}
+              onClick={() => void query.refetch()}
+            />
             <Button
               variant='secondary'
+              className='h-9 shadow-sm'
+              disabled={!useDemo && markAll.isPending}
               isLoading={!useDemo && markAll.isPending}
               onClick={markAllRead}
             >
@@ -396,22 +423,15 @@ export function InboxPage() {
               {t('messages.markAll')}
             </Button>
             <Link
-              to='/messages/drafts'
-              className='inline-flex h-9 items-center gap-1.5 rounded-lg bg-surface-subtle-light px-3.5 font-body-sm text-on-surface hover:bg-surface-container-low'
-            >
-              <MaterialIcon name='draft' size={18} />
-              {t('messages.openDrafts')}
-            </Link>
-            <Link
               to='/messages/sent'
-              className='inline-flex h-9 items-center gap-1.5 rounded-lg bg-surface-subtle-light px-3.5 font-body-sm text-on-surface hover:bg-surface-container-low'
+              className='inline-flex items-center gap-1.5 rounded-lg bg-surface-subtle-light px-3.5 py-2 font-body-sm text-on-surface transition-colors hover:bg-surface-container-high'
             >
               <MaterialIcon name='outbox' size={18} />
               {t('messages.sentManage')}
             </Link>
             <Link
               to='/messages/compose'
-              className='inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 font-body-md-medium text-primary-foreground shadow-sm hover:opacity-90'
+              className='inline-flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 font-body-md-medium text-on-primary shadow-sm transition-all hover:opacity-90 active:scale-[0.99]'
             >
               <MaterialIcon name='send' size={18} />+ {t('messages.composeCta')}
             </Link>
@@ -420,8 +440,8 @@ export function InboxPage() {
       </SurfaceCard>
 
       <div className='grid grid-cols-1 items-start gap-space-md lg:grid-cols-12'>
-        <SurfaceCard className='flex h-[640px] flex-col gap-space-sm overflow-hidden lg:col-span-4 lg:h-[740px]'>
-          <div className='space-y-space-sm bg-surface-container-low/50 p-space-sm'>
+        <SurfaceCard className='flex h-[640px] flex-col overflow-hidden shadow-sm lg:col-span-4 lg:h-[740px]'>
+          <div className='bg-surface-container-low/50 p-space-sm'>
             <div className='grid grid-cols-4 gap-1 rounded-lg bg-surface-subtle-light p-1 text-center'>
               {FILTERS.map((item) => {
                 const count = counts[item.id]
@@ -453,6 +473,8 @@ export function InboxPage() {
                 )
               })}
             </div>
+          </div>
+          <div className='bg-surface-container-lowest p-space-sm'>
             <div className='relative flex items-center'>
               <MaterialIcon
                 name='search'
@@ -463,7 +485,7 @@ export function InboxPage() {
                 value={keyword}
                 onChange={(event) => setKeyword(event.target.value)}
                 placeholder={t('messages.searchPlaceholder')}
-                className='h-9 w-full rounded-lg border border-border-light/60 bg-surface-container-lowest py-2 pr-8 pl-9 font-body-sm text-on-surface outline-none placeholder:text-foreground-muted-light focus:ring-2 focus:ring-secondary/30'
+                className='w-full rounded-lg bg-surface-subtle-light py-2 pr-8 pl-9 font-body-sm text-on-surface outline-none placeholder:text-foreground-muted-light focus:ring-2 focus:ring-secondary/30'
               />
               {keyword ? (
                 <button
@@ -477,7 +499,7 @@ export function InboxPage() {
               ) : null}
             </div>
           </div>
-          <div className='min-h-0 flex-1 space-y-2 overflow-y-auto bg-surface-container-lowest p-space-sm'>
+          <div className='min-h-0 flex-1 overflow-y-auto p-space-sm'>
             {query.isPending ? (
               <p className='px-2 py-10 text-center font-body-sm text-foreground-muted-light'>
                 {t('common.loading')}
@@ -492,143 +514,124 @@ export function InboxPage() {
                 }
               />
             ) : (
-              pageItems.map((item) => {
-                const selected = item.id === active?.id
-                const badge = categoryBadge(item, t)
-                const extra = contentTag(item, t)
-                const icon = listIcon(item)
-                const sender = senderIdentity(item, t)
-                return (
-                  <button
-                    key={item.id}
-                    type='button'
-                    onClick={() => openMail(item)}
-                    className={cn(
-                      'group flex w-full items-start justify-between gap-2 rounded-xl px-3 py-2.5 text-left transition-colors',
-                      selected
-                        ? 'bg-secondary-fixed/50'
-                        : 'hover:bg-surface-container-low'
-                    )}
-                  >
-                    <span className='flex min-w-0 items-start gap-2'>
+              <div className='flex flex-col gap-3'>
+                {pageItems.map((item) => {
+                  const selected = item.id === active?.id
+                  const category = categoryBadge(item, t)
+                  const urgent = isUrgent(item)
+                  const glyph = categoryGlyph(item)
+                  const sender = senderIdentity(item, t)
+                  const senderName = userDisplayName(sender)
+                  const initial = senderName.trim().slice(0, 1) || '系'
+                  const broadcast = item.scopeBadge === '全员广播'
+                  return (
+                    <button
+                      key={item.id}
+                      type='button'
+                      onClick={() => openMail(item)}
+                      className={cn(
+                        'group flex w-full cursor-pointer gap-3 rounded-xl p-4 text-left transition-all',
+                        selected
+                          ? 'border-2 border-secondary bg-secondary/5 shadow-sm ring-4 ring-secondary/10'
+                          : 'border border-border-light/80 bg-surface-container-lowest shadow-xs hover:border-secondary/40 hover:bg-surface-subtle-light'
+                      )}
+                    >
                       <span
                         className={cn(
-                          'mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
-                          selected
-                            ? 'bg-secondary text-on-primary'
-                            : 'bg-surface-container-low text-on-surface'
+                          'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg',
+                          glyph.box
                         )}
                       >
-                        <MaterialIcon name={icon} size={18} />
+                        <MaterialIcon name={glyph.name} size={20} />
                       </span>
-                      <span className='min-w-0 space-y-1'>
-                        <span className='flex flex-wrap items-center gap-1.5'>
-                          <span
-                            className={cn(
-                              'rounded px-2 py-0.5 font-label-sm font-medium',
-                              badge.highlight
-                                ? 'bg-secondary text-on-secondary'
-                                : 'bg-surface-container-high text-on-surface-variant'
-                            )}
-                          >
-                            {badge.label}
-                          </span>
-                          {extra ? (
+                      <span className='min-w-0 flex-1'>
+                        <span className='mb-2 flex items-center justify-between gap-2'>
+                          <span className='flex min-w-0 flex-nowrap items-center gap-1.5 overflow-hidden'>
                             <span
                               className={cn(
-                                'rounded px-2 py-0.5 font-label-sm font-medium',
-                                extra.className
+                                'shrink-0 font-code-sm text-xs font-semibold',
+                                selected
+                                  ? 'text-secondary'
+                                  : 'text-foreground-muted-light'
                               )}
                             >
-                              {extra.label}
+                              {mailCode(item.id)}
                             </span>
-                          ) : null}
-                          {item.unread ? (
-                            <span className='rounded bg-status-destructive-bg-light px-2 py-0.5 font-label-sm font-medium text-status-destructive'>
-                              {t('messages.unread')}
+                            <span className='inline-flex shrink-0 items-center rounded-full border border-secondary/15 bg-secondary-fixed px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap text-on-secondary-fixed'>
+                              {category.label}
                             </span>
-                          ) : (
-                            <span className='rounded bg-surface-subtle-light px-2 py-0.5 font-label-sm font-medium text-foreground-muted-light'>
-                              {t('messages.read')}
+                            <span
+                              className={cn(
+                                'inline-flex shrink-0 items-center rounded-full border px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap',
+                                urgent
+                                  ? 'border-status-destructive/20 bg-status-destructive-bg-light text-status-destructive'
+                                  : 'border-border-light/70 bg-surface-container-low text-on-surface-variant'
+                              )}
+                            >
+                              {urgent
+                                ? t('messages.tagUrgent')
+                                : t('messages.priorityNormal')}
                             </span>
-                          )}
-                          <span className='font-code-sm text-muted-foreground'>
+                            {item.unread ? (
+                              <span
+                                className='h-2 w-2 shrink-0 rounded-full bg-secondary'
+                                title={t('messages.unread')}
+                              />
+                            ) : null}
+                          </span>
+                          <span className='flex shrink-0 items-center gap-1 font-mono text-[11px] whitespace-nowrap text-foreground-muted-light'>
+                            <MaterialIcon
+                              name='schedule'
+                              size={13}
+                              className={
+                                isUrgent(item)
+                                  ? 'text-status-destructive'
+                                  : undefined
+                              }
+                            />
                             {item.timeLabel}
                           </span>
                         </span>
-                        <span
-                          className={cn(
-                            'block line-clamp-1 font-body-md-medium text-on-surface',
-                            selected && 'font-semibold',
-                            item.unread && !selected && 'font-semibold'
-                          )}
-                        >
+                        <h2 className='line-clamp-1 font-body-md-medium leading-snug text-on-surface transition-colors group-hover:text-secondary'>
                           {item.title}
-                        </span>
-                        <span className='block line-clamp-2 font-body-sm text-muted-foreground'>
-                          {item.snippet}
-                        </span>
-                        <span className='flex flex-wrap items-center justify-between gap-x-3 gap-y-1 pt-0.5'>
-                          <UserIdentity
-                            size='sm'
-                            user={sender}
-                            showDepartment={false}
-                            showPosition={false}
-                            className='min-w-0'
-                            nameClassName='font-label-sm font-medium'
-                          />
+                        </h2>
+                        <span className='mt-2.5 flex items-center justify-between gap-2 border-t border-border-light/60 pt-2.5'>
+                          <span className='inline-flex min-w-0 items-center gap-2'>
+                            <span className='flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface-container-high text-[10px] font-bold text-on-surface'>
+                              {initial}
+                            </span>
+                            <span className='truncate text-xs font-medium text-on-surface-variant'>
+                              {senderName}
+                            </span>
+                          </span>
                           <span
                             className={cn(
-                              'inline-flex shrink-0 items-center gap-1 font-label-sm text-secondary',
-                              selected
-                                ? 'font-semibold'
-                                : 'opacity-0 group-hover:opacity-100'
+                              'inline-flex shrink-0 items-center rounded px-2 py-0.5 text-[11px] font-medium',
+                              broadcast
+                                ? 'bg-secondary-fixed text-on-secondary-fixed'
+                                : 'border border-border-light/60 bg-surface-container-low text-on-surface-variant'
                             )}
                           >
-                            {t('messages.viewDetail')}
-                            <MaterialIcon name='arrow_forward' size={14} />
+                            {item.scopeBadge}
                           </span>
                         </span>
                       </span>
-                    </span>
-                  </button>
-                )
-              })
+                    </button>
+                  )
+                })}
+              </div>
             )}
           </div>
-          <div className='flex items-center justify-between bg-surface-container-low/40 p-3 font-label-sm text-foreground-muted-light'>
-            <span>
-              {t('messages.showing', {
-                count: query.isPending ? 0 : filtered.length,
-              })}
-            </span>
-            <span className='flex items-center gap-1'>
-              <button
-                type='button'
-                disabled={safePage <= 1}
-                onClick={() => setPage(safePage - 1)}
-                className='rounded p-1 hover:bg-surface-container-high disabled:opacity-40'
-                aria-label={t('messages.prev')}
-              >
-                <MaterialIcon name='chevron_left' size={16} />
-              </button>
-              <span className='px-2 font-code-sm'>
-                {safePage} / {pageCount}
-              </span>
-              <button
-                type='button'
-                disabled={safePage >= pageCount}
-                onClick={() => setPage(safePage + 1)}
-                className='rounded p-1 hover:bg-surface-container-high disabled:opacity-40'
-                aria-label={t('messages.next')}
-              >
-                <MaterialIcon name='chevron_right' size={16} />
-              </button>
-            </span>
-          </div>
+          <AppPagination
+            page={safePage}
+            pageSize={PAGE_SIZE}
+            total={query.isPending ? 0 : filtered.length}
+            onPageChange={setPage}
+            className='border-0 bg-surface-container-low/40'
+          />
         </SurfaceCard>
 
-        <SurfaceCard className='flex h-[640px] flex-col overflow-hidden p-space-lg lg:col-span-8 lg:h-[740px]'>
+        <SurfaceCard className='flex h-[640px] flex-col overflow-hidden p-space-lg shadow-sm lg:col-span-8 lg:h-[740px]'>
           {query.isPending ? (
             <EmptyPanel
               className='flex-1'

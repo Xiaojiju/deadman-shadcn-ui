@@ -1,11 +1,18 @@
 import { useEffect, useState } from 'react'
 import { Check } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { hexToRgb, luminance, themePresets } from '@/lib/appearance'
+import {
+  hexToRgb,
+  luminance,
+  premiumThemePresets,
+  standardThemePresets,
+  type ThemePresetItem,
+} from '@/lib/appearance'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { useAppearance } from '@/components/providers/appearance-provider'
 
@@ -17,6 +24,8 @@ export function AppearancePage() {
     setPreset,
     setBrandColor,
     setLocale,
+    setGridBackground,
+    setHappyMode,
     resetAppearance,
   } = useAppearance()
   const [draft, setDraft] = useState(appearance.brandColor)
@@ -100,50 +109,112 @@ export function AppearancePage() {
       <div className='space-y-3 rounded-xl bg-surface-container-lowest p-space-lg shadow-sm'>
         <div className='flex items-center justify-between gap-2'>
           <div>
+            <h3 className='font-headline-sm'>{t('settings.experienceTitle')}</h3>
+            <p className='font-body-sm text-muted-foreground'>
+              {t('settings.experienceHint')}
+            </p>
+          </div>
+          <Badge tone='brand'>{t('settings.instant')}</Badge>
+        </div>
+        <div className='space-y-space-md'>
+          <div className='flex items-start justify-between gap-space-md rounded-lg bg-surface-muted-light p-space-md'>
+            <div className='flex items-start gap-space-md'>
+              <div className='mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface-container text-secondary'>
+                <MaterialIcon name='grid_on' size={20} />
+              </div>
+              <div className='space-y-0.5'>
+                <span className='font-body-md-medium text-on-surface'>
+                  {t('settings.gridBackground')}
+                </span>
+                <p className='font-body-sm leading-relaxed text-foreground-muted-light'>
+                  {t('settings.gridBackgroundHint')}
+                </p>
+              </div>
+            </div>
+            <Switch
+              checked={appearance.gridBackground}
+              onCheckedChange={setGridBackground}
+            />
+          </div>
+          <div className='flex items-start justify-between gap-space-md rounded-lg bg-surface-muted-light p-space-md'>
+            <div className='flex items-start gap-space-md'>
+              <div className='mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface-container text-secondary'>
+                <MaterialIcon name='celebration' size={20} />
+              </div>
+              <div className='space-y-0.5'>
+                <div className='flex flex-wrap items-center gap-2'>
+                  <span className='font-body-md-medium text-on-surface'>
+                    {t('settings.happyMode')}
+                  </span>
+                  <span className='rounded bg-secondary/10 px-1.5 py-0.5 font-label-sm text-secondary'>
+                    {t('settings.happyModeBadge')}
+                  </span>
+                </div>
+                <p className='font-body-sm leading-relaxed text-foreground-muted-light'>
+                  {t('settings.happyModeHint')}
+                </p>
+              </div>
+            </div>
+            <Switch
+              checked={appearance.happyMode}
+              onCheckedChange={setHappyMode}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className='space-y-3 rounded-xl bg-surface-container-lowest p-space-lg shadow-sm'>
+        <div className='flex items-center justify-between gap-2'>
+          <div>
             <h3 className='font-headline-sm'>{t('settings.presets')}</h3>
             <p className='font-body-sm text-muted-foreground'>
               {t('settings.presetsHint')}
             </p>
           </div>
           <span className='font-label-sm text-muted-foreground'>
-            {t('settings.presetCount')}
+            {t('settings.presetCount', { count: standardThemePresets.length })}
           </span>
         </div>
         <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-3'>
-          {themePresets.map((preset) => (
-            <button
+          {standardThemePresets.map((preset) => (
+            <PresetButton
               key={preset.id}
-              type='button'
-              onClick={() => setPreset(preset.id)}
-              className={cn(
-                'flex items-center gap-3 rounded-xl bg-surface-container-low px-3 py-3 text-left transition-all',
-                appearance.preset === preset.id
-                  ? 'ring-1 ring-secondary'
-                  : 'hover:bg-surface-subtle-light'
-              )}
-            >
-              <span
-                className='flex h-6 w-6 items-center justify-center rounded-full border border-white shadow-xs'
-                style={{ backgroundColor: preset.color }}
-              >
-                {appearance.preset === preset.id ? (
-                  <Check className='h-3.5 w-3.5 text-white' />
-                ) : null}
-              </span>
-              <span>
-                <span className='block font-body-md-medium'>
-                  {appearance.locale === 'en' ? preset.nameEn : preset.name}
-                  {preset.id === 'blue' ? (
-                    <span className='ml-1 font-label-sm text-muted-foreground'>
-                      {t('settings.defaultTag')}
-                    </span>
-                  ) : null}
-                </span>
-                <span className='font-code-sm text-muted-foreground'>
-                  {preset.color}
-                </span>
-              </span>
-            </button>
+              preset={preset}
+              selected={appearance.preset === preset.id}
+              locale={appearance.locale}
+              defaultTag={
+                preset.id === 'blue' ? t('settings.defaultTag') : undefined
+              }
+              onSelect={() => setPreset(preset.id)}
+            />
+          ))}
+        </div>
+      </div>
+
+      <div className='space-y-3 rounded-xl bg-surface-container-lowest p-space-lg shadow-sm'>
+        <div className='flex items-center justify-between gap-2'>
+          <div>
+            <h3 className='font-headline-sm'>{t('settings.premiumPresets')}</h3>
+            <p className='font-body-sm text-muted-foreground'>
+              {t('settings.premiumPresetsHint')}
+            </p>
+          </div>
+          <span className='font-label-sm text-muted-foreground'>
+            {t('settings.premiumPresetCount', {
+              count: premiumThemePresets.length,
+            })}
+          </span>
+        </div>
+        <div className='grid gap-3 sm:grid-cols-2 lg:grid-cols-3'>
+          {premiumThemePresets.map((preset) => (
+            <PresetButton
+              key={preset.id}
+              preset={preset}
+              selected={appearance.preset === preset.id}
+              locale={appearance.locale}
+              onSelect={() => setPreset(preset.id)}
+              multiSwatch
+            />
           ))}
         </div>
       </div>
@@ -248,6 +319,72 @@ export function AppearancePage() {
         </Button>
       </div>
     </div>
+  )
+}
+
+function PresetButton({
+  preset,
+  selected,
+  locale,
+  defaultTag,
+  onSelect,
+  multiSwatch = false,
+}: {
+  preset: ThemePresetItem
+  selected: boolean
+  locale: string
+  defaultTag?: string
+  onSelect: () => void
+  multiSwatch?: boolean
+}) {
+  return (
+    <button
+      type='button'
+      onClick={onSelect}
+      className={cn(
+        'flex items-center gap-3 rounded-xl bg-surface-container-low px-3 py-3 text-left transition-all',
+        selected ? 'ring-1 ring-secondary' : 'hover:bg-surface-subtle-light'
+      )}
+    >
+      {multiSwatch ? (
+        <span className='flex items-center'>
+          {preset.colors.map((tone, index) => (
+            <span
+              key={`${preset.id}-${tone}`}
+              className={cn(
+                'flex h-6 w-6 items-center justify-center rounded-full border border-white shadow-xs',
+                index > 0 && '-ml-2'
+              )}
+              style={{ backgroundColor: tone, zIndex: preset.colors.length - index }}
+            >
+              {selected && index === preset.colors.length - 1 ? (
+                <Check className='h-3.5 w-3.5 text-white mix-blend-difference' />
+              ) : null}
+            </span>
+          ))}
+        </span>
+      ) : (
+        <span
+          className='flex h-6 w-6 items-center justify-center rounded-full border border-white shadow-xs'
+          style={{ backgroundColor: preset.color }}
+        >
+          {selected ? <Check className='h-3.5 w-3.5 text-white' /> : null}
+        </span>
+      )}
+      <span>
+        <span className='block font-body-md-medium'>
+          {locale === 'en' ? preset.nameEn : preset.name}
+          {defaultTag ? (
+            <span className='ml-1 font-label-sm text-muted-foreground'>
+              {defaultTag}
+            </span>
+          ) : null}
+        </span>
+        <span className='font-code-sm text-muted-foreground'>
+          {multiSwatch ? preset.colors.join(' · ') : preset.color}
+        </span>
+      </span>
+    </button>
   )
 }
 

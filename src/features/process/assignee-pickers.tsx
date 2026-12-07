@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { Department, Role, User } from '@/types/system'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -49,7 +50,8 @@ export function UserAssigneePicker({
   value,
   multiple = false,
   disabled,
-  placeholder = '选择审批人',
+  placeholder,
+  openRequest = 0,
   onChange,
 }: {
   users: User[]
@@ -59,8 +61,12 @@ export function UserAssigneePicker({
   multiple?: boolean
   disabled?: boolean
   placeholder?: string
+  /** 递增时打开选择框，供外部在切换到「特定用户」时直接弹出 */
+  openRequest?: number
   onChange: (nextValue: string) => void
 }) {
+  const { t } = useTranslation()
+  const prompt = placeholder ?? t('copy.pick.singleTitle')
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [deptId, setDeptId] = useState('')
@@ -74,6 +80,11 @@ export function UserAssigneePicker({
         .filter((user): user is User => Boolean(user)),
     [selectedIds, users]
   )
+
+  useEffect(() => {
+    if (!openRequest) return
+    setOpen(true)
+  }, [openRequest])
 
   useEffect(() => {
     if (!open) return
@@ -127,16 +138,16 @@ export function UserAssigneePicker({
   return (
     <div className='space-y-1.5'>
       {selectedUsers.length > 0 ? (
-        <div className='flex flex-col gap-1.5'>
+        <div className='flex flex-wrap gap-1.5'>
           {selectedUsers.map((user) => (
             <div
               key={user.id}
-              className='flex items-center gap-1 rounded-lg border border-border-light/60 bg-surface-container-lowest px-2 py-1.5'
+              className='inline-flex max-w-full items-center gap-1 rounded-lg border border-border-light/60 bg-surface-container-lowest px-2 py-1.5'
             >
               <UserIdentity
                 size='sm'
                 user={toUserIdentity(user)}
-                className='min-w-0 flex-1'
+                className='min-w-0'
               />
               <button
                 type='button'
@@ -165,9 +176,9 @@ export function UserAssigneePicker({
         <span className='truncate text-foreground-muted-light'>
           {selectedUsers.length
             ? multiple
-              ? `已选 ${selectedUsers.length} 人 · 点击调整`
-              : '更换审批人'
-            : placeholder}
+              ? t('copy.pick.selectedCount', { count: selectedUsers.length })
+              : t('copy.pick.change')
+            : prompt}
         </span>
         <MaterialIcon name='group' size={16} />
       </Button>
@@ -175,14 +186,14 @@ export function UserAssigneePicker({
       <Dialog
         open={open}
         onClose={() => setOpen(false)}
-        title={multiple ? '多选审批人' : '选择审批人'}
-        description='左侧按部门筛选，右侧勾选用户'
+        title={multiple ? t('copy.pick.multiTitle') : t('copy.pick.singleTitle')}
+        description={t('copy.pick.description')}
         className='max-w-3xl'
         bodyClassName='p-0'
         footer={
           <div className='flex items-center justify-between gap-2'>
             <span className='font-label-sm text-foreground-muted-light'>
-              已选 {draftIds.length} 人
+              {t('copy.pick.selected', { count: draftIds.length })}
             </span>
             <div className='flex gap-2'>
               <Button variant='outline' onClick={() => setOpen(false)}>
@@ -218,7 +229,7 @@ export function UserAssigneePicker({
               <Input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder='搜索姓名 / 用户名 / 职位'
+                placeholder={t('copy.pick.searchUser')}
                 className='h-8 pl-7'
               />
             </div>
@@ -244,8 +255,8 @@ export function UserAssigneePicker({
               {filteredUsers.length === 0 ? (
                 <EmptyPanel
                   dense
-                  title='无匹配用户'
-                  description='切换部门或调整关键词'
+                  title={t('copy.pick.emptyUsers')}
+                  description={t('copy.pick.emptyUsersHint')}
                 />
               ) : (
                 filteredUsers.map((user) => {
@@ -299,7 +310,7 @@ export function RoleAssigneePicker({
   roles,
   value,
   disabled,
-  placeholder = '选择角色池',
+  placeholder,
   onChange,
 }: {
   roles: Role[]
@@ -309,6 +320,8 @@ export function RoleAssigneePicker({
   placeholder?: string
   onChange: (roleCode: string) => void
 }) {
+  const { t } = useTranslation()
+  const prompt = placeholder ?? t('copy.pick.rolePlaceholder')
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const enabledRoles = useMemo(
@@ -342,7 +355,7 @@ export function RoleAssigneePicker({
             <div className='truncate font-label-sm text-foreground-muted-light'>
               {selected.code}
               {typeof selected.members === 'number'
-                ? ` · ${selected.members} 人`
+                ? t('copy.pick.members', { count: selected.members })
                 : ''}
             </div>
           </div>
@@ -366,7 +379,7 @@ export function RoleAssigneePicker({
             className='h-9 w-full justify-between font-body-sm'
           >
             <span className='truncate text-foreground-muted-light'>
-              {selected ? selected.name : placeholder}
+              {selected ? selected.name : prompt}
             </span>
             <MaterialIcon name='expand_more' size={16} />
           </Button>
@@ -384,13 +397,17 @@ export function RoleAssigneePicker({
             <Input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder='搜索角色名称 / 编码'
+              placeholder={t('copy.pick.roleSearch')}
               className='h-8 pl-7'
             />
           </div>
           <div className='max-h-64 space-y-1 overflow-y-auto'>
             {filtered.length === 0 ? (
-              <EmptyPanel dense title='无匹配角色' description='换个关键词试试' />
+              <EmptyPanel
+                dense
+                title={t('copy.pick.emptyRoles')}
+                description={t('copy.pick.emptyRolesHint')}
+              />
             ) : (
               filtered.map((role) => {
                 const active = role.code === value
@@ -417,7 +434,7 @@ export function RoleAssigneePicker({
                       <span className='block truncate font-label-sm text-foreground-muted-light'>
                         {role.code}
                         {typeof role.members === 'number'
-                          ? ` · ${role.members} 人`
+                          ? t('copy.pick.members', { count: role.members })
                           : ''}
                       </span>
                     </span>

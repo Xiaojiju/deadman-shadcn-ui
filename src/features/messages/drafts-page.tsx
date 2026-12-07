@@ -15,6 +15,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MarkdownBody } from '@/components/business/markdown-body'
 import { PageHeader } from '@/components/business/page-header'
+import { RefreshButton } from '@/components/business/refresh-button'
 import { SurfaceCard } from '@/components/business/surface-card'
 import { MaterialIcon } from '@/components/business/material-icon'
 
@@ -86,6 +87,11 @@ export function DraftsPage() {
         description={t('messages.draftsSubtitle')}
         actions={
           <>
+            <RefreshButton
+              spinning={query.isFetching}
+              label={t('common.refresh')}
+              onClick={() => void query.refetch()}
+            />
             <Link
               to='/messages/inbox'
               className='inline-flex h-9 items-center rounded-lg border border-border-light bg-surface-container-lowest px-3.5 font-body-sm text-on-surface hover:bg-surface-subtle-light'

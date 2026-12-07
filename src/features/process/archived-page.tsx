@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import i18n from '@/i18n'
 import {
   archivesApi,
   type ArchiveSnapshot,
@@ -13,7 +14,9 @@ import { Button } from '@/components/ui/button'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
+import { RefreshButton } from '@/components/business/refresh-button'
 import { SurfaceCard } from '@/components/business/surface-card'
+import { FormValuesPanel } from '@/features/process/form-values'
 
 export function ProcessArchivedPage() {
   const { t } = useTranslation()
@@ -62,6 +65,16 @@ export function ProcessArchivedPage() {
           </>
         }
         description={t('process.archivedDesc')}
+        actions={
+          <RefreshButton
+            spinning={listQuery.isFetching}
+            label={t('common.refresh')}
+            onClick={() => {
+              void listQuery.refetch()
+              void detailQuery.refetch()
+            }}
+          />
+        }
         status={
           <span className='inline-flex items-center gap-2 rounded-lg bg-surface-container-low px-3 py-1.5 font-label-sm text-foreground-muted-light'>
             <span className='h-2 w-2 rounded-full bg-status-success' />
@@ -75,7 +88,7 @@ export function ProcessArchivedPage() {
 
       <div className='grid gap-4 sm:grid-cols-3'>
         <ArchiveStat
-          title='已完成'
+          title={t('copy.arc.done')}
           glyph='task_alt'
           glyphClass='text-status-success'
           value={completedCount}
@@ -83,7 +96,7 @@ export function ProcessArchivedPage() {
           bar='w-4/5'
         />
         <ArchiveStat
-          title='已驳回'
+          title={t('copy.arc.rejected')}
           glyph='cancel'
           glyphClass='text-status-destructive'
           value={rejectedCount}
@@ -91,7 +104,7 @@ export function ProcessArchivedPage() {
           bar='w-2/5'
         />
         <ArchiveStat
-          title='当前可见'
+          title={t('copy.arc.visible')}
           glyph='inventory_2'
           glyphClass='text-status-warning'
           value={records.length}
@@ -157,7 +170,7 @@ export function ProcessArchivedPage() {
           </div>
           {listQuery.isLoading ? (
             <SurfaceCard>
-              <EmptyPanel dense icon='hourglass_empty' title='加载中…' />
+              <EmptyPanel dense icon='hourglass_empty' title={t('copy.arc.loading')} />
             </SurfaceCard>
           ) : records.length === 0 ? (
             <SurfaceCard>
@@ -260,14 +273,11 @@ function ArchiveDetail({
         <Field label='归档时间' value={detail?.archivedAt || summary.archivedAt || '—'} />
       </div>
       <div className='rounded-lg border border-border-light/60 bg-surface-subtle-light p-3'>
-        <span className='mb-1 block font-label-sm text-foreground-muted-light'>
-          表单 JSON（快照）
-        </span>
-        <pre className='overflow-x-auto font-code-sm text-[12px] whitespace-pre-wrap'>
-          {loading
-            ? '加载中…'
-            : snap?.instance?.formJson?.trim() || '（无表单数据）'}
-        </pre>
+        <FormValuesPanel
+          title={i18n.t('copy.arc.snapshot')}
+          formJson={snap?.instance?.formJson}
+          loading={loading}
+        />
       </div>
       {variables.length > 0 ? (
         <div className='rounded-lg border border-border-light/60 bg-surface-subtle-light p-3'>

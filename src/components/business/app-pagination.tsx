@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import {
@@ -60,7 +61,7 @@ export function AppPagination({
       <p className='font-body-sm text-muted-foreground'>
         {t('common.total', { count: total })}
         <span className='mx-1 text-border'>·</span>
-        {safePage}/{totalPages}
+        {t('common.pageStatus', { page: safePage, total: totalPages })}
       </p>
       <div className='flex flex-wrap items-center gap-3'>
         {onPageSizeChange ? (
@@ -75,7 +76,7 @@ export function AppPagination({
               <SelectContent>
                 {pageSizeOptions.map((size) => (
                   <SelectItem key={size} value={String(size)}>
-                    {size} 条/页
+                    {t('common.pageSize', { size })}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -100,15 +101,21 @@ export function AppPagination({
               const prev = window[index - 1]
               const showEllipsis = prev !== undefined && item - prev > 1
               return (
-                <PaginationItem key={item}>
-                  {showEllipsis ? <PaginationEllipsis /> : null}
-                  <PaginationLink
-                    isActive={item === safePage}
-                    onClick={() => onPageChange(item)}
-                  >
-                    {item}
-                  </PaginationLink>
-                </PaginationItem>
+                <Fragment key={item}>
+                  {showEllipsis ? (
+                    <PaginationItem>
+                      <PaginationEllipsis />
+                    </PaginationItem>
+                  ) : null}
+                  <PaginationItem>
+                    <PaginationLink
+                      isActive={item === safePage}
+                      onClick={() => onPageChange(item)}
+                    >
+                      {item}
+                    </PaginationLink>
+                  </PaginationItem>
+                </Fragment>
               )
             })}
             <PaginationItem>

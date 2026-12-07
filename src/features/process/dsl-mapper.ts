@@ -49,6 +49,10 @@ export function stagesToDsl(input: {
   category?: string
   urgency?: string
   defKey?: string
+  /** ALL / DEPT / POSITION / USER */
+  startScopeType?: string
+  /** 部门、岗位或用户 ID，逗号分隔 */
+  startScopeRefs?: string
   stages: LinearStage[]
 }): WorkflowDsl {
   const stages = input.stages
@@ -287,6 +291,11 @@ export function stagesToDsl(input: {
       category: input.category?.trim() || undefined,
       urgency: URGENCY_MAP[input.urgency ?? ''] ?? input.urgency ?? 'NORMAL',
       defKey: input.defKey?.trim() || undefined,
+      startScopeType: input.startScopeType?.trim() || undefined,
+      startScopeRefs:
+        input.startScopeType?.trim().toUpperCase() === 'ALL'
+          ? undefined
+          : input.startScopeRefs?.trim() || undefined,
     },
     nodes,
     edges,

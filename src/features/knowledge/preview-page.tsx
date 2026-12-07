@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Select,
   SelectContent,
@@ -213,10 +214,9 @@ export function KnowledgePreviewPage() {
                 统一列内
               </button>
               <label className='inline-flex items-center gap-1 text-foreground-muted-light'>
-                <input
-                  type='checkbox'
+                <Checkbox
                   checked={hideBlank}
-                  onChange={(event) => setHideBlank(event.target.checked)}
+                  onCheckedChange={(next) => setHideBlank(next === true)}
                 />
                 隐藏空白字符
               </label>

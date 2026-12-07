@@ -48,10 +48,10 @@ export function Sheet({
             </div>
             <button
               type='button'
-              className='rounded-md p-1 text-muted-foreground hover:bg-muted'
+              className='inline-flex size-8 shrink-0 items-center justify-center rounded-md p-0 text-muted-foreground hover:bg-muted'
               onClick={onClose}
             >
-              <X className='h-4 w-4' />
+              <X className='size-4' />
             </button>
           </div>
         )}

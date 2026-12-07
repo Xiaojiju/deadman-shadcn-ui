@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button'
 import { DemoMark } from '@/components/business/demo-mark'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
+import { RefreshButton } from '@/components/business/refresh-button'
 import { StatCard } from '@/components/business/stat-card'
 import { SurfaceCard } from '@/components/business/surface-card'
 
@@ -162,18 +163,17 @@ export function OverviewPage() {
             </p>
           </div>
           <div className='flex flex-wrap items-center gap-2'>
-            <Button
-              variant='outline'
-              size='sm'
+            <RefreshButton
+              spinning={
+                users.isFetching || departments.isFetching || roles.isFetching
+              }
+              label={t('common.refresh')}
               onClick={() => {
                 void users.refetch()
                 void departments.refetch()
                 void roles.refetch()
               }}
-            >
-              <MaterialIcon name='sync' size={16} />
-              {t('overview.refresh')}
-            </Button>
+            />
             <div className='relative'>
               <details className='group'>
                 <summary className='inline-flex cursor-pointer list-none items-center gap-1 rounded-lg bg-primary px-2.5 py-1.5 font-body-sm text-primary-foreground'>

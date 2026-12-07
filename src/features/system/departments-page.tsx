@@ -24,6 +24,7 @@ import {
 import { DemoMark } from '@/components/business/demo-mark'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
+import { RefreshButton } from '@/components/business/refresh-button'
 import { Forbidden, PageStatus } from '@/components/business/page-state'
 import {
   ScrollTable,
@@ -305,20 +306,17 @@ export function DepartmentsPage() {
               <MaterialIcon name='unfold_more' size={16} />
               {t('departments.toggleAll')}
             </Button>
-            <Button
-              variant='ghost'
-              size='sm'
-              onClick={() => {
-                void query.refetch().then((result) => {
-                  if (result.error) toast.error(t('common.error'))
-                  else toast.success(t('departments.refreshed'))
-                })
-              }}
-            >
-              <MaterialIcon name='sync' size={16} />
-              {t('departments.refreshTree')}
-            </Button>
           </div>
+          <RefreshButton
+            spinning={query.isFetching}
+            label={t('common.refresh')}
+            onClick={() => {
+              void query.refetch().then((result) => {
+                if (result.error) toast.error(t('common.error'))
+                else toast.success(t('departments.refreshed'))
+              })
+            }}
+          />
           <Button onClick={() => setEditing({})}>
             <MaterialIcon name='add' size={18} />
             {t('departments.createRoot')}

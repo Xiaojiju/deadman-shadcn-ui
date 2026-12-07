@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   Link,
@@ -18,6 +18,8 @@ import { GlobalCopilotPanel } from '@/components/copilot/global-copilot-panel'
 import { AccountMenu } from '@/components/layout/account-menu'
 import { AppearanceDrawer } from '@/components/layout/appearance-drawer'
 import { Breadcrumbs } from '@/components/layout/breadcrumbs'
+import { GlobalSearchPalette } from '@/components/layout/global-search'
+import { GridBackdrop } from '@/components/layout/grid-backdrop'
 import { crumbsFor, navGroups, settingsEntry } from '@/components/layout/nav'
 import { useAppearance } from '@/components/providers/appearance-provider'
 
@@ -36,6 +38,20 @@ export function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [appearanceOpen, setAppearanceOpen] = useState(false)
   const [agentOpen, setAgentOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') {
+        return
+      }
+      event.preventDefault()
+      setSearchOpen((value) => !value)
+      setMenuOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
   const name = profile.data?.nickname || profile.data?.username || t('brand')
   const role = profile.data?.roleCodes?.[0]
   const dark =
@@ -90,7 +106,7 @@ export function AppShell() {
         </Link>
         <button
           type='button'
-          className='hidden rounded-md p-1 text-on-surface-variant hover:bg-surface-container-low lg:inline-flex'
+          className='hidden size-8 shrink-0 items-center justify-center rounded-md p-0 text-on-surface-variant hover:bg-surface-container-low lg:inline-flex'
           onClick={() => setCollapsed((value) => !value)}
           aria-label={collapsed ? t('nav.expand') : t('nav.collapse')}
         >
@@ -180,7 +196,10 @@ export function AppShell() {
     'inline-flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container-low'
 
   return (
-    <div className='min-h-screen bg-surface'>
+    <div className='relative min-h-screen bg-surface'>
+      {appearance.gridBackground ? (
+        <GridBackdrop className='fixed inset-0 z-[1]' />
+      ) : null}
       <div
         className={cn(
           'fixed top-0 left-0 z-50 hidden h-full lg:block',
@@ -199,7 +218,9 @@ export function AppShell() {
           <div className='absolute inset-y-0 left-0 z-10'>{sidebar}</div>
         </div>
       ) : null}
-      <div className={cn('flex min-h-screen flex-col', contentPad)}>
+      <div
+        className={cn('relative z-[2] flex min-h-screen flex-col', contentPad)}
+      >
         <header
           className={cn(
             'fixed top-0 right-0 left-0 z-40 flex h-14 items-center gap-space-sm border-b border-border-light/60 bg-surface-container-lowest/90 px-margin-md shadow-[0_1px_8px_rgba(0,0,0,0.04)] backdrop-blur-xl',
@@ -222,8 +243,16 @@ export function AppShell() {
           <div className='ml-auto flex items-center gap-0.5'>
             <button
               type='button'
+              className={cn(iconBtn, 'md:hidden')}
+              onClick={() => setSearchOpen(true)}
+              aria-label={t('header.searchTitle')}
+            >
+              <MaterialIcon name='search' size={20} />
+            </button>
+            <button
+              type='button'
               className='relative mr-1 hidden items-center gap-2 rounded-lg border border-border-light bg-surface-subtle-light py-1 pr-2 pl-2 font-body-sm text-foreground-muted-light md:inline-flex'
-              onClick={() => document.getElementById('global-search')?.focus()}
+              onClick={() => setSearchOpen(true)}
             >
               <MaterialIcon name='search' size={16} />
               <span className='max-w-[160px] truncate lg:max-w-[220px]'>
@@ -232,7 +261,6 @@ export function AppShell() {
               <kbd className='rounded border border-border-light bg-surface-container-lowest px-1 font-code-sm'>
                 ⌘K
               </kbd>
-              <input id='global-search' className='sr-only' readOnly />
             </button>
             <button
               type='button'
@@ -309,12 +337,21 @@ export function AppShell() {
                   className='hidden text-on-surface-variant md:inline'
                 />
               </button>
-              <AccountMenu open={menuOpen} onClose={() => setMenuOpen(false)} />
+              <AccountMenu
+                open={menuOpen}
+                onClose={() => setMenuOpen(false)}
+                onOpenSearch={() => setSearchOpen(true)}
+              />
             </div>
           </div>
         </header>
-        <main className='flex-1 bg-surface px-margin-md pt-20 pb-margin-md'>
-          <div className='mx-auto flex w-full max-w-[1736px] flex-col space-y-space-lg xl:px-2'>
+        <main
+          className={cn(
+            'flex-1 px-margin-md pt-20 pb-margin-md',
+            appearance.gridBackground ? 'bg-transparent' : 'bg-surface'
+          )}
+        >
+          <div className='relative z-10 mx-auto flex w-full max-w-[1736px] flex-col space-y-space-lg xl:px-2'>
             <Outlet />
           </div>
         </main>
@@ -333,6 +370,10 @@ export function AppShell() {
       <AppearanceDrawer
         open={appearanceOpen}
         onClose={() => setAppearanceOpen(false)}
+      />
+      <GlobalSearchPalette
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
       />
       <GlobalCopilotPanel
         open={agentOpen}
