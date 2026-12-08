@@ -202,7 +202,7 @@ export function KnowledgeEditorPage() {
               value={outlineQuery}
               onChange={(event) => setOutlineQuery(event.target.value)}
               placeholder='搜索章节 / 锚点标签'
-              className='h-8 w-full rounded-lg border border-border-light bg-surface-subtle-light pr-2 pl-7 font-label-sm outline-none'
+              className='h-8 w-full rounded-lg border border-input bg-transparent pr-2 pl-7 font-label-sm outline-none'
             />
           </label>
           {filteredOutline.length === 0 ? (

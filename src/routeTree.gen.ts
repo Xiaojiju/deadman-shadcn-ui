@@ -24,6 +24,7 @@ import { Route as AppMessagesInboxRouteImport } from './routes/_app/messages/inb
 import { Route as AppMessagesSentRouteImport } from './routes/_app/messages/sent'
 import { Route as AppProcessArchivedRouteImport } from './routes/_app/process/archived'
 import { Route as AppProcessModelsRouteImport } from './routes/_app/process/models'
+import { Route as AppProcessStartRouteImport } from './routes/_app/process/start'
 import { Route as AppProcessTasksRouteImport } from './routes/_app/process/tasks'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
 import { Route as AppSettingsAccountRouteImport } from './routes/_app/settings/account'
@@ -113,6 +114,11 @@ const AppProcessArchivedRoute = AppProcessArchivedRouteImport.update({
 const AppProcessModelsRoute = AppProcessModelsRouteImport.update({
   id: '/process/models',
   path: '/process/models',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppProcessStartRoute = AppProcessStartRouteImport.update({
+  id: '/process/start',
+  path: '/process/start',
   getParentRoute: () => AppRoute,
 } as any)
 const AppProcessTasksRoute = AppProcessTasksRouteImport.update({
@@ -212,6 +218,7 @@ export interface FileRoutesByFullPath {
   '/messages/sent': typeof AppMessagesSentRoute
   '/process/archived': typeof AppProcessArchivedRoute
   '/process/models': typeof AppProcessModelsRouteWithChildren
+  '/process/start': typeof AppProcessStartRoute
   '/process/tasks': typeof AppProcessTasksRoute
   '/settings/account': typeof AppSettingsAccountRoute
   '/settings/appearance': typeof AppSettingsAppearanceRoute
@@ -243,6 +250,7 @@ export interface FileRoutesByTo {
   '/messages/sent': typeof AppMessagesSentRoute
   '/process/archived': typeof AppProcessArchivedRoute
   '/process/models': typeof AppProcessModelsRouteWithChildren
+  '/process/start': typeof AppProcessStartRoute
   '/process/tasks': typeof AppProcessTasksRoute
   '/settings/account': typeof AppSettingsAccountRoute
   '/settings/appearance': typeof AppSettingsAppearanceRoute
@@ -277,6 +285,7 @@ export interface FileRoutesById {
   '/_app/messages/sent': typeof AppMessagesSentRoute
   '/_app/process/archived': typeof AppProcessArchivedRoute
   '/_app/process/models': typeof AppProcessModelsRouteWithChildren
+  '/_app/process/start': typeof AppProcessStartRoute
   '/_app/process/tasks': typeof AppProcessTasksRoute
   '/_app/settings/account': typeof AppSettingsAccountRoute
   '/_app/settings/appearance': typeof AppSettingsAppearanceRoute
@@ -311,6 +320,7 @@ export interface FileRouteTypes {
     | '/messages/sent'
     | '/process/archived'
     | '/process/models'
+    | '/process/start'
     | '/process/tasks'
     | '/settings/account'
     | '/settings/appearance'
@@ -342,6 +352,7 @@ export interface FileRouteTypes {
     | '/messages/sent'
     | '/process/archived'
     | '/process/models'
+    | '/process/start'
     | '/process/tasks'
     | '/settings/account'
     | '/settings/appearance'
@@ -375,6 +386,7 @@ export interface FileRouteTypes {
     | '/_app/messages/sent'
     | '/_app/process/archived'
     | '/_app/process/models'
+    | '/_app/process/start'
     | '/_app/process/tasks'
     | '/_app/settings/account'
     | '/_app/settings/appearance'
@@ -505,6 +517,13 @@ declare module '@tanstack/react-router' {
       path: '/process/models'
       fullPath: '/process/models'
       preLoaderRoute: typeof AppProcessModelsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/process/start': {
+      id: '/_app/process/start'
+      path: '/process/start'
+      fullPath: '/process/start'
+      preLoaderRoute: typeof AppProcessStartRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/process/tasks': {
@@ -666,6 +685,7 @@ interface AppRouteChildren {
   AppMessagesSentRoute: typeof AppMessagesSentRoute
   AppProcessArchivedRoute: typeof AppProcessArchivedRoute
   AppProcessModelsRoute: typeof AppProcessModelsRouteWithChildren
+  AppProcessStartRoute: typeof AppProcessStartRoute
   AppProcessTasksRoute: typeof AppProcessTasksRoute
   AppSystemAuditRoute: typeof AppSystemAuditRoute
   AppSystemDepartmentsRoute: typeof AppSystemDepartmentsRoute
@@ -691,6 +711,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppMessagesSentRoute: AppMessagesSentRoute,
   AppProcessArchivedRoute: AppProcessArchivedRoute,
   AppProcessModelsRoute: AppProcessModelsRouteWithChildren,
+  AppProcessStartRoute: AppProcessStartRoute,
   AppProcessTasksRoute: AppProcessTasksRoute,
   AppSystemAuditRoute: AppSystemAuditRoute,
   AppSystemDepartmentsRoute: AppSystemDepartmentsRoute,

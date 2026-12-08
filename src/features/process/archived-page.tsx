@@ -135,7 +135,7 @@ export function ProcessArchivedPage() {
                   }
                 }}
                 placeholder='按流水号、定义键或标题筛选'
-                className='h-10 w-full rounded-lg border border-border-light/40 bg-surface-container-low pr-3 pl-8 font-body-sm focus:bg-surface-container-lowest focus:ring-2 focus:ring-secondary/30 focus:outline-none'
+                className='h-10 w-full rounded-lg border border-input bg-transparent pr-3 pl-8 font-body-sm focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none'
               />
             </div>
           </div>

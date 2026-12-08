@@ -12,6 +12,7 @@ const routePermissions: Readonly<Record<string, readonly string[]>> = {
   '/system/roles': ['role:list:read'],
   '/system/departments': ['dept:list:read'],
   '/system/positions': ['position:list:read'],
+  '/files': ['file:read'],
   '/messages/inbox': ['notification:inbox:read'],
   '/messages/sent': ['notification:inbox:read'],
   '/messages/compose': ['notification:inbox:read', 'notification:send'],

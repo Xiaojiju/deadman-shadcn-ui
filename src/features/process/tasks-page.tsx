@@ -427,7 +427,7 @@ export function ProcessTasksPage() {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder='按流水号、流程名称或状态筛选…'
-            className='h-10 w-full rounded-lg border border-border-light/40 bg-surface-container-low pr-24 pl-10 font-body-sm text-on-surface placeholder:text-foreground-muted-light focus:bg-surface-container-lowest focus:ring-2 focus:ring-secondary/30 focus:outline-none'
+            className='h-10 w-full rounded-lg border border-input bg-transparent pr-24 pl-10 font-body-sm text-on-surface placeholder:text-foreground-muted-light focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none'
           />
         </label>
         <div className='flex items-center gap-2 overflow-x-auto'>

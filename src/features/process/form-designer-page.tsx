@@ -1541,7 +1541,7 @@ function FieldControlPreview({ field }: { field: ProcessFormField }) {
   }
   if (field.type === 'select') {
     return (
-      <div className='flex h-9 items-center justify-between rounded-md border border-input bg-background px-3 text-sm text-muted-foreground'>
+      <div className='flex h-9 items-center justify-between rounded-md border border-input bg-transparent px-3 text-sm text-muted-foreground'>
         <span className='truncate'>{placeholder}</span>
         <MaterialIcon name='expand_more' size={18} />
       </div>
@@ -1575,7 +1575,7 @@ function FieldControlPreview({ field }: { field: ProcessFormField }) {
   }
   if (field.type === 'datetime' || field.type === 'daterange') {
     return (
-      <div className='flex h-9 items-center gap-2 rounded-md border border-input bg-background px-3 text-sm text-muted-foreground'>
+      <div className='flex h-9 items-center gap-2 rounded-md border border-input bg-transparent px-3 text-sm text-muted-foreground'>
         <MaterialIcon name={TYPE_GLYPH[field.type]} size={16} />
         <span className='truncate'>{placeholder}</span>
       </div>

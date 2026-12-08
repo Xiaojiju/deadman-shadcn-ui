@@ -1,4 +1,5 @@
 import {
+  normalizeThemeTokens,
   paletteById,
   themePalettes,
   tokensFromBrand,
@@ -224,12 +225,16 @@ export function resolvedMode(mode: ColorMode) {
 function resolveTokens(config: AppearanceConfig): ThemeModeTokens {
   const theme = resolvedMode(config.mode)
   const palette = paletteById(config.preset)
-  if (palette) {
-    return theme === 'dark' ? palette.dark : palette.light
-  }
-  const brand =
-    normalizeHex(config.brandColor) ?? defaultAppearance.brandColor
-  return tokensFromBrand(brand, theme)
+  const raw = palette
+    ? theme === 'dark'
+      ? palette.dark
+      : palette.light
+    : tokensFromBrand(
+        normalizeHex(config.brandColor) ?? defaultAppearance.brandColor,
+        theme
+      )
+  // 统一校正：品牌色对比度 + muted/accent 不随主题色漂移
+  return normalizeThemeTokens(raw, theme)
 }
 
 function applyTokens(root: HTMLElement, tokens: ThemeModeTokens) {

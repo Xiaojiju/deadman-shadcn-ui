@@ -8,6 +8,29 @@ import {
   standardThemePresets,
   themePresets,
 } from './appearance'
+import {
+  normalizeThemeTokens,
+  paletteById,
+  tokensFromBrand,
+} from './theme-palettes'
+
+function luminance(hex: string) {
+  const value = hex.replace('#', '')
+  const r = parseInt(value.slice(0, 2), 16) / 255
+  const g = parseInt(value.slice(2, 4), 16) / 255
+  const b = parseInt(value.slice(4, 6), 16) / 255
+  const toLin = (c: number) =>
+    c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  return 0.2126 * toLin(r) + 0.7152 * toLin(g) + 0.0722 * toLin(b)
+}
+
+function contrast(a: string, b: string) {
+  const l1 = luminance(a)
+  const l2 = luminance(b)
+  const lighter = Math.max(l1, l2)
+  const darker = Math.min(l1, l2)
+  return (lighter + 0.05) / (darker + 0.05)
+}
 
 describe('appearance helpers', () => {
   it('exposes shadcn theme presets', () => {
@@ -68,5 +91,33 @@ describe('appearance helpers', () => {
 
   it('converts hex to hsl components', () => {
     expect(hexToHsl('#2563eb')).toBe('221 83% 53%')
+  })
+
+  it('keeps brand text readable after theme normalize in light and dark', () => {
+    const tricky = [
+      'premium-ash-white',
+      'premium-silver-fog',
+      'premium-charcoal-lime',
+      'premium-warm-ink',
+      'premium-mist-forest',
+      'yellow',
+    ]
+    for (const id of tricky) {
+      const palette = paletteById(id)
+      expect(palette).toBeTruthy()
+      const light = normalizeThemeTokens(palette!.light, 'light')
+      const dark = normalizeThemeTokens(palette!.dark, 'dark')
+      expect(contrast(light.primary, '#f8f9ff')).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(dark.primary, '#090d16')).toBeGreaterThanOrEqual(4.5)
+      expect(light.muted).toBe('#f1f5f9')
+      expect(dark.muted).toBe('#1e293b')
+    }
+  })
+
+  it('normalizes custom brand tokens for contrast', () => {
+    const pale = normalizeThemeTokens(tokensFromBrand('#d0d0d0', 'light'), 'light')
+    const ink = normalizeThemeTokens(tokensFromBrand('#190300', 'dark'), 'dark')
+    expect(contrast(pale.primary, '#f8f9ff')).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(ink.primary, '#090d16')).toBeGreaterThanOrEqual(4.5)
   })
 })

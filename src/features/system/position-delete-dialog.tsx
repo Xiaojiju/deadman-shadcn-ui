@@ -30,7 +30,7 @@ const PRIVILEGE_CODES = [
 const REASONS = ['org', 'sequence', 'archive', 'other'] as const
 
 const FIELD =
-  'h-9 w-full rounded-lg border-transparent bg-surface-subtle-light shadow-none focus-visible:border-transparent focus-visible:bg-surface-container-lowest focus-visible:ring-1 focus-visible:ring-secondary'
+  'h-9 w-full rounded-lg border-input bg-transparent shadow-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/20'
 
 type DisposeMode = 'disable' | 'delete'
 

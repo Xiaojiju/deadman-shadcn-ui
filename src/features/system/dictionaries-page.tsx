@@ -647,7 +647,7 @@ function DeleteGroupDialog({
           <div className='flex items-center justify-between gap-space-sm pt-space-xs'>
             <Button
               variant='outline'
-              className='h-9 bg-surface-container'
+              className='h-9 bg-transparent'
               disabled={pending}
               onClick={onClose}
             >
@@ -848,7 +848,7 @@ function DeleteGroupDialog({
                 placeholder={t('dictionaries.deleteGroupVerifyPlaceholder', {
                   code: group.groupCode,
                 })}
-                className='h-10 bg-surface-container-low pr-10 font-code-sm'
+                className='h-10 bg-transparent pr-10 font-code-sm'
                 onChange={(event) => setVerify(event.target.value)}
               />
               <MaterialIcon
@@ -869,7 +869,7 @@ function DeleteGroupDialog({
               <span className='text-status-destructive'> *</span>
             </Label>
             <Select value={reason || undefined} onValueChange={setReason}>
-              <SelectTrigger className='h-10 w-full bg-surface-container-low'>
+              <SelectTrigger className='h-10 w-full bg-transparent'>
                 <SelectValue
                   placeholder={t('dictionaries.deleteGroupReasonPlaceholder')}
                 />
@@ -1019,7 +1019,7 @@ function DisposeItemDialog({
           <div className='flex items-center gap-space-sm'>
             <Button
               variant='outline'
-              className='h-9 bg-surface-container'
+              className='h-9 bg-transparent'
               disabled={dispose.isPending}
               onClick={onClose}
             >
@@ -1173,7 +1173,7 @@ function DisposeItemDialog({
                   onValueChange={setMigrateTo}
                   disabled={!migrate}
                 >
-                  <SelectTrigger className='h-9 w-full bg-surface-container-lowest'>
+                  <SelectTrigger className='h-9 w-full bg-transparent'>
                     <SelectValue
                       placeholder={
                         alternatives[0]
@@ -1332,7 +1332,7 @@ function GroupForm({
           <div className='flex items-center gap-space-sm'>
             <Button
               variant='outline'
-              className='h-9 bg-surface-container-lowest shadow-xs'
+              className='h-9 bg-transparent shadow-none'
               onClick={onClose}
             >
               {t('common.cancel')}
@@ -1371,7 +1371,7 @@ function GroupForm({
               value={code}
               disabled={Boolean(existing)}
               placeholder={t('dictionaries.groupCodePlaceholder')}
-              className='h-9 bg-surface-subtle-light font-code-sm shadow-xs'
+              className='h-9 bg-transparent font-code-sm shadow-none'
               onChange={(event) =>
                 setCode(event.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))
               }
@@ -1397,7 +1397,7 @@ function GroupForm({
               value={name}
               maxLength={50}
               placeholder={t('dictionaries.groupNamePlaceholder')}
-              className='h-9 bg-surface-subtle-light shadow-xs'
+              className='h-9 bg-transparent shadow-none'
               onChange={(event) => setName(event.target.value)}
             />
             <p className='text-[12px] leading-tight text-on-surface-variant'>
@@ -1505,7 +1505,7 @@ function GroupForm({
                 min={0}
                 max={9999}
                 value={String(sortOrder)}
-                className='h-9 bg-surface-subtle-light pr-10 font-code-sm shadow-xs'
+                className='h-9 bg-transparent pr-10 font-code-sm shadow-none'
                 onChange={(event) =>
                   setSortOrder(clampSort(Number(event.target.value)))
                 }
@@ -1566,7 +1566,7 @@ function GroupForm({
               setCachePolicy(value as 'redis' | 'local' | 'none')
             }
           >
-            <SelectTrigger className='h-9 w-full bg-surface-subtle-light shadow-xs'>
+            <SelectTrigger className='h-9 w-full bg-transparent shadow-none'>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -1593,7 +1593,7 @@ function GroupForm({
           <Textarea
             value={remark}
             rows={2}
-            className='min-h-0 resize-none bg-surface-subtle-light shadow-xs'
+            className='min-h-0 resize-none bg-transparent shadow-none'
             placeholder={t('dictionaries.groupRemarkPlaceholder')}
             onChange={(event) => setRemark(event.target.value)}
           />
@@ -1717,7 +1717,7 @@ function RefreshCacheDialog({
           <div className='flex items-center gap-2.5'>
             <Button
               variant='outline'
-              className='h-9 bg-surface-container-lowest shadow-xs'
+              className='h-9 bg-transparent shadow-none'
               onClick={onClose}
             >
               {t('common.cancel')}
@@ -2225,7 +2225,7 @@ function ItemForm({
             value={parentId || '__root__'}
             onValueChange={(next) => setParentId(next === '__root__' ? '' : next)}
           >
-            <SelectTrigger className='w-full bg-surface-container-lowest'>
+            <SelectTrigger className='w-full bg-transparent'>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

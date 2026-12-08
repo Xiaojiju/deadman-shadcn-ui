@@ -251,7 +251,7 @@ export function AppearanceDrawer({
               <Input
                 value={draftColor}
                 onChange={(event) => setDraftColor(event.target.value)}
-                className='bg-surface-container-lowest pl-12 font-code-sm uppercase'
+                className='bg-transparent pl-12 font-code-sm uppercase'
               />
             </div>
             <Button

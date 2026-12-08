@@ -992,7 +992,7 @@ function UserAccessDialog({
                 <Input
                   value={query}
                   placeholder={t('users.searchRoles')}
-                  className='h-10 rounded-lg border-border-light bg-surface-bright pr-10 pl-9 font-body-sm focus-visible:border-secondary focus-visible:ring-secondary/40'
+                  className='h-10 rounded-lg border-input bg-transparent pr-10 pl-9 font-body-sm focus-visible:border-brand focus-visible:ring-brand/20'
                   onChange={(event) => setQuery(event.target.value)}
                 />
                 <MaterialIcon
@@ -1314,7 +1314,7 @@ function UserAccessDialog({
                     maxLength={128}
                     autoComplete='new-password'
                     onChange={(event) => setPassword(event.target.value)}
-                    className='h-10 rounded-lg border-border-light bg-surface-light pr-20 font-code-sm font-semibold tracking-wider text-on-surface'
+                    className='h-10 rounded-lg border-input bg-transparent pr-20 font-code-sm font-semibold tracking-wider text-on-surface'
                   />
                   <button
                     type='button'

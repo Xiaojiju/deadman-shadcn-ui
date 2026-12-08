@@ -130,7 +130,7 @@ export function PasswordPage() {
                 id='current'
                 value={current}
                 autoComplete='current-password'
-                className='h-9 bg-surface-subtle-light pl-9'
+                className='h-9 bg-transparent pl-9'
                 placeholder={t('settings.currentPassword')}
                 onChange={(event) => setCurrent(event.target.value)}
               />
@@ -156,7 +156,7 @@ export function PasswordPage() {
                 id='next'
                 value={next}
                 autoComplete='new-password'
-                className='h-9 bg-surface-subtle-light pl-9'
+                className='h-9 bg-transparent pl-9'
                 placeholder={t('settings.passwordRule')}
                 onChange={(event) => setNext(event.target.value)}
               />
@@ -244,7 +244,7 @@ export function PasswordPage() {
                 id='confirm'
                 value={confirm}
                 autoComplete='new-password'
-                className='h-9 bg-surface-subtle-light pl-9'
+                className='h-9 bg-transparent pl-9'
                 placeholder={t('settings.confirmPassword')}
                 onChange={(event) => setConfirm(event.target.value)}
               />

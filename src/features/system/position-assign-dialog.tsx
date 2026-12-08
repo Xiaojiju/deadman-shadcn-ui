@@ -441,7 +441,7 @@ export function PositionAssignDialog({
                   value={keyword}
                   onChange={(event) => setKeyword(event.target.value)}
                   placeholder={t('positions.assignSearchPlaceholder')}
-                  className='h-8 border-0 bg-surface-container-lowest pl-8 shadow-none focus-visible:ring-1 focus-visible:ring-secondary'
+                  className='h-8 border-input bg-transparent pl-8 shadow-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/20'
                 />
               </div>
               <div className='flex items-center gap-space-xs'>
@@ -813,7 +813,7 @@ export function PositionAssignDialog({
           <div className='flex w-full items-center justify-end gap-space-sm sm:w-auto'>
             <Button
               type='button'
-              className='h-9 bg-surface-container px-4 text-on-surface hover:bg-surface-subtle-light'
+              className='h-9 bg-transparent px-4 text-on-surface hover:bg-surface-subtle-light'
               variant='secondary'
               onClick={onClose}
             >

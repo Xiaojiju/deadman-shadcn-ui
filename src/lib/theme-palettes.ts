@@ -38,15 +38,64 @@ export type ThemePalette = {
   dark: ThemeModeTokens
 }
 
+/** 浅色页面底，用于对比度校验。 */
+const LIGHT_SURFACE = '#f8f9ff'
+/** 深色页面底，用于对比度校验。 */
+const DARK_SURFACE = '#090d16'
+/** 浅色 muted 中性面（不随主题色漂移）。 */
+const LIGHT_MUTED = '#f1f5f9'
+/** 深色 muted 中性面。 */
+const DARK_MUTED = '#1e293b'
+const LIGHT_MUTED_FG = '#64748b'
+const DARK_MUTED_FG = '#94a3b8'
+
+/** 解析 #RRGGBB 为通道。 */
+function parseHex(hex: string) {
+  const value = hex.replace('#', '')
+  return {
+    r: parseInt(value.slice(0, 2), 16),
+    g: parseInt(value.slice(2, 4), 16),
+    b: parseInt(value.slice(4, 6), 16),
+  }
+}
+
+/** 通道拼回 #rrggbb。 */
+function toHex(r: number, g: number, b: number) {
+  const clamp = (n: number) => Math.max(0, Math.min(255, Math.round(n)))
+  return `#${[clamp(r), clamp(g), clamp(b)]
+    .map((n) => n.toString(16).padStart(2, '0'))
+    .join('')}`
+}
+
 /** 相对亮度，用于决定前景色黑白。 */
 function relativeLuminance(hex: string) {
-  const value = hex.replace('#', '')
-  const r = parseInt(value.slice(0, 2), 16) / 255
-  const g = parseInt(value.slice(2, 4), 16) / 255
-  const b = parseInt(value.slice(4, 6), 16) / 255
-  const toLin = (c: number) =>
-    c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  const { r, g, b } = parseHex(hex)
+  const toLin = (c: number) => {
+    const s = c / 255
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+  }
   return 0.2126 * toLin(r) + 0.7152 * toLin(g) + 0.0722 * toLin(b)
+}
+
+/** WCAG 对比度。 */
+function contrastRatio(a: string, b: string) {
+  const l1 = relativeLuminance(a)
+  const l2 = relativeLuminance(b)
+  const lighter = Math.max(l1, l2)
+  const darker = Math.min(l1, l2)
+  return (lighter + 0.05) / (darker + 0.05)
+}
+
+/** 在两色之间插值；amount=0 保留 from，1 变为 to。 */
+function mixHex(from: string, to: string, amount: number) {
+  const a = parseHex(from)
+  const b = parseHex(to)
+  const t = Math.max(0, Math.min(1, amount))
+  return toHex(
+    a.r + (b.r - a.r) * t,
+    a.g + (b.g - a.g) * t,
+    a.b + (b.b - a.b) * t
+  )
 }
 
 /** 在品牌色上自动选黑/白前景。 */
@@ -55,7 +104,110 @@ function onColor(hex: string) {
 }
 
 /**
+ * 调整颜色直到相对背景达到最低对比度。
+ * 浅底偏亮色会加深，深底偏暗色会提亮，避免 text-secondary / 按钮色发灰。
+ */
+function ensureContrast(hex: string, background: string, minRatio = 4.5) {
+  if (contrastRatio(hex, background) >= minRatio) return hex.toLowerCase()
+  const toward = relativeLuminance(background) > 0.5 ? '#000000' : '#ffffff'
+  let result = hex
+  for (let step = 0.08; step <= 1; step += 0.08) {
+    result = mixHex(hex, toward, step)
+    if (contrastRatio(result, background) >= minRatio) {
+      return result.toLowerCase()
+    }
+  }
+  return toward
+}
+
+/** 生成偏浅的品牌容器色（芯片底、accent）。 */
+function softContainer(brand: string, softHint?: string) {
+  const hint = softHint && relativeLuminance(softHint) >= 0.72 ? softHint : null
+  return (hint ?? mixHex(brand, '#ffffff', 0.88)).toLowerCase()
+}
+
+/** 生成偏深的品牌容器色（暗色芯片底）。 */
+function deepContainer(brand: string, deepHint?: string) {
+  const hint = deepHint && relativeLuminance(deepHint) <= 0.28 ? deepHint : null
+  return (hint ?? mixHex(brand, '#000000', 0.55)).toLowerCase()
+}
+
+/**
+ * 归一化任意主题 token：保证品牌色在当前模式下可读，
+ * muted 保持中性面，accent / container 落在正确明度区间。
+ */
+export function normalizeThemeTokens(
+  tokens: ThemeModeTokens,
+  mode: 'light' | 'dark'
+): ThemeModeTokens {
+  const surface = mode === 'dark' ? DARK_SURFACE : LIGHT_SURFACE
+  const brand = ensureContrast(tokens.brand || tokens.primary, surface, 4.5)
+  const brandFg = onColor(brand)
+
+  if (mode === 'light') {
+    const accent = softContainer(brand, tokens.accent)
+    const container = softContainer(brand, tokens.secondaryFixed)
+    const onAccent = ensureContrast(
+      tokens.accentForeground || brand,
+      accent,
+      4.5
+    )
+    const onContainer = ensureContrast(
+      tokens.onSecondaryFixed || brand,
+      container,
+      4.5
+    )
+    return {
+      primary: brand,
+      primaryForeground: brandFg,
+      secondary: brand,
+      secondaryForeground: brandFg,
+      accent,
+      accentForeground: onAccent,
+      muted: LIGHT_MUTED,
+      mutedForeground: LIGHT_MUTED_FG,
+      ring: brand,
+      brand,
+      secondaryFixed: container,
+      onSecondaryFixed: onContainer,
+      primaryContainer: container,
+      onPrimaryContainer: onContainer,
+    }
+  }
+
+  const accent = deepContainer(brand, tokens.accent)
+  const container = deepContainer(brand, tokens.secondaryFixed)
+  const onAccent = ensureContrast(
+    tokens.accentForeground || '#f8fafc',
+    accent,
+    4.5
+  )
+  const onContainer = ensureContrast(
+    tokens.onSecondaryFixed || '#f8fafc',
+    container,
+    4.5
+  )
+  return {
+    primary: brand,
+    primaryForeground: brandFg,
+    secondary: brand,
+    secondaryForeground: brandFg,
+    accent,
+    accentForeground: onAccent,
+    muted: DARK_MUTED,
+    mutedForeground: DARK_MUTED_FG,
+    ring: brand,
+    brand,
+    secondaryFixed: container,
+    onSecondaryFixed: onContainer,
+    primaryContainer: container,
+    onPrimaryContainer: onContainer,
+  }
+}
+
+/**
  * 由「主色 + 中性底 + 可选强调」拼一套语义色，供高级原色使用。
+ * 实际可读性由 normalizeThemeTokens 在应用时兜底。
  *
  * @param brand 品牌主色（按钮 / 焦点环）
  * @param soft 浅色中性底（accent / container）
@@ -67,17 +219,16 @@ function premiumTokens(
   deep?: string
 ): { light: ThemeModeTokens; dark: ThemeModeTokens } {
   const deepTone = deep ?? brand
-  const brandFg = onColor(brand)
   return {
     light: {
       primary: brand,
-      primaryForeground: brandFg,
+      primaryForeground: onColor(brand),
       secondary: brand,
-      secondaryForeground: brandFg,
+      secondaryForeground: onColor(brand),
       accent: soft,
       accentForeground: deepTone,
-      muted: soft,
-      mutedForeground: '#64748b',
+      muted: LIGHT_MUTED,
+      mutedForeground: LIGHT_MUTED_FG,
       ring: brand,
       brand,
       secondaryFixed: soft,
@@ -87,13 +238,13 @@ function premiumTokens(
     },
     dark: {
       primary: brand,
-      primaryForeground: brandFg,
+      primaryForeground: onColor(brand),
       secondary: brand,
-      secondaryForeground: brandFg,
+      secondaryForeground: onColor(brand),
       accent: deepTone,
       accentForeground: soft,
-      muted: deepTone,
-      mutedForeground: '#a1a1aa',
+      muted: DARK_MUTED,
+      mutedForeground: DARK_MUTED_FG,
       ring: brand,
       brand,
       secondaryFixed: deepTone,
@@ -109,40 +260,41 @@ export function tokensFromBrand(
   brand: string,
   mode: 'light' | 'dark'
 ): ThemeModeTokens {
+  const fg = onColor(brand)
   if (mode === 'dark') {
     return {
       primary: brand,
-      primaryForeground: '#0b1220',
+      primaryForeground: fg,
       secondary: brand,
-      secondaryForeground: '#0b1220',
-      accent: '#1e293b',
+      secondaryForeground: fg,
+      accent: DARK_MUTED,
       accentForeground: '#f8fafc',
-      muted: '#1e293b',
-      mutedForeground: '#94a3b8',
+      muted: DARK_MUTED,
+      mutedForeground: DARK_MUTED_FG,
       ring: brand,
       brand,
-      secondaryFixed: '#222a4a',
-      onSecondaryFixed: '#dbe1ff',
-      primaryContainer: '#1e293b',
+      secondaryFixed: deepContainer(brand),
+      onSecondaryFixed: '#e2e8f0',
+      primaryContainer: deepContainer(brand),
       onPrimaryContainer: '#e2e8f0',
     }
   }
   // 本仓库大量 text-secondary / bg-secondary 用作品牌强调色，故 secondary 与 primary 对齐。
   return {
     primary: brand,
-    primaryForeground: '#ffffff',
+    primaryForeground: fg,
     secondary: brand,
-    secondaryForeground: '#ffffff',
-    accent: '#eff6ff',
-    accentForeground: '#0f172a',
-    muted: '#f1f5f9',
-    mutedForeground: '#64748b',
+    secondaryForeground: fg,
+    accent: softContainer(brand),
+    accentForeground: ensureContrast(brand, softContainer(brand), 4.5),
+    muted: LIGHT_MUTED,
+    mutedForeground: LIGHT_MUTED_FG,
     ring: brand,
     brand,
-    secondaryFixed: '#dbeafe',
-    onSecondaryFixed: '#1e3a8a',
-    primaryContainer: '#dbeafe',
-    onPrimaryContainer: '#1e3a8a',
+    secondaryFixed: softContainer(brand),
+    onSecondaryFixed: ensureContrast(brand, softContainer(brand), 4.5),
+    primaryContainer: softContainer(brand),
+    onPrimaryContainer: ensureContrast(brand, softContainer(brand), 4.5),
   }
 }
 

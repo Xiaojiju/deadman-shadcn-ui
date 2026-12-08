@@ -23,6 +23,11 @@ export const navGroups: NavGroup[] = [
     labelKey: 'nav.process',
     items: [
       {
+        to: '/process/start',
+        labelKey: 'nav.processStart',
+        glyph: 'playlist_add',
+      },
+      {
         to: '/process/tasks',
         labelKey: 'nav.processTasks',
         glyph: 'pending_actions',
@@ -83,7 +88,14 @@ export const navGroups: NavGroup[] = [
   {
     id: 'files',
     labelKey: 'nav.files',
-    items: [{ to: '/files', labelKey: 'nav.fileManager', glyph: 'folder' }],
+    items: [
+      {
+        to: '/files',
+        labelKey: 'nav.fileManager',
+        glyph: 'folder',
+        permissionRoute: '/files',
+      },
+    ],
   },
   {
     id: 'knowledge',
@@ -224,7 +236,9 @@ export function crumbsFor(
       ? 'nav.processModels'
       : pathname.includes('archived')
         ? 'nav.processArchived'
-        : 'nav.processTasks'
+        : pathname.includes('start')
+          ? 'nav.processStart'
+          : 'nav.processTasks'
     return [
       { labelKey: 'nav.workbench', to: '/overview' },
       { labelKey: 'nav.process' },

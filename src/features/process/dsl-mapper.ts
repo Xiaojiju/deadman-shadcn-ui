@@ -7,7 +7,7 @@ export type LinearStage = {
   nodeCode: string
   nodeName: string
   body: string
-  kind?: 'approve' | 'gateway' | 'parallel' | 'inclusive' | 'service'
+  kind?: 'approve' | 'gateway' | 'parallel' | 'inclusive' | 'service' | 'cc'
   assigneeType: 'USER' | 'ROLE' | 'MANAGER'
   assigneeRef: string
   slaHours?: number
@@ -200,6 +200,26 @@ export function stagesToDsl(input: {
       continue
     }
 
+    if (stage.kind === 'cc') {
+      const assigneeType =
+        stage.assigneeType === 'ROLE' ? 'ROLE' : 'USER'
+      const assigneeRef = stage.assigneeRef?.trim()
+      if (!assigneeRef) {
+        throw new Error(`抄送节点「${stage.title}」未配置抄送对象`)
+      }
+      const code = stage.nodeCode?.trim() || `cc_${i + 1}`
+      nodes.push({
+        code,
+        type: 'CC',
+        name: stage.nodeName?.trim() || stage.title || '抄送知会',
+        assigneeType,
+        assigneeRef,
+      })
+      connectFromPrev(code)
+      prev = code
+      continue
+    }
+
     if (stage.kind === 'parallel' || stage.kind === 'inclusive') {
       const branches = stage.branches ?? []
       if (branches.length < 2) {
@@ -348,6 +368,21 @@ export function dslToStages(dsl: WorkflowDsl): LinearStage[] {
 
     if (node.type === 'SERVICE') {
       stages.push(toServiceStage(node, stages.length))
+      cursor = edges.find((e) => e.from === cursor)?.to
+      continue
+    }
+
+    if (node.type === 'CC') {
+      stages.push({
+        id: `s_${node.code}`,
+        title: node.name || '抄送知会',
+        nodeCode: node.code,
+        nodeName: node.name || '抄送知会',
+        body: '到达节点后向指定对象发送抄送，不阻塞审批推进',
+        kind: 'cc',
+        assigneeType: node.assigneeType === 'ROLE' ? 'ROLE' : 'USER',
+        assigneeRef: node.assigneeRef ?? '',
+      })
       cursor = edges.find((e) => e.from === cursor)?.to
       continue
     }

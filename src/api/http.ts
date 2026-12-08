@@ -39,8 +39,8 @@ export async function request<T>(
   return result.data
 }
 
-/** 下载需要登录态的文件（CSV 等），失败时抛出后端文案。 */
-export async function downloadFile(path: string, filename: string) {
+/** 拉取需要登录态的二进制内容（预览 / 下载共用）。 */
+export async function fetchAuthorizedBlob(path: string) {
   const session = readSession()
   const previous = session ?? readStoredSession()
   const response = await fetch(path, {
@@ -64,7 +64,12 @@ export async function downloadFile(path: string, filename: string) {
     } | null
     throw new Error(result?.msg || `请求失败（HTTP ${response.status}）`)
   }
-  const blob = await response.blob()
+  return response.blob()
+}
+
+/** 下载需要登录态的文件（CSV 等），失败时抛出后端文案。 */
+export async function downloadFile(path: string, filename: string) {
+  const blob = await fetchAuthorizedBlob(path)
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
@@ -114,11 +119,16 @@ export async function uploadAvatar(source: string | undefined) {
 /** 上传通用文件，返回持久可访问 URL（站内信配图等） */
 export async function uploadFile(
   file: File,
-  bizType = 'banner'
+  bizType = 'banner',
+  options?: { accessLevel?: string; watermarkEnabled?: boolean }
 ): Promise<{ id: string; accessUrl: string }> {
   const form = new FormData()
   form.append('file', file, file.name)
   form.append('bizType', bizType)
+  if (options?.accessLevel) form.append('accessLevel', options.accessLevel)
+  if (options?.watermarkEnabled != null) {
+    form.append('watermarkEnabled', String(options.watermarkEnabled))
+  }
   const meta = await request<{ id: string; accessUrl?: string | null }>(
     '/api/files/upload',
     'POST',

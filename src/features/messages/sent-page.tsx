@@ -324,7 +324,7 @@ export function SentPage() {
   }
 
   const selectClass =
-    'h-9 rounded-lg border-0 bg-surface-subtle-light px-3 font-body-sm text-on-surface shadow-none transition-colors hover:bg-surface-container-low'
+    'h-9 rounded-lg border-input bg-transparent px-3 font-body-sm text-on-surface shadow-none transition-colors'
 
   return (
     <div className='flex flex-col gap-space-lg'>
@@ -420,7 +420,7 @@ export function SentPage() {
               setPage(1)
             }}
             placeholder={t('messages.searchSentPlaceholder')}
-            className='h-9 w-full rounded-lg bg-surface-subtle-light py-2 pr-8 pl-9 font-body-sm text-on-surface outline-none placeholder:text-foreground-muted-light focus:bg-surface-container-lowest focus:ring-1 focus:ring-secondary'
+            className='h-9 w-full rounded-lg border border-input bg-transparent py-2 pr-8 pl-9 font-body-sm text-on-surface outline-none placeholder:text-foreground-muted-light focus:border-brand focus:ring-2 focus:ring-brand/20'
           />
         </div>
         <div className='flex w-full flex-wrap items-center gap-space-xs md:w-auto'>

@@ -16,9 +16,9 @@ import {
   type FlowDefinitionSummary,
   type WorkflowDsl,
   type WorkflowDslMeta,
-  type WorkflowDslNode,
 } from '@/api/process'
-import { profileApi } from '@/api/system'
+import { profileApi, rolesApi, usersApi } from '@/api/system'
+import type { Role, User } from '@/types/system'
 import { useAuthority } from '@/api/authority'
 import { cn, formatDateTime } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -33,6 +33,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { ProcessFlowPreview } from '@/features/process/process-flow-preview'
 import { AppPagination } from '@/components/business/app-pagination'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
@@ -142,6 +143,20 @@ export function DefinitionsPage() {
     staleTime: 60_000,
   })
   const selectedDetail = detailQuery.data
+
+  const usersQuery = useQuery({
+    queryKey: ['users', 'process-def-preview'],
+    queryFn: () => usersApi.list(),
+    enabled: Boolean(selected?.id),
+    staleTime: 60_000,
+  })
+
+  const rolesQuery = useQuery({
+    queryKey: ['roles', 'process-def-preview'],
+    queryFn: () => rolesApi.list(),
+    enabled: Boolean(selected?.id),
+    staleTime: 60_000,
+  })
 
   const versionsQuery = useQuery({
     queryKey: ['process-definition-versions', publishTarget?.defKey],
@@ -422,14 +437,14 @@ export function DefinitionsPage() {
                 if (event.key === 'Enter') applyKeyword()
               }}
               placeholder={t('copy.def.search')}
-              className='h-8 border-0 bg-surface-container-low pl-8 shadow-none focus-visible:ring-1 focus-visible:ring-secondary'
+              className='h-8 border-input bg-transparent pl-8 shadow-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/20'
             />
           </div>
           <Select
             value={category}
             onValueChange={(value) => setCategory(value ?? ALL_CATEGORIES)}
           >
-            <SelectTrigger className='h-8 w-[200px] border-0 bg-surface-container-low shadow-none'>
+            <SelectTrigger className='h-8 w-[200px] border-input bg-transparent shadow-none'>
               <SelectValue placeholder={t('copy.def.allCategories')} />
             </SelectTrigger>
             <SelectContent>
@@ -476,7 +491,7 @@ export function DefinitionsPage() {
             value={triggerMode}
             onValueChange={(value) => setTriggerMode(value ?? '全部触发模式')}
           >
-            <SelectTrigger className='h-8 w-[200px] border-0 bg-surface-container-low shadow-none'>
+            <SelectTrigger className='h-8 w-[200px] border-input bg-transparent shadow-none'>
               <SelectValue placeholder={t('copy.def.allTriggers')} />
             </SelectTrigger>
             <SelectContent>
@@ -586,15 +601,12 @@ export function DefinitionsPage() {
               rows.map((row) => {
                 const active = selected?.id === row.id
                 const detail = active ? selectedDetail : undefined
-                const nodes = detail?.dsl?.nodes ?? []
                 const activeCount = activeByDefKey.get(row.defKey) ?? 0
                 return (
                   <DefinitionListCard
                     key={row.id}
                     row={row}
-                    nodes={nodes}
                     meta={detail?.dsl?.meta}
-                    topologyPending={active && detailQuery.isPending}
                     active={active}
                     activeCount={activeCount}
                     editing={editingId === row.id}
@@ -638,6 +650,8 @@ export function DefinitionsPage() {
         <DetailPanel
           row={selected}
           detail={selectedDetail}
+          users={usersQuery.data ?? []}
+          roles={rolesQuery.data ?? []}
           activeCount={selected ? activeByDefKey.get(selected.defKey) ?? 0 : 0}
           onEnterCanvas={() => {
             if (!selected) return
@@ -806,9 +820,7 @@ function StatCard({
 
 function DefinitionListCard({
   row,
-  nodes,
   meta,
-  topologyPending,
   active,
   activeCount,
   editing,
@@ -824,9 +836,7 @@ function DefinitionListCard({
   deleting,
 }: {
   row: FlowDefinitionSummary
-  nodes: WorkflowDslNode[]
   meta?: WorkflowDslMeta
-  topologyPending: boolean
   active: boolean
   activeCount: number
   editing: boolean
@@ -845,10 +855,6 @@ function DefinitionListCard({
   const draft = row.status === 'DRAFT'
   const published = row.status === 'PUBLISHED'
   const scope = startScopeHint(meta, row.category)
-  const sla = slaCaption(nodes, draft, deprecated)
-  const stages = nodes.filter(
-    (node) => node.type !== 'START' && node.type !== 'END'
-  ).length
 
   return (
     <div
@@ -907,73 +913,6 @@ function DefinitionListCard({
         <span className='shrink-0'>
           <StatusPill status={row.status} />
         </span>
-      </div>
-
-      <div className='flex flex-col gap-2 rounded-md bg-surface-container-lowest p-2.5'>
-        <div className='flex items-center justify-between gap-2 font-label-sm text-[12px] text-foreground-muted-light'>
-          <div className='flex min-w-0 items-center gap-1.5'>
-            <MaterialIcon
-              name='linear_scale'
-              size={16}
-              className={active ? 'text-secondary' : 'text-foreground-muted-light'}
-            />
-            <span className='truncate font-medium text-on-surface'>
-              {!active && nodes.length === 0
-                ? i18n.t('copy.def.topologyOnSelect')
-                : topologyPending
-                  ? i18n.t('copy.def.topologyLoading')
-                  : `节点拓扑流转 (${stages || (nodes.length ? 1 : 0)}阶段 · ${nodes.length}节点)`}
-            </span>
-          </div>
-          {sla ? (
-            <span
-              className={cn(
-                'flex shrink-0 items-center gap-1 font-code-sm text-[11px]',
-                sla.warn ? 'text-status-warning' : 'text-foreground-muted-light'
-              )}
-            >
-              {sla.icon ? <MaterialIcon name={sla.icon} size={13} /> : null}
-              {sla.text}
-            </span>
-          ) : null}
-        </div>
-        {nodes.length > 0 ? (
-          <div className='flex items-center gap-1.5 overflow-x-auto py-0.5 font-code-sm text-[11px]'>
-            {nodes.map((node, index) => {
-              const chip = nodeChip(node)
-              return (
-                <span key={node.code} className='contents'>
-                  {index > 0 ? (
-                    <MaterialIcon
-                      name='trending_flat'
-                      size={14}
-                      className='shrink-0 text-outline-variant'
-                    />
-                  ) : null}
-                  <span
-                    className={cn(
-                      'inline-flex shrink-0 items-center gap-1 rounded px-2 py-1',
-                      chip.className
-                    )}
-                  >
-                    {chip.icon ? (
-                      <MaterialIcon name={chip.icon} size={12} />
-                    ) : chip.dot ? (
-                      <span className='h-1.5 w-1.5 rounded-full bg-secondary' />
-                    ) : null}
-                    <span className='max-w-[9rem] truncate'>
-                      {node.name || node.code}
-                    </span>
-                  </span>
-                </span>
-              )
-            })}
-          </div>
-        ) : topologyPending || !active ? null : (
-          <p className='font-body-sm text-[12px] text-foreground-muted-light'>
-            暂无节点拓扑，进入编排后会显示流转条。
-          </p>
-        )}
       </div>
 
       <div className='flex flex-col justify-between gap-2 pt-1 sm:flex-row sm:items-center'>
@@ -1066,6 +1005,8 @@ function DefinitionListCard({
 function DetailPanel({
   row,
   detail,
+  users,
+  roles,
   activeCount,
   onEnterCanvas,
   onForm,
@@ -1075,6 +1016,8 @@ function DetailPanel({
 }: {
   row?: FlowDefinitionSummary
   detail?: FlowDefinitionDetail
+  users: User[]
+  roles: Role[]
   activeCount: number
   onEnterCanvas: () => void
   onForm: () => void
@@ -1159,8 +1102,9 @@ function DetailPanel({
               <MaterialIcon name='alt_route' size={16} className='text-secondary' />
               DAG 节点执行拓扑 ({nodes.length} 步链路)
             </span>
-            <span className='font-code-sm text-[11px] text-foreground-muted-light'>
-              DSL
+            <span className='inline-flex items-center gap-1 rounded-full bg-status-info-bg-light px-2 py-0.5 font-label-sm text-secondary'>
+              <span className='size-1.5 rounded-full bg-secondary' />
+              含网关条件
             </span>
           </div>
           {nodes.length === 0 ? (
@@ -1168,35 +1112,13 @@ function DetailPanel({
               暂无节点拓扑，请进入编排画布完善。
             </p>
           ) : (
-            <div className='relative flex flex-col gap-3.5'>
-              {nodes.map((node, index) => (
-                <div key={node.code} className='relative flex flex-col gap-0.5 pl-6'>
-                  {index < nodes.length - 1 ? (
-                    <span className='absolute top-[9px] left-[5px] h-[calc(100%+0.875rem)] w-px -translate-x-1/2 bg-surface-container' />
-                  ) : null}
-                  <span
-                    className={cn(
-                      'absolute top-1 left-0 z-[1] size-2.5 rounded-full ring-2 ring-surface-container-lowest',
-                      nodeDotClass(node.type)
-                    )}
-                  />
-                  <div className='flex items-center justify-between text-[12px]'>
-                    <span className='font-body-md-medium font-medium text-on-surface'>
-                      [{String(index + 1).padStart(2, '0')} {nodeTypeLabel(node.type)}]{' '}
-                      {node.name}
-                    </span>
-                    <span className='rounded bg-surface-container px-1 font-code-sm text-[10px] text-foreground-muted-light'>
-                      {node.type}
-                    </span>
-                  </div>
-                  <p className='font-body-sm text-[11px] text-foreground-muted-light'>
-                    {node.code}
-                    {node.slaHours != null ? ` · SLA ${node.slaHours}h` : ''}
-                    {node.approveMode ? ` · ${node.approveMode}` : ''}
-                  </p>
-                </div>
-              ))}
-            </div>
+            <ProcessFlowPreview
+              dsl={detail?.dsl}
+              users={users}
+              roles={roles}
+              emptyText='暂无节点拓扑，请进入编排画布完善。'
+              className='rounded-lg border border-border-light bg-surface-muted-light/40 p-3'
+            />
           )}
         </div>
 
@@ -1315,23 +1237,22 @@ function OfflineDefinitionDialog({
       }}
       title={t('copy.def.offlineTitle')}
       description={t('copy.def.offlineSubtitle')}
-      className='max-w-lg border-border-light bg-white shadow-2xl'
-      headerClassName='border-border-light'
+      className='max-w-lg shadow-2xl'
       bodyClassName='flex flex-col gap-4'
-      footerClassName='flex-col items-stretch justify-between gap-3 border-border-light bg-slate-50/70 sm:flex-row sm:items-center'
+      footerClassName='flex-col items-stretch justify-between gap-3 bg-muted/50 sm:flex-row sm:items-center'
       leading={
-        <span className='flex size-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600'>
+        <span className='flex size-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300'>
           <MaterialIcon name='warning' size={22} />
         </span>
       }
       footer={
         row ? (
           <>
-            <div className='flex items-center gap-1.5 text-[11px] text-foreground-muted-light'>
-              <MaterialIcon name='verified_user' size={15} className='text-slate-400' />
+            <div className='flex items-center gap-1.5 text-[11px] text-muted-foreground'>
+              <MaterialIcon name='verified_user' size={15} className='text-muted-foreground' />
               <span>
                 {t('copy.def.deleteOperator')}{' '}
-                <strong className='font-code-sm text-on-surface'>{operator}</strong>
+                <strong className='font-code-sm text-foreground'>{operator}</strong>
                 {' · '}
                 {t('copy.def.deleteAudit')}
               </span>
@@ -1341,7 +1262,7 @@ function OfflineDefinitionDialog({
                 {t('common.cancel')}
               </Button>
               <Button
-                className='h-9 bg-amber-600 text-white hover:bg-amber-700'
+                className='h-9 bg-amber-600 text-white hover:bg-amber-700 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-amber-950'
                 disabled={!ack || preview.isPending}
                 isLoading={pending}
                 onClick={() => onConfirm(strategy)}
@@ -1356,35 +1277,37 @@ function OfflineDefinitionDialog({
     >
       {row ? (
         <>
-          <div className='flex flex-col gap-2.5 rounded-lg border border-border-light bg-slate-50 p-3.5'>
+          <div className='flex flex-col gap-2.5 rounded-lg border border-border bg-muted/40 p-3.5'>
             <div className='flex items-center justify-between gap-2'>
-              <span className='font-body-md-medium text-[13px] font-semibold text-on-surface'>
+              <span className='font-body-md-medium text-[13px] font-semibold text-foreground'>
                 {row.title}
               </span>
               <div className='flex shrink-0 items-center gap-1.5'>
-                <span className='rounded bg-status-success-bg-light px-1.5 py-0.5 font-code-sm text-[11px] font-medium text-status-success'>
+                <span className='rounded bg-emerald-500/15 px-1.5 py-0.5 font-code-sm text-[11px] font-medium text-emerald-700 dark:text-emerald-300'>
                   {versionLabel}
                 </span>
                 <StatusPill status={row.status} />
               </div>
             </div>
-            <div className='flex items-center justify-between border-t border-border-light/60 pt-1 text-[12px]'>
-              <span className='text-foreground-muted-light'>{t('copy.def.offlineKey')}</span>
-              <span className='rounded border border-border-light bg-white px-2 py-0.5 font-code-sm text-[11px] font-medium text-on-surface'>
+            <div className='flex items-center justify-between border-t border-border/60 pt-1 text-[12px]'>
+              <span className='text-muted-foreground'>{t('copy.def.offlineKey')}</span>
+              <span className='rounded border border-border bg-background px-2 py-0.5 font-code-sm text-[11px] font-medium text-foreground'>
                 {row.defKey}
               </span>
             </div>
             <div className='flex items-center justify-between text-[12px]'>
-              <span className='text-foreground-muted-light'>{t('copy.def.offlineRunning')}</span>
-              <span className='font-body-sm text-on-surface'>
-                <strong className='font-code-sm text-status-success'>{runningLabel}</strong>{' '}
+              <span className='text-muted-foreground'>{t('copy.def.offlineRunning')}</span>
+              <span className='font-body-sm text-foreground'>
+                <strong className='font-code-sm text-emerald-700 dark:text-emerald-300'>
+                  {runningLabel}
+                </strong>{' '}
                 {t('copy.def.offlineRunningUnit')}
               </span>
             </div>
           </div>
 
           <div className='flex flex-col gap-2'>
-            <span className='font-label-sm font-semibold text-on-surface'>
+            <span className='font-label-sm font-semibold text-foreground'>
               {t('copy.def.offlineStrategy')}
             </span>
             <RadioGroup
@@ -1394,21 +1317,21 @@ function OfflineDefinitionDialog({
             >
               <label
                 className={cn(
-                  'flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5',
+                  'flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 transition-colors',
                   strategy === 'SMOOTH'
-                    ? 'border-amber-300 bg-amber-50/60'
-                    : 'border-border-light'
+                    ? 'border-amber-500/50 bg-amber-500/10'
+                    : 'border-border hover:bg-muted/40'
                 )}
               >
                 <RadioGroupItem value='SMOOTH' className='mt-0.5' disabled={pending} />
                 <span className='min-w-0'>
-                  <span className='flex items-center gap-2 font-body-md-medium text-on-surface'>
+                  <span className='flex items-center gap-2 font-body-md-medium text-foreground'>
                     {t('copy.def.offlineSmooth')}
-                    <span className='rounded bg-amber-100 px-1.5 py-0.5 font-label-sm text-[11px] text-amber-700'>
+                    <span className='rounded bg-amber-500/20 px-1.5 py-0.5 font-label-sm text-[11px] text-amber-800 dark:text-amber-200'>
                       {t('copy.def.offlineRecommended')}
                     </span>
                   </span>
-                  <span className='mt-1 block font-body-sm text-[12px] leading-relaxed text-foreground-muted-light'>
+                  <span className='mt-1 block font-body-sm text-[12px] leading-relaxed text-muted-foreground'>
                     {t('copy.def.offlineSmoothHint', {
                       count: runningLabel,
                       version: versionLabel,
@@ -1418,18 +1341,18 @@ function OfflineDefinitionDialog({
               </label>
               <label
                 className={cn(
-                  'flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5',
+                  'flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 transition-colors',
                   strategy === 'MIGRATE'
-                    ? 'border-amber-300 bg-amber-50/60'
-                    : 'border-border-light'
+                    ? 'border-amber-500/50 bg-amber-500/10'
+                    : 'border-border hover:bg-muted/40'
                 )}
               >
                 <RadioGroupItem value='MIGRATE' className='mt-0.5' disabled={pending} />
                 <span className='min-w-0'>
-                  <span className='font-body-md-medium text-on-surface'>
+                  <span className='font-body-md-medium text-foreground'>
                     {t('copy.def.offlineMigrate')}
                   </span>
-                  <span className='mt-1 block font-body-sm text-[12px] leading-relaxed text-foreground-muted-light'>
+                  <span className='mt-1 block font-body-sm text-[12px] leading-relaxed text-muted-foreground'>
                     {t('copy.def.offlineMigrateHint')}
                   </span>
                 </span>
@@ -1437,9 +1360,13 @@ function OfflineDefinitionDialog({
             </RadioGroup>
           </div>
 
-          <div className='flex items-start gap-2.5 rounded-lg border border-amber-200/80 bg-amber-50/80 p-3.5'>
-            <MaterialIcon name='info' size={18} className='mt-0.5 shrink-0 text-amber-600' />
-            <p className='text-[12px] leading-relaxed text-amber-950'>
+          <div className='flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3.5'>
+            <MaterialIcon
+              name='info'
+              size={18}
+              className='mt-0.5 shrink-0 text-amber-700 dark:text-amber-300'
+            />
+            <p className='text-[12px] leading-relaxed text-amber-950 dark:text-amber-100'>
               {t('copy.def.offlineFormPrefix')}{' '}
               <strong className='font-code-sm'>{linkedForm}</strong>{' '}
               {t('copy.def.offlineFormSuffix')}
@@ -1451,9 +1378,9 @@ function OfflineDefinitionDialog({
               checked={ack}
               disabled={pending}
               onCheckedChange={(value) => setAck(value === true)}
-              className='border-border-light data-[state=checked]:border-amber-600 data-[state=checked]:bg-amber-600'
+              className='border-border data-[state=checked]:border-amber-600 data-[state=checked]:bg-amber-600 data-[state=checked]:text-white'
             />
-            <span className='font-body-sm text-[12px] text-on-surface-variant'>
+            <span className='font-body-sm text-[12px] text-muted-foreground'>
               {t('copy.def.offlineAck', { count: runningLabel })}
             </span>
           </label>
@@ -1524,23 +1451,22 @@ function DeleteDefinitionDialog({
       }}
       title={t('copy.def.deleteTitle')}
       description={t('copy.def.deleteSubtitle')}
-      className='max-w-[540px] border-border-light bg-white shadow-2xl'
-      headerClassName='border-border-light'
+      className='max-w-[540px] shadow-2xl'
       bodyClassName='flex flex-col gap-4'
-      footerClassName='flex-col items-stretch justify-between gap-3 border-border-light bg-slate-50/70 sm:flex-row sm:items-center'
+      footerClassName='flex-col items-stretch justify-between gap-3 bg-muted/50 sm:flex-row sm:items-center'
       leading={
-        <span className='flex size-10 shrink-0 items-center justify-center rounded-full border border-red-100 bg-red-50 text-red-600'>
+        <span className='flex size-10 shrink-0 items-center justify-center rounded-full border border-red-500/30 bg-red-500/15 text-red-600 dark:text-red-300'>
           <MaterialIcon name='delete_forever' size={22} />
         </span>
       }
       footer={
         row ? (
           <>
-            <div className='flex items-center gap-1.5 text-[11px] text-foreground-muted-light'>
-              <MaterialIcon name='verified_user' size={15} className='text-slate-400' />
+            <div className='flex items-center gap-1.5 text-[11px] text-muted-foreground'>
+              <MaterialIcon name='verified_user' size={15} className='text-muted-foreground' />
               <span>
                 {t('copy.def.deleteOperator')}{' '}
-                <strong className='font-code-sm text-on-surface'>{operator}</strong>
+                <strong className='font-code-sm text-foreground'>{operator}</strong>
                 {' · '}
                 {t('copy.def.deleteAudit')}
               </span>
@@ -1551,7 +1477,7 @@ function DeleteDefinitionDialog({
               </Button>
               <Button
                 variant='destructive'
-                className='h-9 bg-red-600 hover:bg-red-700'
+                className='h-9'
                 disabled={!keyMatched || !ack}
                 isLoading={pending}
                 onClick={onConfirm}
@@ -1566,36 +1492,40 @@ function DeleteDefinitionDialog({
     >
       {row ? (
         <>
-          <div className='flex flex-col gap-2.5 rounded-lg border border-border-light bg-slate-50 p-3.5'>
+          <div className='flex flex-col gap-2.5 rounded-lg border border-border bg-muted/40 p-3.5'>
             <div className='flex items-center justify-between gap-2'>
-              <span className='font-body-md-medium text-[13px] font-semibold text-on-surface'>
+              <span className='font-body-md-medium text-[13px] font-semibold text-foreground'>
                 {row.title}
               </span>
               <div className='flex shrink-0 items-center gap-1.5'>
-                <span className='rounded bg-surface-container px-1.5 py-0.5 font-code-sm text-[11px] font-medium text-foreground-muted-light'>
+                <span className='rounded bg-muted px-1.5 py-0.5 font-code-sm text-[11px] font-medium text-muted-foreground'>
                   {versionBadge(row)}
                 </span>
                 <StatusPill status={row.status} />
               </div>
             </div>
-            <div className='flex items-center justify-between border-t border-border-light/60 pt-1 text-[12px]'>
-              <span className='text-foreground-muted-light'>{t('copy.def.deleteKey')}</span>
-              <span className='rounded border border-border-light bg-white px-2 py-0.5 font-code-sm text-[11px] font-medium text-on-surface'>
+            <div className='flex items-center justify-between border-t border-border/60 pt-1 text-[12px]'>
+              <span className='text-muted-foreground'>{t('copy.def.deleteKey')}</span>
+              <span className='rounded border border-border bg-background px-2 py-0.5 font-code-sm text-[11px] font-medium text-foreground'>
                 {row.defKey}
               </span>
             </div>
             <div className='flex items-center justify-between text-[12px]'>
-              <span className='text-foreground-muted-light'>{t('copy.def.deleteHistory')}</span>
-              <span className='font-body-sm text-[12px] text-on-surface'>
+              <span className='text-muted-foreground'>{t('copy.def.deleteHistory')}</span>
+              <span className='font-body-sm text-[12px] text-foreground'>
                 <strong className='font-code-sm'>{historyLabel}</strong>{' '}
                 {t('copy.def.deleteHistoryKeep')}
               </span>
             </div>
           </div>
 
-          <div className='flex items-start gap-2.5 rounded-lg border border-amber-200/80 bg-amber-50/80 p-3.5'>
-            <MaterialIcon name='warning' size={18} className='mt-0.5 shrink-0 text-amber-600' />
-            <div className='flex flex-col gap-1 text-[12px] leading-relaxed text-amber-950'>
+          <div className='flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3.5'>
+            <MaterialIcon
+              name='warning'
+              size={18}
+              className='mt-0.5 shrink-0 text-amber-700 dark:text-amber-300'
+            />
+            <div className='flex flex-col gap-1 text-[12px] leading-relaxed text-amber-950 dark:text-amber-100'>
               <div>
                 <strong className='font-semibold'>{t('copy.def.deleteInFlightTitle')}</strong>
                 {t('copy.def.deleteInFlightBody', {
@@ -1604,7 +1534,9 @@ function DeleteDefinitionDialog({
                 <strong
                   className={cn(
                     'font-code-sm',
-                    activeCount === 0 ? 'text-emerald-700' : 'text-red-700'
+                    activeCount === 0
+                      ? 'text-emerald-700 dark:text-emerald-300'
+                      : 'text-red-700 dark:text-red-300'
                   )}
                 >
                   {activeCount.toLocaleString(locale)}
@@ -1617,7 +1549,7 @@ function DeleteDefinitionDialog({
                   : t('copy.def.deleteInFlightBlocked')}
               </div>
               <div>
-                <strong className='font-semibold text-red-700'>
+                <strong className='font-semibold text-red-700 dark:text-red-300'>
                   {t('copy.def.deleteCascadeTitle')}
                 </strong>
                 {t('copy.def.deleteCascadeBody')}
@@ -1627,9 +1559,9 @@ function DeleteDefinitionDialog({
 
           <div className='flex flex-col gap-3 pt-1'>
             <label className='flex flex-col gap-1.5'>
-              <span className='font-body-sm text-[13px] font-medium text-on-surface'>
+              <span className='font-body-sm text-[13px] font-medium text-foreground'>
                 {t('copy.def.deleteTypePrefix')}{' '}
-                <code className='rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-code-sm text-[12px] text-red-600'>
+                <code className='rounded border border-border bg-muted px-1.5 py-0.5 font-code-sm text-[12px] text-red-600 dark:text-red-300'>
                   {row.defKey}
                 </code>{' '}
                 {t('copy.def.deleteTypeSuffix')}
@@ -1640,7 +1572,7 @@ function DeleteDefinitionDialog({
                 autoComplete='off'
                 disabled={pending}
                 onChange={(event) => setConfirmKey(event.target.value)}
-                className='h-9 border-border-light font-code-sm text-[13px] shadow-none focus-visible:border-red-500 focus-visible:ring-red-500/20'
+                className='h-9 font-code-sm text-[13px] shadow-none focus-visible:border-red-500 focus-visible:ring-red-500/20'
               />
             </label>
             <label className='flex cursor-pointer items-center gap-2 select-none'>
@@ -1648,9 +1580,9 @@ function DeleteDefinitionDialog({
                 checked={ack}
                 disabled={pending}
                 onCheckedChange={(value) => setAck(value === true)}
-                className='border-border-light data-[state=checked]:border-red-600 data-[state=checked]:bg-red-600'
+                className='border-border data-[state=checked]:border-red-600 data-[state=checked]:bg-red-600 data-[state=checked]:text-white'
               />
-              <span className='font-body-sm text-[12px] text-on-surface-variant'>
+              <span className='font-body-sm text-[12px] text-muted-foreground'>
                 {t('copy.def.deleteAck')}
               </span>
             </label>
@@ -1696,23 +1628,23 @@ function MetaRow({
 function StatusPill({ status }: { status: string }) {
   if (status === 'PUBLISHED') {
     return (
-      <span className='inline-flex items-center gap-1.5 rounded-full bg-status-success-bg-light px-2.5 py-1 font-label-sm text-[12px] font-medium text-status-success'>
-        <span className='h-1.5 w-1.5 animate-pulse rounded-full bg-status-success' />
+      <span className='inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-1 font-label-sm text-[12px] font-medium text-emerald-700 dark:text-emerald-300'>
+        <span className='h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500' />
         运行中
       </span>
     )
   }
   if (status === 'DRAFT') {
     return (
-      <span className='inline-flex items-center gap-1.5 rounded-full bg-status-info-bg-light px-2.5 py-1 font-label-sm text-[12px] font-medium text-secondary'>
-        <span className='h-1.5 w-1.5 rounded-full bg-secondary' />
+      <span className='inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 font-label-sm text-[12px] font-medium text-primary'>
+        <span className='h-1.5 w-1.5 rounded-full bg-primary' />
         草稿编辑中
       </span>
     )
   }
   return (
-    <span className='inline-flex items-center gap-1.5 rounded-full bg-surface-container px-2.5 py-1 font-label-sm text-[12px] font-medium text-foreground-muted-light'>
-      <span className='h-1.5 w-1.5 rounded-full bg-outline' />
+    <span className='inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 font-label-sm text-[12px] font-medium text-muted-foreground'>
+      <span className='h-1.5 w-1.5 rounded-full bg-muted-foreground' />
       已下线
     </span>
   )
@@ -1788,56 +1720,6 @@ function startScopeHint(
   return { icon: 'public', text: i18n.t('copy.scope.all') }
 }
 
-function slaCaption(
-  nodes: WorkflowDslNode[],
-  draft: boolean,
-  deprecated: boolean
-): { text: string; warn: boolean; icon?: string } | null {
-  if (draft) {
-    return { text: i18n.t('copy.def.draftCopy'), warn: true, icon: 'edit_note' }
-  }
-  if (deprecated) return { text: i18n.t('copy.status.offline'), warn: false }
-  const hours = nodes.reduce((max, node) => Math.max(max, node.slaHours ?? 0), 0)
-  if (hours > 0) return { text: `SLA: ${hours}h 内审批闭环`, warn: false }
-  return null
-}
-
-function nodeChip(node: WorkflowDslNode): {
-  icon?: string
-  dot?: boolean
-  className: string
-} {
-  if (
-    node.type === 'GATEWAY' ||
-    node.type === 'INCLUSIVE' ||
-    node.type === 'PARALLEL'
-  ) {
-    return {
-      icon: 'alt_route',
-      className: 'bg-secondary-fixed/50 font-medium text-secondary',
-    }
-  }
-  if (node.type === 'SERVICE') {
-    return {
-      icon: 'smart_toy',
-      className: 'bg-status-info-bg-light text-status-info',
-    }
-  }
-  if (node.type === 'END') {
-    return { className: 'bg-surface-container-low text-foreground-muted-light' }
-  }
-  if (node.type === 'APPROVE') {
-    return {
-      icon: 'person',
-      className: 'bg-surface-container-low text-on-surface',
-    }
-  }
-  return {
-    dot: true,
-    className: 'bg-surface-container-low text-on-surface',
-  }
-}
-
 function pickDraftId(
   versions: FlowDefinitionSummary[] | undefined,
   pick: string | undefined,
@@ -1881,36 +1763,6 @@ function urgencyLabel(urgency?: string | null) {
   if (urgency === 'IMPORTANT' || urgency === '重要关注') return i18n.t('copy.urgency.important')
   if (urgency === 'URGENT' || urgency === '紧急阻断') return i18n.t('copy.urgency.urgent')
   return i18n.t('copy.urgency.normal')
-}
-
-function nodeTypeLabel(type: string) {
-  switch (type) {
-    case 'START':
-      return i18n.t('copy.node.start')
-    case 'END':
-      return i18n.t('copy.node.end')
-    case 'APPROVE':
-      return i18n.t('copy.node.approve')
-    case 'GATEWAY':
-    case 'INCLUSIVE':
-    case 'PARALLEL':
-      return i18n.t('copy.node.gateway')
-    case 'SERVICE':
-      return i18n.t('copy.node.auto')
-    case 'JOIN':
-      return i18n.t('copy.node.join')
-    default:
-      return type
-  }
-}
-
-function nodeDotClass(type: string) {
-  if (type === 'START' || type === 'APPROVE') return 'bg-secondary'
-  if (type === 'GATEWAY' || type === 'INCLUSIVE' || type === 'PARALLEL') {
-    return 'bg-status-warning'
-  }
-  if (type === 'SERVICE') return 'bg-status-info'
-  return 'bg-outline-variant'
 }
 
 function formatNumber(value: number) {

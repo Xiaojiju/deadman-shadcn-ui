@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildConditionExpr,
+  buildCompoundConditionExpr,
   parseConditionExpr,
+  parseCompoundConditionExpr,
 } from '@/features/process/condition-builder'
 
 const ROUND_TRIP = [
@@ -69,5 +71,79 @@ describe('condition builder spel', () => {
     expect(
       buildConditionExpr({ key: '1bad', operator: '==', value: 'x' })
     ).toBe(null)
+  })
+
+  it('往返解析多条件 AND / OR', () => {
+    const andExpr = "#form['amount'] > 1000 && #form['needLegal'] == true"
+    const orExpr =
+      "#form['dept'] == '法务' || #form['title'].contains('加急')"
+    const mixed =
+      "#form['amount'] >= 500 && #form['name'] == 'x' || #form['flag'] == false"
+
+    for (const sample of [andExpr, orExpr, mixed]) {
+      const compound = parseCompoundConditionExpr(sample)
+      expect(compound, sample).not.toBeNull()
+      expect(buildCompoundConditionExpr(compound!)).toBe(sample)
+    }
+
+    expect(parseCompoundConditionExpr(andExpr)).toMatchObject({
+      joiners: ['&&'],
+      clauses: [
+        { key: 'amount', operator: '>', value: '1000', literal: 'number' },
+        {
+          key: 'needLegal',
+          operator: '==',
+          value: 'true',
+          literal: 'boolean',
+        },
+      ],
+    })
+  })
+
+  it('单条表达式也走复合解析', () => {
+    const sample = "#form['amount'] > 1000"
+    expect(parseCompoundConditionExpr(sample)).toEqual({
+      clauses: [
+        {
+          key: 'amount',
+          operator: '>',
+          value: '1000',
+          literal: 'number',
+        },
+      ],
+      joiners: [],
+    })
+  })
+
+  it('引号内的 && 不切分', () => {
+    const sample = "#form['note'] == 'a && b'"
+    expect(parseCompoundConditionExpr(sample)).toEqual({
+      clauses: [
+        {
+          key: 'note',
+          operator: '==',
+          value: 'a && b',
+          literal: 'string',
+        },
+      ],
+      joiners: [],
+    })
+  })
+
+  it('复合表达式任一支不完整则不输出', () => {
+    expect(
+      buildCompoundConditionExpr({
+        clauses: [
+          {
+            key: 'amount',
+            operator: '>',
+            value: '1000',
+            literal: 'number',
+          },
+          { key: '', operator: '==', value: '', literal: 'string' },
+        ],
+        joiners: ['&&'],
+      })
+    ).toBeNull()
   })
 })

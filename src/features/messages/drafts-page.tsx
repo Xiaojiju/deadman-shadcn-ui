@@ -115,7 +115,7 @@ export function DraftsPage() {
               {t('messages.drafts')}
             </div>
             <Input
-              className='h-9 rounded-lg border-transparent bg-surface-subtle-light focus-visible:border-transparent focus-visible:bg-surface-container-lowest focus-visible:ring-2 focus-visible:ring-secondary/30'
+              className='h-9 rounded-lg border-input bg-transparent focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/20'
               value={keyword}
               placeholder={t('messages.searchPlaceholder')}
               onChange={(event) => setKeyword(event.target.value)}

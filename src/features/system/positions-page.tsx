@@ -74,7 +74,7 @@ const GRADES = ['P', 'M', 'O', 'S'].flatMap((prefix) =>
   [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `${prefix}${n}`)
 )
 const FIELD =
-  'h-9 w-full rounded-lg border-transparent bg-surface-container-low shadow-none focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-secondary/40'
+  'h-9 w-full rounded-lg border-input bg-transparent shadow-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/20'
 
 const COLUMN_LABEL: Record<TableColumn, string> = {
   code: 'positions.colCode',
@@ -1594,7 +1594,7 @@ function PositionForm({
               rows={3}
               value={draft.description ?? ''}
               placeholder={t('positions.dutyPlaceholder')}
-              className='min-h-20 resize-none rounded-lg border-transparent bg-surface-container-low shadow-none focus-visible:border-transparent focus-visible:ring-2 focus-visible:ring-secondary/40'
+              className='min-h-20 resize-none rounded-lg border-input bg-transparent shadow-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/20'
               onChange={(event) =>
                 setDraft({ ...draft, description: event.target.value })
               }

@@ -83,7 +83,7 @@ export function AuditPage() {
           <Input
             value={draftKeyword}
             placeholder={t('audit.search')}
-            className='h-9 border-0 bg-surface-container-low pl-9 shadow-none'
+            className='h-9 border-input bg-transparent pl-9 shadow-none'
             onChange={(event) => setDraftKeyword(event.target.value)}
             onKeyDown={(event) => {
               if (event.key !== 'Enter') return
@@ -99,7 +99,7 @@ export function AuditPage() {
             setPage(1)
           }}
         >
-          <SelectTrigger className='h-9 w-full border-0 bg-surface-container-low shadow-none sm:w-48'>
+          <SelectTrigger className='h-9 w-full border-input bg-transparent shadow-none sm:w-48'>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>

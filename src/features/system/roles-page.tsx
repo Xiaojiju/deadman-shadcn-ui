@@ -26,7 +26,7 @@ import { SurfaceCard } from '@/components/business/surface-card'
 import { RoleAssignUsersDialog } from '@/features/system/role-assign-users-dialog'
 
 const FIELD =
-  'rounded-lg border-border-light bg-surface-container-lowest shadow-none focus-visible:border-secondary focus-visible:ring-1 focus-visible:ring-secondary/20'
+  'rounded-lg border-input bg-transparent shadow-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/20'
 
 const MATRIX_CHECK =
   'size-4 rounded border-border-light shadow-none focus-visible:ring-0 data-[state=checked]:border-secondary data-[state=checked]:bg-secondary data-[state=checked]:text-on-secondary data-[state=indeterminate]:border-secondary data-[state=indeterminate]:bg-secondary data-[state=indeterminate]:text-transparent'
@@ -328,7 +328,7 @@ export function RolesPage() {
                   className='absolute top-2.5 left-3 text-muted-foreground'
                 />
                 <Input
-                  className='bg-surface-container-low pl-9'
+                  className='bg-transparent pl-9'
                   value={keyword}
                   placeholder={t('roles.search')}
                   onChange={(event) => setKeyword(event.target.value)}
@@ -498,7 +498,7 @@ export function RolesPage() {
                           value={current.code}
                           readOnly
                           disabled
-                          className='h-9 cursor-not-allowed border-border-light bg-surface-subtle-light/90 pr-9 font-code-sm text-on-surface-variant shadow-none select-all'
+                          className='h-9 cursor-not-allowed border-input bg-transparent pr-9 font-code-sm text-on-surface-variant shadow-none select-all'
                         />
                         <MaterialIcon
                           name='lock'

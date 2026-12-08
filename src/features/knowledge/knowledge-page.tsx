@@ -247,7 +247,7 @@ export function KnowledgePage() {
                 setPage(1)
               }}
               placeholder='搜索文档、标题或拼音标签...'
-              className='h-9 w-full rounded-lg border border-border-light bg-surface-container-lowest pr-12 pl-9 font-body-sm shadow-xs outline-none focus:border-secondary focus:ring-1 focus:ring-secondary'
+              className='h-9 w-full rounded-lg border border-input bg-transparent pr-12 pl-9 font-body-sm shadow-none outline-none focus:border-brand focus:ring-2 focus:ring-brand/20'
             />
             <kbd className='absolute top-2 right-2.5 rounded border border-border-light/60 bg-surface-subtle-light px-1.5 py-0.5 font-code-sm text-[10px] text-foreground-muted-light'>
               ⌘F
@@ -1131,7 +1131,7 @@ function NewSpaceDialog({
                 setCategory(value as (typeof CATEGORIES)[number]['id'])
               }
             >
-              <SelectTrigger className='h-9 w-full rounded-md border border-border-light bg-surface-subtle-light px-3 font-body-md shadow-none focus:bg-surface-container-lowest focus:ring-2 focus:ring-secondary/20'>
+              <SelectTrigger className='h-9 w-full rounded-md border border-input bg-transparent px-3 font-body-md shadow-none focus:ring-2 focus:ring-brand/20'>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent position='popper'>
@@ -1613,7 +1613,7 @@ function AccessPolicyDialog({
                 >
                   <SelectTrigger
                     size='sm'
-                    className='h-8 rounded border border-border-light bg-surface-container-lowest px-2 font-body-sm text-[12px] shadow-none'
+                    className='h-8 rounded border border-input bg-transparent px-2 font-body-sm text-[12px] shadow-none'
                   >
                     <SelectValue />
                   </SelectTrigger>

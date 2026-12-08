@@ -1,0 +1,449 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import {
+  definitionsApi,
+  instancesApi,
+  type FlowDefinitionSummary,
+} from '@/api/process'
+import { profileApi, rolesApi, usersApi } from '@/api/system'
+import { cn, formatDateTime } from '@/lib/utils'
+import {
+  parseFormSchema,
+  type ProcessFormSchema,
+} from '@/features/process/form-schema'
+import { ProcessFlowPreview } from '@/features/process/process-flow-preview'
+import type { UserIdentityData } from '@/components/business/user-identity'
+import {
+  isSystemFieldType,
+  StartFormFieldRow,
+} from '@/features/process/start-form-fields'
+import { Button } from '@/components/ui/button'
+import { Dialog } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { MaterialIcon } from '@/components/business/material-icon'
+
+const DRAFT_PREFIX = 'process-start-draft:'
+
+type Urgency = 'NORMAL' | 'IMPORTANT' | 'URGENT'
+
+function draftKey(defKey: string) {
+  return `${DRAFT_PREFIX}${defKey}`
+}
+
+function readDraft(defKey: string): Record<string, unknown> | null {
+  try {
+    const raw = localStorage.getItem(draftKey(defKey))
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Record<string, unknown>
+    return parsed && typeof parsed === 'object' ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+function writeDraft(defKey: string, values: Record<string, unknown>) {
+  localStorage.setItem(draftKey(defKey), JSON.stringify(values))
+}
+
+function clearDraft(defKey: string) {
+  localStorage.removeItem(draftKey(defKey))
+}
+
+function categoryGlyph(category?: string, title?: string) {
+  const hay = `${category ?? ''} ${title ?? ''}`.toLowerCase()
+  if (/采购|资产|procure|asset|购物/.test(hay)) return 'shopping_cart_checkout'
+  if (/安全|权限|堡垒|防火墙|sec|security/.test(hay)) return 'security'
+  if (/财务|报销|法务|合同|fin|legal|expense/.test(hay)) return 'receipt_long'
+  if (/人事|行政|请假|出差|hr|leave/.test(hay)) return 'badge'
+  return 'account_tree'
+}
+
+/**
+ * 发起申请双栏模态：左表单、右审批路径预览。
+ */
+export function StartApplyDialog({
+  open,
+  summary,
+  onClose,
+}: {
+  open: boolean
+  summary: FlowDefinitionSummary | null
+  onClose: () => void
+}) {
+  const { t, i18n } = useTranslation()
+  const queryClient = useQueryClient()
+  const [values, setValues] = useState<Record<string, unknown>>({})
+  const [urgency, setUrgency] = useState<Urgency>('NORMAL')
+  const [draftHint, setDraftHint] = useState(false)
+
+  const detailQuery = useQuery({
+    queryKey: ['process-definition', summary?.id],
+    queryFn: () => definitionsApi.get(summary!.id),
+    enabled: open && Boolean(summary?.id),
+  })
+
+  const profileQuery = useQuery({
+    queryKey: ['profile'],
+    queryFn: profileApi.get,
+    enabled: open,
+  })
+
+  const usersQuery = useQuery({
+    queryKey: ['users', 'process-start-preview'],
+    queryFn: () => usersApi.list(),
+    enabled: open,
+    staleTime: 60_000,
+  })
+
+  const rolesQuery = useQuery({
+    queryKey: ['roles', 'process-start-preview'],
+    queryFn: () => rolesApi.list(),
+    enabled: open,
+    staleTime: 60_000,
+  })
+
+  const schema = useMemo(
+    () => parseFormSchema(detailQuery.data?.formSchemaJson),
+    [detailQuery.data?.formSchemaJson]
+  )
+
+  const applicantIdentity = useMemo<UserIdentityData | undefined>(() => {
+    const profile = profileQuery.data
+    if (!profile) return undefined
+    return {
+      name: profile.nickname || profile.username || profile.userCode,
+      username: profile.username,
+      code: profile.userCode,
+      avatarUrl: profile.avatarUrl,
+    }
+  }, [profileQuery.data])
+
+  useEffect(() => {
+    if (!open || !summary) return
+    const draft = readDraft(summary.defKey)
+    if (draft) {
+      const { __urgency, ...rest } = draft
+      setValues(rest)
+      if (
+        __urgency === 'IMPORTANT' ||
+        __urgency === 'URGENT' ||
+        __urgency === 'NORMAL'
+      ) {
+        setUrgency(__urgency)
+      }
+      setDraftHint(true)
+    } else {
+      setValues({})
+      setUrgency('NORMAL')
+      setDraftHint(false)
+    }
+  }, [open, summary])
+
+  const startMutation = useMutation({
+    mutationFn: async () => {
+      if (!summary) throw new Error(t('common.error'))
+      const editable = collectEditableValues(schema, values)
+      if (!schema) {
+        const title = String(values.title ?? '').trim()
+        if (!title) throw new Error(t('process.startSubmitNeedTitle'))
+      } else {
+        for (const field of schema.fields) {
+          if (!field.required || isSystemFieldType(field.type)) continue
+          const raw = values[field.key]
+          const empty =
+            raw == null ||
+            (typeof raw === 'string' && !raw.trim()) ||
+            (Array.isArray(raw) && raw.length === 0)
+          if (empty) {
+            throw new Error(`${field.label} ${t('common.required')}`)
+          }
+        }
+      }
+      return instancesApi.start({
+        defKey: summary.defKey,
+        formJson: JSON.stringify({
+          ...editable,
+          __urgency: urgency,
+        }),
+      })
+    },
+    onSuccess: (detail) => {
+      if (summary) clearDraft(summary.defKey)
+      void queryClient.invalidateQueries({ queryKey: ['process-tasks'] })
+      void queryClient.invalidateQueries({ queryKey: ['process-instances'] })
+      toast.success(t('process.startSubmitOk', { bizNo: detail.bizNo }))
+      onClose()
+    },
+    onError: (error: Error) => toast.error(error.message || t('common.error')),
+  })
+
+  if (!summary) return null
+
+  const profile = profileQuery.data
+  const applicant =
+    [profile?.nickname, profile?.username || profile?.userCode]
+      .filter(Boolean)
+      .join(' · ') || t('common.dash')
+  const appliedAt = formatDateTime(new Date().toISOString(), i18n.language)
+  const formTitle = schema?.title || t('process.startFormTitle')
+  const glyph = categoryGlyph(summary.category, summary.title)
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={summary.title}
+      description={`${t('process.startFormVersion', { version: summary.version })} · ${t('process.startPublished')}`}
+      className='max-w-[1080px]'
+      bodyClassName='max-h-[min(72vh,720px)] overflow-hidden p-0'
+      headerClassName='px-6 py-4'
+      footerClassName='justify-between px-6 py-4'
+      leading={
+        <div className='flex size-9 items-center justify-center rounded-lg bg-secondary-fixed/40 text-secondary'>
+          <MaterialIcon name={glyph} size={20} />
+        </div>
+      }
+      footer={
+        <>
+          <span className='hidden items-center gap-1.5 font-body-sm text-foreground-muted-light sm:inline-flex'>
+            <MaterialIcon
+              name='cloud_done'
+              size={16}
+              className='text-status-success'
+            />
+            {t('process.startDraftSaved')}
+            {draftHint ? ` · ${t('process.startDraftOk')}` : null}
+          </span>
+          <div className='ml-auto flex items-center gap-2.5'>
+            <Button variant='outline' onClick={onClose}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              variant='outline'
+              onClick={() => {
+                writeDraft(summary.defKey, { ...values, __urgency: urgency })
+                setDraftHint(true)
+                toast.success(t('process.startDraftOk'))
+              }}
+            >
+              <MaterialIcon name='save' size={18} />
+              {t('process.startSaveDraft')}
+            </Button>
+            <Button
+              disabled={startMutation.isPending || detailQuery.isLoading}
+              onClick={() => startMutation.mutate()}
+            >
+              <MaterialIcon name='send' size={18} />
+              {t('process.startSubmit')}
+            </Button>
+          </div>
+        </>
+      }
+    >
+      <div className='grid min-h-0 grid-cols-12 overflow-hidden'>
+        <div className='col-span-12 max-h-[min(72vh,720px)] space-y-6 overflow-y-auto border-b border-border-light p-6 lg:col-span-7 lg:border-r lg:border-b-0'>
+          <div className='flex items-center gap-2 border-b border-border-light pb-2'>
+            <MaterialIcon name='description' size={20} />
+            <h3 className='font-headline-sm'>{formTitle}</h3>
+            <span className='font-code-sm rounded bg-surface-subtle-light px-2 py-0.5 text-foreground-muted-light'>
+              {summary.defKey}
+            </span>
+          </div>
+
+          <div className='rounded-lg border border-border-light bg-surface-muted-light p-4'>
+            <div className='mb-3 flex items-center gap-1.5'>
+              <MaterialIcon
+                name='info'
+                size={16}
+                className='text-foreground-muted-light'
+              />
+              <span className='font-label-sm text-foreground-muted-light'>
+                {t('process.startSystemInfo')}
+              </span>
+            </div>
+            <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
+              <MetaBlock label={t('process.startApplicant')} value={applicant} />
+              <MetaBlock
+                label={t('process.startDept')}
+                value={t('common.dash')}
+              />
+              <MetaBlock
+                label={t('process.startAppliedAt')}
+                value={appliedAt}
+                mono
+              />
+              <div>
+                <div className='mb-1.5 font-label-sm text-foreground-muted-light'>
+                  {t('process.startUrgency')}
+                </div>
+                <div
+                  className='inline-flex rounded-lg border border-border-light bg-surface-subtle-light p-0.5'
+                  role='group'
+                  aria-label={t('process.startUrgency')}
+                >
+                  {(
+                    [
+                      ['NORMAL', 'process.startUrgencyNormal'],
+                      ['IMPORTANT', 'process.startUrgencyImportant'],
+                      ['URGENT', 'process.startUrgencyUrgent'],
+                    ] as const
+                  ).map(([key, labelKey]) => (
+                    <button
+                      key={key}
+                      type='button'
+                      className={cn(
+                        'rounded-md px-3 py-1 font-label-sm transition-all',
+                        urgency === key
+                          ? 'bg-surface-light font-semibold text-secondary shadow-xs'
+                          : 'text-foreground-muted-light hover:text-foreground-light'
+                      )}
+                      onClick={() => setUrgency(key)}
+                    >
+                      {t(labelKey)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {detailQuery.isLoading ? (
+            <p className='font-body-sm text-foreground-muted-light'>
+              {t('process.startLoadingDetail')}
+            </p>
+          ) : schema ? (
+            <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
+              {schema.fields
+                .filter((field) => !isSystemFieldType(field.type))
+                .map((field) => (
+                  <StartFormFieldRow
+                    key={field.key}
+                    field={field}
+                    value={values[field.key]}
+                    onChange={(next) =>
+                      setValues((prev) => ({ ...prev, [field.key]: next }))
+                    }
+                  />
+                ))}
+            </div>
+          ) : (
+            <div className='space-y-4'>
+              <div>
+                <label className='mb-1.5 block font-label-md'>
+                  {t('process.startFallbackTitle')}
+                  <span className='ml-0.5 text-status-destructive'>*</span>
+                </label>
+                <Input
+                  value={String(values.title ?? '')}
+                  onChange={(event) =>
+                    setValues((prev) => ({
+                      ...prev,
+                      title: event.target.value,
+                    }))
+                  }
+                />
+              </div>
+              <div>
+                <label className='mb-1.5 block font-label-md'>
+                  {t('process.startFallbackRemark')}
+                </label>
+                <Textarea
+                  className='min-h-24'
+                  value={String(values.remark ?? '')}
+                  onChange={(event) =>
+                    setValues((prev) => ({
+                      ...prev,
+                      remark: event.target.value,
+                    }))
+                  }
+                />
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className='col-span-12 max-h-[min(72vh,720px)] overflow-y-auto bg-surface-muted-light/40 p-6 lg:col-span-5'>
+          <div className='mb-5 flex items-center justify-between border-b border-border-light pb-3'>
+            <div className='flex items-center gap-2'>
+              <MaterialIcon
+                name='timeline'
+                size={20}
+                className='text-secondary'
+              />
+              <h3 className='font-headline-sm'>{t('process.startFlowPreview')}</h3>
+            </div>
+            <span className='inline-flex items-center gap-1 rounded-full bg-status-info-bg-light px-2.5 py-0.5 font-label-sm text-secondary'>
+              <span className='size-1.5 rounded-full bg-secondary' />
+              {t('process.startRouteMatched')}
+            </span>
+          </div>
+
+          <ProcessFlowPreview
+            dsl={detailQuery.data?.dsl}
+            emptyText={t('process.startLoadingDetail')}
+            applicant={applicantIdentity}
+            applicantCode={profile?.userCode || profile?.username || undefined}
+            users={usersQuery.data ?? []}
+            roles={rolesQuery.data ?? []}
+          />
+
+          <div className='mt-6 flex items-start gap-2.5 rounded-lg border border-border-light bg-surface-light p-3.5'>
+            <MaterialIcon
+              name='verified_user'
+              size={18}
+              className='mt-0.5 shrink-0 text-foreground-muted-light'
+            />
+            <p className='font-body-sm leading-relaxed text-foreground-muted-light'>
+              {t('process.startAuditHint')}
+            </p>
+          </div>
+        </div>
+      </div>
+    </Dialog>
+  )
+}
+
+function MetaBlock({
+  label,
+  value,
+  mono,
+}: {
+  label: string
+  value: string
+  mono?: boolean
+}) {
+  return (
+    <div>
+      <div className='font-label-sm text-foreground-muted-light'>{label}</div>
+      <div
+        className={cn(
+          'mt-0.5 text-foreground-light',
+          mono ? 'font-code-sm mt-1' : 'font-body-md-medium'
+        )}
+      >
+        {value}
+      </div>
+    </div>
+  )
+}
+
+function collectEditableValues(
+  schema: ProcessFormSchema | null,
+  values: Record<string, unknown>
+) {
+  if (!schema) {
+    return {
+      title: values.title ?? '',
+      remark: values.remark ?? '',
+    }
+  }
+  const out: Record<string, unknown> = {}
+  for (const field of schema.fields) {
+    if (isSystemFieldType(field.type)) continue
+    if (field.key in values) out[field.key] = values[field.key]
+  }
+  return out
+}

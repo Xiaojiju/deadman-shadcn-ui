@@ -24,7 +24,7 @@ import {
   type FlowDefinitionDetail,
 } from '@/api/process'
 import { departmentsApi, positionsApi, rolesApi, usersApi } from '@/api/system'
-import type { Department, Position } from '@/types/system'
+import type { Department, Position, Role, User } from '@/types/system'
 import { cn, formatDateTime } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -42,6 +42,10 @@ import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
 import { SurfaceCard } from '@/components/business/surface-card'
+import {
+  UserIdentity,
+  toUserIdentity,
+} from '@/components/business/user-identity'
 import {
   RoleAssigneePicker,
   UserAssigneePicker,
@@ -76,6 +80,13 @@ const STRUCTURE = [
     hint: 'copy.palette.branchHint',
   },
   {
+    id: 'gateway',
+    mark: 'copy.palette.gatewayMark',
+    markClass: 'bg-status-warning-bg-light text-status-warning',
+    label: 'copy.palette.gateway',
+    hint: 'copy.palette.gatewayHint',
+  },
+  {
     id: 'parallel',
     mark: 'copy.palette.parallelMark',
     markClass: 'bg-surface-container-high text-on-surface',
@@ -89,13 +100,6 @@ const STRUCTURE = [
     label: 'copy.palette.inclusive',
     hint: 'copy.palette.inclusiveHint',
   },
-  {
-    id: 'sub',
-    mark: 'copy.palette.subMark',
-    markClass: 'bg-primary text-primary-foreground',
-    label: 'copy.palette.sub',
-    hint: 'copy.palette.subHint',
-  },
 ] as const
 
 const NODES = [
@@ -106,14 +110,6 @@ const NODES = [
     label: 'copy.palette.approve',
     hint: 'copy.palette.approveHint',
     core: true,
-  },
-  {
-    id: 'gateway',
-    mark: 'copy.palette.gatewayMark',
-    markClass: 'bg-status-warning-bg-light text-status-warning',
-    label: 'copy.palette.gateway',
-    hint: 'copy.palette.gatewayHint',
-    core: false,
   },
   {
     id: 'service',
@@ -356,7 +352,14 @@ type CaseId = (typeof CASES)[number]['id']
 
 type Stage = Omit<LinearStage, 'kind'> & {
   /** auto 仅用于节点库提示，不会真正落画布 */
-  kind: 'approve' | 'gateway' | 'parallel' | 'inclusive' | 'service' | 'auto'
+  kind:
+    | 'approve'
+    | 'gateway'
+    | 'parallel'
+    | 'inclusive'
+    | 'service'
+    | 'cc'
+    | 'auto'
   preset: boolean
   notes: string[]
 }
@@ -380,7 +383,8 @@ function toLinearStages(stages: Stage[]): LinearStage[] {
         stage.kind === 'gateway' ||
         stage.kind === 'parallel' ||
         stage.kind === 'inclusive' ||
-        stage.kind === 'service'
+        stage.kind === 'service' ||
+        stage.kind === 'cc'
     )
     .map(
       ({
@@ -412,7 +416,9 @@ function toLinearStages(stages: Stage[]): LinearStage[] {
                 ? 'inclusive'
                 : kind === 'service'
                   ? 'service'
-                  : 'approve',
+                  : kind === 'cc'
+                    ? 'cc'
+                    : 'approve',
         assigneeType,
         assigneeRef,
         slaHours,
@@ -720,12 +726,13 @@ export function ProcessModelsPage({
       kind !== 'gateway' &&
       kind !== 'parallel' &&
       kind !== 'inclusive' &&
-      kind !== 'service'
+      kind !== 'service' &&
+      kind !== 'cc'
     ) {
       setLocalNote(
         kind === 'auto'
           ? '请从节点库选择「自动化服务接口」插入 Webhook 节点。'
-          : '抄送请在待办办理时操作；画布抄送节点后续再接入。'
+          : '当前节点类型暂不支持落画布。'
       )
       return
     }
@@ -809,6 +816,29 @@ export function ProcessModelsPage({
       setLocalNote('已插入包含网关：命中多条条件会同时派发，全部办结后汇合。')
       return
     }
+    if (kind === 'cc') {
+      const index = stages.length + 1
+      const next: Stage = {
+        id: nextId('s'),
+        title: label || '抄送知会',
+        kind: 'cc',
+        preset: false,
+        nodeName: label || '抄送知会',
+        nodeCode: `cc_${index}`,
+        notes: [],
+        body: hint || '到达节点后向指定对象发送抄送，不阻塞审批推进',
+        assigneeType: 'USER',
+        assigneeRef: defaultAssigneeId,
+      }
+      setStages((current) => {
+        const copy = [...current]
+        copy.splice(at, 0, next)
+        return copy
+      })
+      setSelected(at)
+      setLocalNote('已插入抄送节点：请在右侧配置抄送对象后保存发布。')
+      return
+    }
     const index = stages.length + 1
     const next: Stage = {
       id: nextId('s'),
@@ -843,7 +873,7 @@ export function ProcessModelsPage({
       return
     }
     if (nodeId === 'cc') {
-      setLocalNote(t('copy.palette.ccNote'))
+      addStage(label, t('copy.palette.ccHint'), 'cc', insertAt)
       return
     }
     addStage(label, t('copy.palette.appendHint'), 'approve', insertAt)
@@ -866,16 +896,17 @@ export function ProcessModelsPage({
         addStage(label, hint, 'inclusive', insertAt)
         return
       }
-      if (item.id === 'branch') {
-        addStage(label, hint, 'gateway', insertAt)
+      if (item.id === 'branch' || item.id === 'gateway') {
+        addStage(
+          label,
+          item.id === 'gateway' ? t('copy.palette.gatewayHintShort') : hint,
+          'gateway',
+          insertAt
+        )
         return
       }
-      if (item.id === 'start' || item.id === 'sub') {
-        setLocalNote(
-          item.id === 'start'
-            ? t('copy.palette.startNote')
-            : t('copy.palette.subNote')
-        )
+      if (item.id === 'start') {
+        setLocalNote(t('copy.palette.startNote'))
         return
       }
       addStage(label, hint, 'approve', insertAt)
@@ -1017,6 +1048,66 @@ export function ProcessModelsPage({
             },
           ],
         }
+      })
+    )
+  }
+
+  /** 为互斥/包含网关追加一条条件分支（非默认边）。 */
+  function addGatewayBranch(atIndex = selected) {
+    setStages((current) =>
+      current.map((item, idx) => {
+        if (
+          idx !== atIndex ||
+          (item.kind !== 'gateway' && item.kind !== 'inclusive')
+        ) {
+          return item
+        }
+        const n = (item.branches?.length ?? 0) + 1
+        return {
+          ...item,
+          branches: [
+            ...(item.branches ?? []),
+            {
+              nodeCode: `${item.nodeCode}_b${n}`,
+              nodeName:
+                item.kind === 'inclusive'
+                  ? `包含分支 ${String.fromCharCode(64 + n)}`
+                  : `条件分支 ${String.fromCharCode(64 + n)}`,
+              assigneeType: 'USER',
+              assigneeRef: defaultAssigneeId,
+              conditionExpr: '',
+              defaultEdge: false,
+            },
+          ],
+        }
+      })
+    )
+    setLocalNote('已追加条件分支，请填写 SpEL 条件并配置审批人。')
+  }
+
+  function removeGatewayBranch(branchIndex: number) {
+    setStages((current) =>
+      current.map((item, idx) => {
+        if (
+          idx !== selected ||
+          (item.kind !== 'gateway' && item.kind !== 'inclusive')
+        ) {
+          return item
+        }
+        const branches = [...(item.branches ?? [])]
+        if (branches.length <= 2) {
+          setLocalNote('网关至少保留两条出边。')
+          return item
+        }
+        const removed = branches.splice(branchIndex, 1)[0]
+        if (removed?.defaultEdge && branches.length > 0) {
+          branches[branches.length - 1] = {
+            ...branches[branches.length - 1]!,
+            defaultEdge: true,
+            conditionExpr: undefined,
+          }
+        }
+        return { ...item, branches }
       })
     )
   }
@@ -1444,6 +1535,8 @@ export function ProcessModelsPage({
                     index={index}
                     active={selected === index}
                     folded={Boolean(folded[item.id])}
+                    users={users}
+                    roles={roles}
                     onSelect={() => setSelected(index)}
                     onMove={(dir) => moveStage(index, dir)}
                     onFold={() =>
@@ -1453,7 +1546,10 @@ export function ProcessModelsPage({
                       }))
                     }
                     onRemove={() => removeStage(index)}
-                    onOpenGateway={() => openGatewayEditor(index)}
+                    onOpenGateway={() => {
+                      openGatewayEditor(index)
+                      addGatewayBranch(index)
+                    }}
                     disableUp={index === 0}
                     disableDown={index === stages.length - 1}
                   />
@@ -1587,7 +1683,8 @@ export function ProcessModelsPage({
               {stage?.kind !== 'gateway' &&
               stage?.kind !== 'parallel' &&
               stage?.kind !== 'inclusive' &&
-              stage?.kind !== 'service' ? (
+              stage?.kind !== 'service' &&
+              stage?.kind !== 'cc' ? (
                 <>
                   <div>
                     <div className='mb-1.5 font-label-sm font-medium'>
@@ -1846,9 +1943,11 @@ export function ProcessModelsPage({
                 <div className='space-y-3 rounded-lg border border-border-light/60 bg-surface-subtle-light p-2.5'>
                   <p className='font-label-sm text-foreground-muted-light'>
                     {stage.kind === 'inclusive'
-                      ? '包含分支可同时命中，全部办结后汇合 · 条件 '
-                      : '互斥分支 · 条件使用 '}
-                    <code className='font-code-sm'>{`#form['amount']`}</code>
+                      ? '包含分支可同时命中，全部办结后汇合 · 每条分支可配置多个条件（AND/OR）'
+                      : '互斥分支 · 每条分支可配置多个条件（AND/OR），例如 '}
+                    {stage.kind === 'gateway' ? (
+                      <code className='font-code-sm'>{`#form['amount'] > 1000 && #form['needLegal'] == true`}</code>
+                    ) : null}
                   </p>
                   {(stage.branches ?? []).map((branch, bi) => (
                     <div
@@ -1901,53 +2000,102 @@ export function ProcessModelsPage({
                         roles={roles}
                         onChange={(patch) => patchGatewayBranch(bi, patch)}
                       />
+                      {(stage.branches?.length ?? 0) > 2 ? (
+                        <Button
+                          type='button'
+                          size='sm'
+                          variant='ghost'
+                          className='text-status-destructive'
+                          disabled={readOnly}
+                          onClick={() => removeGatewayBranch(bi)}
+                        >
+                          <MaterialIcon name='delete' size={14} />
+                          移除本分支
+                        </Button>
+                      ) : null}
                     </div>
                   ))}
-                  <Button
-                    size='sm'
-                    variant='outline'
-                    onClick={() => {
-                      if (stage.kind === 'inclusive') {
+                  <div className='flex flex-wrap gap-2'>
+                    <Button
+                      type='button'
+                      size='sm'
+                      variant='outline'
+                      disabled={readOnly}
+                      onClick={() => addGatewayBranch()}
+                    >
+                      <MaterialIcon name='add' size={14} />
+                      追加条件分支
+                    </Button>
+                    <Button
+                      size='sm'
+                      variant='outline'
+                      disabled={readOnly}
+                      onClick={() => {
+                        if (stage.kind === 'inclusive') {
+                          patchGatewayBranch(0, {
+                            conditionExpr: "#form['needLegal'] == true",
+                            defaultEdge: false,
+                          })
+                          if ((stage.branches?.length ?? 0) > 1) {
+                            patchGatewayBranch(1, {
+                              conditionExpr: "#form['needFinance'] == true",
+                              defaultEdge: false,
+                            })
+                          }
+                          if ((stage.branches?.length ?? 0) > 2) {
+                            patchGatewayBranch(2, {
+                              defaultEdge: true,
+                              conditionExpr: undefined,
+                            })
+                          }
+                          setExpression("#form['needLegal'] == true")
+                          setLocalNote(
+                            '已填入包含网关示例：needLegal / needFinance。'
+                          )
+                          return
+                        }
                         patchGatewayBranch(0, {
-                          conditionExpr: "#form['needLegal'] == true",
+                          conditionExpr: "#form['amount'] > 1000",
                           defaultEdge: false,
                         })
                         if ((stage.branches?.length ?? 0) > 1) {
                           patchGatewayBranch(1, {
-                            conditionExpr: "#form['needFinance'] == true",
-                            defaultEdge: false,
-                          })
-                        }
-                        if ((stage.branches?.length ?? 0) > 2) {
-                          patchGatewayBranch(2, {
                             defaultEdge: true,
                             conditionExpr: undefined,
                           })
                         }
-                        setExpression("#form['needLegal'] == true")
-                        setLocalNote(
-                          '已填入包含网关示例：needLegal / needFinance。'
-                        )
-                        return
-                      }
-                      patchGatewayBranch(0, {
-                        conditionExpr: "#form['amount'] > 1000",
-                        defaultEdge: false,
-                      })
-                      if ((stage.branches?.length ?? 0) > 1) {
-                        patchGatewayBranch(1, {
-                          defaultEdge: true,
-                          conditionExpr: undefined,
+                        setExpression("#form['amount'] > 1000")
+                        setLocalNote('已填入金额分流示例条件。')
+                      }}
+                    >
+                      {stage.kind === 'inclusive'
+                        ? '填入包含网关示例条件'
+                        : '填入金额示例条件'}
+                    </Button>
+                  </div>
+                </div>
+              ) : null}
+              {stage?.kind === 'cc' ? (
+                <div className='space-y-3 rounded-lg border border-border-light/60 bg-surface-subtle-light p-2.5'>
+                  <p className='font-label-sm text-foreground-muted-light'>
+                    抄送节点到达后立即向指定对象发送知会，不阻塞后续审批。
+                  </p>
+                  <div className='space-y-1.5'>
+                    <span className='font-label-sm font-medium'>抄送对象</span>
+                    <UserAssigneePicker
+                      value={stage.assigneeRef}
+                      users={users}
+                      departments={departments}
+                      multiple
+                      placeholder='选择抄送用户（可多选）'
+                      onChange={(next) =>
+                        patchStage(selected, {
+                          assigneeType: 'USER',
+                          assigneeRef: next,
                         })
                       }
-                      setExpression("#form['amount'] > 1000")
-                      setLocalNote('已填入金额分流示例条件。')
-                    }}
-                  >
-                    {stage.kind === 'inclusive'
-                      ? '填入包含网关示例条件'
-                      : '填入金额示例条件'}
-                  </Button>
+                    />
+                  </div>
                 </div>
               ) : null}
               <div className='flex items-center justify-between border-t border-border-light/60 pt-2'>
@@ -2707,6 +2855,8 @@ function StageCard({
   index,
   active,
   folded,
+  users,
+  roles,
   disableUp,
   disableDown,
   onSelect,
@@ -2719,6 +2869,8 @@ function StageCard({
   index: number
   active: boolean
   folded: boolean
+  users: User[]
+  roles: Role[]
   disableUp: boolean
   disableDown: boolean
   onSelect: () => void
@@ -2785,6 +2937,11 @@ function StageCard({
               <span className='h-1.5 w-1.5 rounded-full bg-status-info' />
               Webhook 服务节点
             </span>
+          ) : stage.kind === 'cc' ? (
+            <span className='inline-flex items-center gap-1 rounded bg-surface-container-high px-2 py-0.5 font-label-sm text-on-surface'>
+              <span className='h-1.5 w-1.5 rounded-full bg-on-surface' />
+              抄送知会
+            </span>
           ) : null}
         </button>
         <div className='flex shrink-0 items-center'>
@@ -2814,6 +2971,7 @@ function StageCard({
           {!stage.preset ? (
             <p className='font-body-sm text-on-surface-variant'>{stage.body}</p>
           ) : null}
+          <StageAssigneeSummary stage={stage} users={users} roles={roles} />
           {stage.notes.length > 0 ? (
             <div className='flex flex-wrap gap-1.5'>
               {stage.notes.map((note, noteIndex) => (
@@ -2837,12 +2995,147 @@ function StageCard({
           >
             <MaterialIcon name='add' size={16} />
             {stage.kind === 'gateway' || stage.kind === 'inclusive'
-              ? '为此路由分支添加规则网关或追加条件'
-              : '在此阶段内追加前置校验或加签节点'}
+              ? '打开右侧属性面板追加条件分支'
+              : stage.kind === 'cc'
+                ? '在右侧配置抄送对象'
+                : '在此阶段内追加前置校验或加签节点'}
           </button>
         </>
       )}
     </article>
+  )
+}
+
+/** 画布节点上展示审批人 / 抄送对象 / 网关分支办理人。 */
+function StageAssigneeSummary({
+  stage,
+  users,
+  roles,
+}: {
+  stage: Stage
+  users: User[]
+  roles: Role[]
+}) {
+  if (
+    stage.kind === 'gateway' ||
+    stage.kind === 'inclusive' ||
+    stage.kind === 'parallel'
+  ) {
+    const branches = stage.branches ?? []
+    if (branches.length === 0) return null
+    return (
+      <div className='space-y-1.5 rounded-lg border border-border-light/50 bg-surface-container-lowest/70 p-2'>
+        {branches.map((branch, index) => (
+          <div
+            key={`${branch.nodeCode}-${index}`}
+            className='flex flex-col gap-1 border-b border-border-light/40 pb-1.5 last:border-0 last:pb-0'
+          >
+            <span className='font-label-sm text-foreground-muted-light'>
+              {branch.nodeName || `分支 ${index + 1}`}
+              {branch.defaultEdge ? ' · 默认' : ''}
+            </span>
+            <AssigneeIdentityLine
+              assigneeType={branch.assigneeType ?? 'USER'}
+              assigneeRef={branch.assigneeRef}
+              users={users}
+              roles={roles}
+            />
+          </div>
+        ))}
+      </div>
+    )
+  }
+
+  if (
+    stage.kind !== 'approve' &&
+    stage.kind !== 'cc'
+  ) {
+    return null
+  }
+
+  return (
+    <div className='rounded-lg border border-border-light/50 bg-surface-container-lowest/70 p-2'>
+      <AssigneeIdentityLine
+        assigneeType={stage.assigneeType}
+        assigneeRef={stage.assigneeRef}
+        users={users}
+        roles={roles}
+      />
+    </div>
+  )
+}
+
+function AssigneeIdentityLine({
+  assigneeType,
+  assigneeRef,
+  users,
+  roles,
+}: {
+  assigneeType: string
+  assigneeRef: string
+  users: User[]
+  roles: Role[]
+}) {
+  const type = (assigneeType || 'USER').toUpperCase()
+  const ref = assigneeRef?.trim() ?? ''
+
+  if (type === 'MANAGER' || ref === 'STARTER') {
+    return (
+      <span className='inline-flex items-center gap-1 font-label-sm text-foreground-muted-light'>
+        <MaterialIcon name='supervisor_account' size={14} />
+        部门主管
+      </span>
+    )
+  }
+
+  if (type === 'ROLE') {
+    const role =
+      roles.find((item) => item.code === ref) ??
+      roles.find((item) => item.id === ref)
+    return (
+      <span className='inline-flex items-center gap-1 font-label-sm text-foreground-muted-light'>
+        <MaterialIcon name='badge' size={14} />
+        {role?.name || ref || '未配置角色'}
+      </span>
+    )
+  }
+
+  const ids = ref
+    ? ref
+        .split(/[,，\s]+/)
+        .map((part) => part.trim())
+        .filter(Boolean)
+    : []
+  if (ids.length === 0) {
+    return (
+      <span className='font-label-sm text-foreground-muted-light'>
+        未配置办理人
+      </span>
+    )
+  }
+
+  return (
+    <div className='flex flex-col gap-1.5'>
+      {ids.map((id) => {
+        const user =
+          users.find((item) => item.id === id) ??
+          users.find((item) => item.code === id) ??
+          users.find((item) => item.username === id)
+        return (
+          <UserIdentity
+            key={id}
+            size='sm'
+            user={
+              user
+                ? toUserIdentity(user)
+                : { name: id, code: id }
+            }
+            showDepartment={Boolean(user?.department)}
+            showPosition={false}
+          />
+        )
+      })}
+    </div>
   )
 }
 

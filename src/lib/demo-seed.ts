@@ -372,7 +372,7 @@ export type DemoFile = {
   path: string
   size: string
   updated: string
-  level: 'L1' | 'L2' | 'L3' | 'L4' | 'L5'
+  level: 'L1' | 'L2' | 'L3' | 'L4'
   /** 列表副标题，说明水印、角色范围或公开方式 */
   hint: string
   /** 行内权限胶囊；缺省时用层级通用文案 */
@@ -398,9 +398,9 @@ export const DEMO_FILES: DemoFile[] = [
     path: '/集团战略办/2026规划/',
     size: '18.4 MB',
     updated: '10分钟前',
-    level: 'L5',
-    hint: '动态水印 · 严禁导出',
-    levelLabel: '绝密审批件 (L5)',
+    level: 'L4',
+    hint: '动态水印 · 角色专属',
+    levelLabel: '高密角色 (L4)',
     owner: '张明远 (CTO)',
     creator: '张明远',
     hash: '7e4b...9a0c',
@@ -471,9 +471,9 @@ export const DEMO_FILES: DemoFile[] = [
     path: '/财务审计/凭证底稿/',
     size: '32.6 MB',
     updated: '2026-03-18',
-    level: 'L5',
-    hint: '严格双人复核审批',
-    levelLabel: '绝密审批件 (L5)',
+    level: 'L4',
+    hint: '敏感角色专属查阅',
+    levelLabel: '高密角色 (L4)',
     owner: '严敏 (财务总监)',
     creator: '严敏',
     hash: 'e2d8...61c4',

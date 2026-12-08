@@ -10,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { MaterialIcon } from '@/components/business/material-icon'
 
 /** 枚举字段的一个选项。 */
 export type ConditionFieldOption = {
@@ -38,7 +39,7 @@ export type ConditionField = {
 export type ConditionBuilderProps = {
   /** 可选字段，通常来自表单里标记为条件变量的字段 */
   fields: ConditionField[]
-  /** 已有 SpEL，例如 `#form['amount'] > 1000` */
+  /** 已有 SpEL，例如 `#form['amount'] > 1000` 或用 && / || 组合 */
   value?: string
   /** 组装或清空后的表达式 */
   onChange: (expr: string) => void
@@ -77,6 +78,15 @@ export type ParsedCondition = {
   literal: LiteralKind
 }
 
+export type ConditionJoiner = '&&' | '||'
+
+/** 多条件组合：若干子句 + 相邻连接符。 */
+export type CompoundCondition = {
+  clauses: ParsedCondition[]
+  /** 长度恒为 clauses.length - 1 */
+  joiners: ConditionJoiner[]
+}
+
 type ExprInput = {
   key: string
   operator: ConditionOperator
@@ -103,7 +113,7 @@ const EMPTY_DRAFT: ParsedCondition = {
 
 /**
  * 网关条件组装器。
- * 用字段、运算符和值拼出 SpEL；能识别的表达式会回填，识别不了则保留原文并允许清空重配。
+ * 支持一条或多条子条件，用 AND / OR 拼成 SpEL；能识别的表达式会回填。
  */
 export function ConditionBuilder({
   fields,
@@ -114,28 +124,23 @@ export function ConditionBuilder({
   const { t } = useTranslation()
   const uid = useId()
   const source = value ?? ''
-  const parsed = parseConditionExpr(source)
+  const parsed = parseCompoundConditionExpr(source)
   const broken = Boolean(source.trim()) && !parsed
-  // 只在数字还没输完、父级表达式尚未变化时暂存草稿；表达式一变就回到解析结果。
-  const [pending, setPending] = useState<ParsedCondition | null>(null)
+  const [pending, setPending] = useState<CompoundCondition | null>(null)
   const [tracked, setTracked] = useState(source)
   if (tracked !== source) {
     setTracked(source)
     setPending(null)
   }
-  const draft = (tracked === source ? pending : null) ?? parsed ?? EMPTY_DRAFT
+  const draft =
+    (tracked === source ? pending : null) ??
+    parsed ?? {
+      clauses: [{ ...EMPTY_DRAFT }],
+      joiners: [],
+    }
 
-  const field = fields.find((item) => item.key === draft.key)
-  const built = buildConditionExpr({
-    key: draft.key,
-    operator: draft.operator,
-    value: draft.value,
-    literal: draft.literal,
-    fieldType: field?.type,
-  })
-
-  /** 写回草稿，并在条件完整时通知外部。 */
-  function commit(next: ExprInput) {
+  /** 写回某一子句；完整时通知外部。 */
+  function commitClause(index: number, next: ExprInput) {
     const matched = fields.find((item) => item.key === next.key)
     const numericPending =
       Boolean(matched && NUMERIC_TYPES.has(matched.type ?? '')) &&
@@ -146,25 +151,67 @@ export function ConditionBuilder({
         ? 'string'
         : (next.literal ??
           inferLiteralKind(matched?.type, next.value.trim(), numericPending))
-    const draftNext: ParsedCondition = {
+    const clause: ParsedCondition = {
       key: next.key,
       operator: next.operator,
       value: next.value,
       literal,
     }
-    if (!next.key || !next.value.trim()) {
-      setPending(draftNext)
+    const clauses = draft.clauses.map((item, i) =>
+      i === index ? clause : item
+    )
+    const nextDraft: CompoundCondition = { clauses, joiners: draft.joiners }
+    setPending(nextDraft)
+
+    if (numericPending) return
+
+    const expr = buildCompoundConditionExpr(nextDraft, fields)
+    if (expr == null) {
+      // 追加条件尚未填完时只保留本地草稿，避免把已有完整表达式冲掉
+      const onlyEmpty =
+        nextDraft.clauses.length === 1 &&
+        !nextDraft.clauses[0]?.key.trim() &&
+        !nextDraft.clauses[0]?.value.trim()
+      if (onlyEmpty && source.trim()) onChange('')
+      return
+    }
+    if (expr !== source.trim()) onChange(expr)
+  }
+
+  function commitJoiner(index: number, joiner: ConditionJoiner) {
+    const joiners = draft.joiners.map((item, i) =>
+      i === index ? joiner : item
+    )
+    const nextDraft: CompoundCondition = { clauses: draft.clauses, joiners }
+    setPending(nextDraft)
+    const expr = buildCompoundConditionExpr(nextDraft, fields)
+    if (expr && expr !== source.trim()) onChange(expr)
+  }
+
+  function addClause() {
+    const nextDraft: CompoundCondition = {
+      clauses: [...draft.clauses, { ...EMPTY_DRAFT }],
+      joiners: [...draft.joiners, '&&'],
+    }
+    setPending(nextDraft)
+    // 新子句未填完时不写回，等用户补齐
+  }
+
+  function removeClause(index: number) {
+    if (draft.clauses.length <= 1) {
+      setPending({ clauses: [{ ...EMPTY_DRAFT }], joiners: [] })
       if (source.trim()) onChange('')
       return
     }
-    // 数字还没输完时只留在本地，避免把 "1." 收成字符串。
-    if (numericPending) {
-      setPending(draftNext)
-      return
-    }
-    const expr = buildConditionExpr({ ...draftNext, fieldType: matched?.type })
-    setPending(null)
-    if (expr && expr !== source.trim()) onChange(expr)
+    const clauses = draft.clauses.filter((_, i) => i !== index)
+    const joiners = draft.joiners.filter((_, i) => {
+      if (index === 0) return i !== 0
+      return i !== index - 1
+    })
+    const nextDraft = { clauses, joiners }
+    setPending(nextDraft)
+    const expr = buildCompoundConditionExpr(nextDraft, fields)
+    onChange(expr ?? '')
   }
 
   if (broken) {
@@ -190,13 +237,92 @@ export function ConditionBuilder({
     )
   }
 
+  const preview = buildCompoundConditionExpr(draft, fields)
+
+  return (
+    <div className='flex flex-col gap-3'>
+      {draft.clauses.map((clause, index) => (
+        <div key={`${uid}-clause-${index}`} className='space-y-2'>
+          {index > 0 ? (
+            <div className='flex items-center gap-2'>
+              <Select
+                value={draft.joiners[index - 1] ?? '&&'}
+                disabled={disabled}
+                onValueChange={(next) =>
+                  commitJoiner(index - 1, next as ConditionJoiner)
+                }
+              >
+                <SelectTrigger className='h-8 w-28'>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value='&&'>并且 AND</SelectItem>
+                  <SelectItem value='||'>或者 OR</SelectItem>
+                </SelectContent>
+              </Select>
+              <span className='font-label-sm text-foreground-muted-light'>
+                连接上一条件
+              </span>
+            </div>
+          ) : null}
+          <ConditionClauseRow
+            uid={`${uid}-${index}`}
+            fields={fields}
+            draft={clause}
+            disabled={disabled}
+            canRemove={draft.clauses.length > 1}
+            onChange={(next) => commitClause(index, next)}
+            onRemove={() => removeClause(index)}
+          />
+        </div>
+      ))}
+      <div className='flex flex-wrap items-center gap-2'>
+        <Button
+          type='button'
+          size='sm'
+          variant='outline'
+          disabled={disabled}
+          onClick={addClause}
+        >
+          <MaterialIcon name='add' size={14} />
+          添加条件
+        </Button>
+        {preview ? (
+          <p className='min-w-0 flex-1 font-code-sm break-all text-foreground-muted-light'>
+            {preview}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+function ConditionClauseRow({
+  uid,
+  fields,
+  draft,
+  disabled,
+  canRemove,
+  onChange,
+  onRemove,
+}: {
+  uid: string
+  fields: ConditionField[]
+  draft: ParsedCondition
+  disabled?: boolean
+  canRemove: boolean
+  onChange: (next: ExprInput) => void
+  onRemove: () => void
+}) {
+  const { t } = useTranslation()
+  const field = fields.find((item) => item.key === draft.key)
   const useOptions = Boolean(field?.options?.length)
   const useBoolean = !useOptions && BOOLEAN_TYPES.has(field?.type ?? '')
   const optionValues = field?.options ?? []
   const knownOption = optionValues.some((item) => item.value === draft.value)
 
   return (
-    <div className='flex flex-col gap-2'>
+    <div className='rounded-md border border-border-light/60 bg-surface-container-lowest p-2'>
       <div className='flex flex-col gap-2 sm:flex-row sm:items-end'>
         <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
           <Label htmlFor={`${uid}-field`}>{t('copy.cond.field')}</Label>
@@ -204,7 +330,7 @@ export function ConditionBuilder({
             value={draft.key || undefined}
             disabled={disabled || fields.length === 0}
             onValueChange={(key) =>
-              commit({
+              onChange({
                 key,
                 operator: draft.operator,
                 value: draft.value,
@@ -240,7 +366,7 @@ export function ConditionBuilder({
             value={draft.operator}
             disabled={disabled}
             onValueChange={(operator) =>
-              commit({
+              onChange({
                 key: draft.key,
                 operator: operator as ConditionOperator,
                 value: draft.value,
@@ -267,7 +393,7 @@ export function ConditionBuilder({
               value={draft.value || undefined}
               disabled={disabled}
               onValueChange={(next) =>
-                commit({
+                onChange({
                   key: draft.key,
                   operator: draft.operator,
                   value: next,
@@ -300,7 +426,7 @@ export function ConditionBuilder({
               }
               disabled={disabled}
               onValueChange={(next) =>
-                commit({
+                onChange({
                   key: draft.key,
                   operator: draft.operator,
                   value: next,
@@ -332,7 +458,7 @@ export function ConditionBuilder({
                   : t('copy.cond.compare')
               }
               onChange={(event) =>
-                commit({
+                onChange({
                   key: draft.key,
                   operator: draft.operator,
                   value: event.target.value,
@@ -343,7 +469,7 @@ export function ConditionBuilder({
                 const text = draft.value.trim().replace(/\.$/, '')
                 if (text === draft.value.trim()) return
                 if (!NUMERIC_LITERAL.test(text)) return
-                commit({
+                onChange({
                   key: draft.key,
                   operator: draft.operator,
                   value: text,
@@ -353,12 +479,19 @@ export function ConditionBuilder({
             />
           )}
         </div>
+        {canRemove ? (
+          <Button
+            type='button'
+            size='sm'
+            variant='ghost'
+            className='shrink-0 text-status-destructive'
+            disabled={disabled}
+            onClick={onRemove}
+          >
+            <MaterialIcon name='delete' size={14} />
+          </Button>
+        ) : null}
       </div>
-      {built ? (
-        <p className='font-code-sm break-all text-foreground-muted-light'>
-          {built}
-        </p>
-      ) : null}
     </div>
   )
 }
@@ -387,6 +520,35 @@ export function buildConditionExpr(input: ExprInput): string | null {
     return `${ref} ${input.operator} ${raw}`
   }
   return `${ref} ${input.operator} ${quoteSpel(raw)}`
+}
+
+/**
+ * 组合多条子条件为 SpEL（`&&` / `||`）。
+ * 任一条未填完整则返回 null。
+ */
+export function buildCompoundConditionExpr(
+  compound: CompoundCondition,
+  fields: ConditionField[] = []
+): string | null {
+  if (!compound.clauses.length) return null
+  const parts: string[] = []
+  for (let i = 0; i < compound.clauses.length; i += 1) {
+    const clause = compound.clauses[i]!
+    const matched = fields.find((item) => item.key === clause.key)
+    const expr = buildConditionExpr({
+      ...clause,
+      fieldType: matched?.type,
+    })
+    if (!expr) return null
+    parts.push(expr)
+  }
+  if (parts.length === 1) return parts[0]!
+  if (compound.joiners.length !== parts.length - 1) return null
+  let out = parts[0]!
+  for (let i = 0; i < compound.joiners.length; i += 1) {
+    out += ` ${compound.joiners[i]} ${parts[i + 1]}`
+  }
+  return out
 }
 
 /**
@@ -426,7 +588,91 @@ export function parseConditionExpr(expr: string): ParsedCondition | null {
   }
 }
 
-/** 按字段类型推断字面量；数字字段在未输完时仍保持 number，避免中途被当成字符串。 */
+/**
+ * 解析单条或由 && / || 连接的多条件表达式。
+ */
+export function parseCompoundConditionExpr(
+  expr: string
+): CompoundCondition | null {
+  const text = expr.trim()
+  if (!text) return null
+  const single = parseConditionExpr(text)
+  if (single) {
+    return { clauses: [single], joiners: [] }
+  }
+  const segments = splitCompoundExpr(text)
+  if (!segments || segments.parts.length < 2) return null
+  const clauses: ParsedCondition[] = []
+  for (const part of segments.parts) {
+    const parsed = parseConditionExpr(part)
+    if (!parsed) return null
+    clauses.push(parsed)
+  }
+  return { clauses, joiners: segments.joiners }
+}
+
+/**
+ * 按引号外的 && / || 切分表达式。
+ */
+function splitCompoundExpr(
+  expr: string
+): { parts: string[]; joiners: ConditionJoiner[] } | null {
+  const parts: string[] = []
+  const joiners: ConditionJoiner[] = []
+  let buffer = ''
+  let inQuote = false
+  let i = 0
+  while (i < expr.length) {
+    const char = expr[i]!
+    if (char === "'" && !inQuote) {
+      inQuote = true
+      buffer += char
+      i += 1
+      continue
+    }
+    if (char === "'" && inQuote) {
+      buffer += char
+      // SpEL 转义：'' 仍在引号内
+      if (expr[i + 1] === "'") {
+        buffer += "'"
+        i += 2
+        continue
+      }
+      inQuote = false
+      i += 1
+      continue
+    }
+    if (!inQuote) {
+      const rest = expr.slice(i)
+      if (rest.startsWith('&&')) {
+        const part = buffer.trim()
+        if (!part) return null
+        parts.push(part)
+        joiners.push('&&')
+        buffer = ''
+        i += 2
+        continue
+      }
+      if (rest.startsWith('||')) {
+        const part = buffer.trim()
+        if (!part) return null
+        parts.push(part)
+        joiners.push('||')
+        buffer = ''
+        i += 2
+        continue
+      }
+    }
+    buffer += char
+    i += 1
+  }
+  const last = buffer.trim()
+  if (!last || joiners.length === 0) return null
+  parts.push(last)
+  if (parts.length !== joiners.length + 1) return null
+  return { parts, joiners }
+}
+
 /** 数字字段上尚未成型的输入，避免把 "1." 收成字符串。 */
 function isPartialNumber(raw: string) {
   const text = raw.trim()

@@ -56,7 +56,7 @@ const ICON_SEARCH: Record<string, string> = {
 }
 
 const FIELD_INPUT =
-  'h-9 rounded-lg border-0 bg-surface-subtle-light shadow-none focus-visible:border-transparent focus-visible:ring-1 focus-visible:ring-secondary'
+  'h-9 rounded-lg border border-input bg-transparent shadow-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/20'
 
 type GroupEditorState = {
   name: string
@@ -347,7 +347,7 @@ function GroupEditorDialog({
                 <Input
                   value={query}
                   placeholder={t('permissions.iconSearch')}
-                  className='h-8 rounded-lg border-0 bg-surface-container-lowest pl-8 font-body-sm text-[13px] shadow-none focus-visible:border-transparent focus-visible:ring-1 focus-visible:ring-secondary'
+                  className='h-8 rounded-lg border-input bg-transparent pl-8 font-body-sm text-[13px] shadow-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/20'
                   onChange={(event) => setQuery(event.target.value)}
                 />
               </div>
@@ -524,7 +524,7 @@ export function PermissionsPage() {
               <Input
                 value={keyword}
                 placeholder={t('permissions.filter')}
-                className='bg-surface-container-low pl-9'
+                className='bg-transparent pl-9'
                 onChange={(event) => setKeyword(event.target.value)}
               />
             </div>

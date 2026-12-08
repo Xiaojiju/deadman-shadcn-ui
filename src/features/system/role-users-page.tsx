@@ -311,7 +311,7 @@ export function RoleUsersPage() {
                   setPage(1)
                 }}
                 placeholder={t('roles.membersSearchPlaceholder')}
-                className='h-9 border-0 bg-surface-container-lowest pl-9 shadow-sm focus-visible:ring-0'
+                className='h-9 border-input bg-transparent pl-9 shadow-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/20'
               />
             </div>
             <Select
@@ -321,7 +321,7 @@ export function RoleUsersPage() {
                 setPage(1)
               }}
             >
-              <SelectTrigger className='h-9 cursor-pointer rounded-lg border-0 bg-surface-container-lowest px-3 font-body-md text-body-md text-on-surface shadow-sm'>
+              <SelectTrigger className='h-9 cursor-pointer rounded-lg border-input bg-transparent px-3 font-body-md text-body-md text-on-surface shadow-none'>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent position='popper'>
@@ -342,7 +342,7 @@ export function RoleUsersPage() {
                 setPage(1)
               }}
             >
-              <SelectTrigger className='h-9 cursor-pointer rounded-lg border-0 bg-surface-container-lowest px-3 font-body-md text-body-md text-on-surface shadow-sm'>
+              <SelectTrigger className='h-9 cursor-pointer rounded-lg border-input bg-transparent px-3 font-body-md text-body-md text-on-surface shadow-none'>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent position='popper'>

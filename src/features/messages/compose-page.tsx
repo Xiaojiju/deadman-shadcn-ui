@@ -2336,7 +2336,7 @@ function BasicsCard({
           maxLength={TITLE_MAX}
           value={title}
           placeholder={t('messages.titlePlaceholder')}
-          className='h-10 rounded-lg border-transparent bg-surface-subtle-light shadow-none outline-none placeholder:text-outline focus-visible:border-transparent focus-visible:bg-surface-container-lowest focus-visible:ring-2 focus-visible:ring-secondary/30'
+          className='h-10 rounded-lg border-input bg-transparent shadow-none outline-none placeholder:text-outline focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/20'
           onChange={(event) => setTitle(event.target.value)}
         />
       </div>
@@ -3123,7 +3123,7 @@ function DepartmentPicker({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t('messages.searchDeptPlaceholder')}
-            className='h-8 rounded-lg border-border-light bg-surface-container-lowest pr-14 pl-8 shadow-none focus-visible:ring-2 focus-visible:ring-secondary/20'
+            className='h-8 rounded-lg border-input bg-transparent pr-14 pl-8 shadow-none focus-visible:ring-2 focus-visible:ring-brand/20'
           />
           <kbd className='pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded border border-border-light/60 bg-surface-subtle-light px-1 py-0.5 font-code-sm text-[10px] text-foreground-muted-light'>
             Ctrl+F

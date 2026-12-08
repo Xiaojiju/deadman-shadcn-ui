@@ -1,4 +1,4 @@
-import { Fragment } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import {
@@ -36,6 +36,7 @@ export function AppPagination({
   onPageChange,
   onPageSizeChange,
   pageSizeOptions = [10, 20, 50],
+  summary,
   className,
 }: {
   page: number
@@ -44,6 +45,8 @@ export function AppPagination({
   onPageChange: (page: number) => void
   onPageSizeChange?: (size: number) => void
   pageSizeOptions?: number[]
+  /** 自定义左侧摘要（如文件页「共 N 条 / 已选 M 项」）。 */
+  summary?: ReactNode
   className?: string
 }) {
   const { t } = useTranslation()
@@ -54,23 +57,30 @@ export function AppPagination({
   return (
     <div
       className={cn(
-        'flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3',
+        'flex flex-wrap items-center justify-between gap-space-sm border-t border-border-light px-space-md py-3',
         className
       )}
     >
-      <p className='font-body-sm text-muted-foreground'>
-        {t('common.total', { count: total })}
-        <span className='mx-1 text-border'>·</span>
-        {t('common.pageStatus', { page: safePage, total: totalPages })}
+      <p className='font-body-sm text-foreground-muted-light'>
+        {summary ?? (
+          <>
+            {t('common.total', { count: total })}
+            <span className='mx-1 text-border-light'>·</span>
+            {t('common.pageStatus', { page: safePage, total: totalPages })}
+          </>
+        )}
       </p>
-      <div className='flex flex-wrap items-center gap-3'>
+      <div className='flex flex-wrap items-center gap-space-sm'>
         {onPageSizeChange ? (
-          <label className='flex items-center gap-2 font-body-sm text-muted-foreground'>
+          <label className='flex items-center gap-2 font-body-sm text-foreground-muted-light'>
             <Select
               value={String(pageSize)}
               onValueChange={(value) => onPageSizeChange(Number(value))}
             >
-              <SelectTrigger className='h-9 w-[110px]'>
+              <SelectTrigger
+                size='sm'
+                className='h-auto w-[104px] rounded border-border-light px-2.5 py-1 font-body-sm shadow-none data-[size=sm]:h-auto [&_svg:not([class*="size-"])]:size-3.5'
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

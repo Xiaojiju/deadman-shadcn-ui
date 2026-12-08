@@ -8,7 +8,13 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
-import { buttonVariants } from '@/components/ui/button'
+
+/**
+ * 分页控件基准尺寸对齐文件管理中心设计稿：
+ * px-2.5 py-1、rounded、激活态 bg-secondary。
+ */
+const paginationItemClass =
+  'inline-flex h-auto min-w-0 items-center justify-center rounded border px-2.5 py-1 font-body-sm transition-colors select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary/30 disabled:pointer-events-none disabled:cursor-not-allowed disabled:border-border-light disabled:text-foreground-muted-light/50 disabled:hover:bg-transparent'
 
 export function Pagination({
   className,
@@ -58,10 +64,10 @@ export function PaginationLink({
       type='button'
       aria-current={isActive ? 'page' : undefined}
       className={cn(
-        buttonVariants({
-          variant: isActive ? 'outline' : 'ghost',
-          size: 'icon',
-        }),
+        paginationItemClass,
+        isActive
+          ? 'border-transparent bg-secondary font-medium text-on-secondary hover:bg-secondary/90'
+          : 'border-border-light bg-transparent text-on-surface hover:bg-surface-subtle-light',
         className
       )}
       {...props}
@@ -77,11 +83,11 @@ export function PaginationPrevious({
   return (
     <PaginationLink
       aria-label={t('common.prevPage')}
-      className={cn('gap-1 px-2.5 sm:w-auto sm:px-3', className)}
+      className={cn('gap-1', className)}
       {...props}
     >
-      <ChevronLeft className='h-4 w-4' />
-      <span className='hidden sm:inline'>{t('common.prevPage')}</span>
+      <ChevronLeft className='size-3.5' />
+      <span>{t('common.prevPage')}</span>
     </PaginationLink>
   )
 }
@@ -94,11 +100,11 @@ export function PaginationNext({
   return (
     <PaginationLink
       aria-label={t('common.nextPage')}
-      className={cn('gap-1 px-2.5 sm:w-auto sm:px-3', className)}
+      className={cn('gap-1', className)}
       {...props}
     >
-      <span className='hidden sm:inline'>{t('common.nextPage')}</span>
-      <ChevronRight className='h-4 w-4' />
+      <span>{t('common.nextPage')}</span>
+      <ChevronRight className='size-3.5' />
     </PaginationLink>
   )
 }
@@ -111,10 +117,10 @@ export function PaginationFirst({
   return (
     <PaginationLink
       aria-label={t('common.firstPage')}
-      className={cn(className)}
+      className={cn('px-2', className)}
       {...props}
     >
-      <ChevronsLeft className='h-4 w-4' />
+      <ChevronsLeft className='size-3.5' />
     </PaginationLink>
   )
 }
@@ -127,10 +133,10 @@ export function PaginationLast({
   return (
     <PaginationLink
       aria-label={t('common.lastPage')}
-      className={cn(className)}
+      className={cn('px-2', className)}
       {...props}
     >
-      <ChevronsRight className='h-4 w-4' />
+      <ChevronsRight className='size-3.5' />
     </PaginationLink>
   )
 }
@@ -143,10 +149,13 @@ export function PaginationEllipsis({
   return (
     <span
       aria-hidden
-      className={cn('flex h-9 w-9 items-center justify-center', className)}
+      className={cn(
+        'inline-flex items-center justify-center px-2.5 py-1 text-foreground-muted-light',
+        className
+      )}
       {...props}
     >
-      <MoreHorizontal className='h-4 w-4' />
+      <MoreHorizontal className='size-3.5' />
       <span className='sr-only'>{t('common.morePages')}</span>
     </span>
   )

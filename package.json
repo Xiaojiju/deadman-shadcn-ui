@@ -29,6 +29,7 @@
     "i18next": "^26.3.1",
     "i18next-browser-languagedetector": "^8.2.1",
     "lucide-react": "^1.8.0",
+    "mammoth": "^1.13.1",
     "radix-ui": "^1.8.1",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",

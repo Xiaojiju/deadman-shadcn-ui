@@ -464,7 +464,7 @@ function VersionSelect({
       <Select value={value} onValueChange={onChange}>
         <SelectTrigger
           size='sm'
-          className='h-8 rounded-lg border-0 bg-surface-subtle-light px-3 font-body-md text-on-surface shadow-none'
+          className='h-8 rounded-lg border-input bg-transparent px-3 font-body-md text-on-surface shadow-none'
         >
           <SelectValue />
         </SelectTrigger>

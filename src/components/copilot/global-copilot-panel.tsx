@@ -125,6 +125,14 @@ function contextFrom(pathname?: string): PageContext {
       sync: '草稿同步中',
     }
   }
+  if (pathname.startsWith('/process/start')) {
+    return {
+      title: '发起流程审批',
+      trail: '流程中心 / 发起流程审批',
+      icon: 'playlist_add',
+      sync: '实时同步',
+    }
+  }
   if (pathname.startsWith('/process/archived')) {
     return {
       title: '已归档',

@@ -195,7 +195,7 @@ export function AccountPage() {
           <Input
             id='nickname'
             maxLength={64}
-            className='h-9 bg-surface-container-low'
+            className='h-9 bg-transparent'
             value={nickname}
             onChange={(event) =>
               setForm({

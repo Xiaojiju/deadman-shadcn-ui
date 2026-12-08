@@ -375,7 +375,7 @@ export function DepartmentsPage() {
                   value={treeQuery}
                   placeholder={t('departments.searchTree')}
                   onChange={(event) => setTreeQuery(event.target.value)}
-                  className='h-8 border-transparent bg-surface pr-7 pl-8 shadow-none focus-visible:ring-1 focus-visible:ring-secondary'
+                  className='h-8 border-input bg-transparent pr-7 pl-8 shadow-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/20'
                 />
                 {treeQuery ? (
                   <button
@@ -702,7 +702,7 @@ export function DepartmentsPage() {
                         value={childQuery}
                         placeholder={t('departments.searchChildren')}
                         onChange={(event) => setChildQuery(event.target.value)}
-                        className='h-8 w-48 border-transparent bg-surface pl-8 shadow-none focus-visible:ring-1 focus-visible:ring-secondary'
+                        className='h-8 w-48 border-input bg-transparent pl-8 shadow-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/20'
                       />
                     </div>
                     <Select
@@ -711,7 +711,7 @@ export function DepartmentsPage() {
                         setChildStatus(value as ChildStatus)
                       }
                     >
-                      <SelectTrigger className='h-8 border-transparent bg-surface shadow-none'>
+                      <SelectTrigger className='h-8 border-input bg-transparent shadow-none'>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent position='popper'>
@@ -1160,7 +1160,7 @@ function descendantIds(rootId: string, items: Department[]) {
 const NAME_MAX = 32
 const CODE_PATTERN = /^[A-Za-z][A-Za-z0-9_]*$/
 const fieldInput =
-  'h-9 rounded-lg border-transparent bg-surface-container-low shadow-none focus-visible:border-transparent focus-visible:bg-surface-container-lowest focus-visible:ring-0'
+  'h-9 rounded-lg border-input bg-transparent shadow-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/20'
 
 function deptDepth(id: string | undefined, items: Department[]) {
   if (!id) return 0
@@ -1375,10 +1375,10 @@ function DepartmentForm({
   })
 
   return (
-    <div className='fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-inverse-surface/40 p-4 backdrop-blur-sm'>
+    <div className='fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4'>
       <button
         type='button'
-        className='absolute inset-0'
+        className='absolute inset-0 bg-foreground/20 backdrop-blur-[2px] dark:bg-black/50'
         aria-label={t('common.close')}
         onClick={onClose}
       />
@@ -1386,21 +1386,21 @@ function DepartmentForm({
         role='dialog'
         aria-modal='true'
         aria-labelledby='dept-form-title'
-        className='relative my-auto flex max-h-[90vh] w-full max-w-[640px] flex-col overflow-hidden rounded-xl bg-surface-container-lowest shadow-md'
+        className='relative z-10 my-auto flex max-h-[90vh] w-full max-w-[640px] flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-xl'
       >
-        <div className='flex items-start justify-between gap-3 px-6 pt-6 pb-4'>
+        <div className='flex items-start justify-between gap-3 border-b border-border px-6 pt-6 pb-4'>
           <div className='flex min-w-0 items-center gap-3'>
-            <div className='flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-container-high text-secondary'>
+            <div className='flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary'>
               <MaterialIcon name='domain_add' size={20} />
             </div>
             <div className='min-w-0'>
               <div className='flex flex-wrap items-center gap-2'>
-                <h2 id='dept-form-title' className='font-headline-sm'>
+                <h2 id='dept-form-title' className='font-headline-sm text-foreground'>
                   {existing
                     ? t('departments.formTitleEdit')
                     : t('departments.formTitleCreate')}
                 </h2>
-                <Badge className='bg-surface-container-high text-on-secondary-fixed'>
+                <Badge className='bg-muted text-muted-foreground'>
                   {t('departments.formBadge')}
                 </Badge>
               </div>
@@ -1411,13 +1411,13 @@ function DepartmentForm({
           </div>
           <div className='flex shrink-0 items-center gap-1'>
             {existing?.id ? (
-              <span className='rounded bg-status-info-bg-light px-2 py-1 font-code-sm text-status-info'>
+              <span className='rounded bg-sky-500/15 px-2 py-1 font-code-sm text-sky-700 dark:text-sky-300'>
                 {t('departments.recordId', { id: existing.id })}
               </span>
             ) : null}
             <button
               type='button'
-              className='flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-surface-subtle-light hover:text-foreground'
+              className='flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground'
               aria-label={t('common.close')}
               onClick={onClose}
             >
@@ -1426,18 +1426,18 @@ function DepartmentForm({
           </div>
         </div>
 
-        <div className='flex flex-col gap-4 overflow-y-auto px-6 py-2'>
-          <div className='flex items-start gap-3 rounded-lg bg-status-warning-bg-light p-3'>
+        <div className='flex flex-col gap-4 overflow-y-auto px-6 py-4'>
+          <div className='flex items-start gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3'>
             <MaterialIcon
               name='verified_user'
               size={18}
-              className='mt-0.5 text-status-warning'
+              className='mt-0.5 text-amber-700 dark:text-amber-300'
             />
             <div className='flex flex-col gap-0.5'>
-              <div className='font-label-sm font-medium text-foreground'>
+              <div className='font-label-sm font-medium text-amber-950 dark:text-amber-100'>
                 {t('departments.topologyTitle')}
               </div>
-              <p className='font-body-sm text-muted-foreground'>
+              <p className='font-body-sm text-amber-900/80 dark:text-amber-100/80'>
                 {t('departments.topologyBody')}
               </p>
             </div>
@@ -1513,15 +1513,15 @@ function DepartmentForm({
                 <span>{t('departments.parentTree')}</span>
                 <RequiredMark />
               </Label>
-              <span className='inline-flex items-center gap-1 font-label-sm text-secondary'>
+              <span className='inline-flex items-center gap-1 font-label-sm text-primary'>
                 <MaterialIcon name='account_tree' size={14} />
                 {t('departments.depthLabel', { level })}
               </span>
             </div>
-            <div className='overflow-hidden rounded-lg bg-surface-container-low'>
+            <div className='overflow-hidden rounded-lg border border-border bg-muted/30'>
               <button
                 type='button'
-                className='flex h-9 w-full items-center justify-between gap-2 px-3 text-left hover:bg-surface-container'
+                className='flex h-9 w-full items-center justify-between gap-2 px-3 text-left hover:bg-muted/60'
                 aria-expanded={treeOpen}
                 aria-label={t('departments.toggleParentTree')}
                 onClick={() => setTreeOpen((open) => !open)}
@@ -1530,15 +1530,15 @@ function DepartmentForm({
                   <MaterialIcon
                     name={parentPath.length ? 'folder_open' : 'corporate_fare'}
                     size={16}
-                    className='text-secondary'
+                    className='text-primary'
                   />
-                  <span className='truncate font-body-sm font-medium'>
+                  <span className='truncate font-body-sm font-medium text-foreground'>
                     {parentPath.length
                       ? parentPath.join(' / ')
                       : t('departments.rootOption')}
                   </span>
                   {parentPath.length ? (
-                    <Badge className='shrink-0 bg-secondary-fixed text-on-secondary-fixed'>
+                    <Badge className='shrink-0 bg-primary/15 text-primary'>
                       {t('departments.directParent')}
                     </Badge>
                   ) : null}
@@ -1553,14 +1553,14 @@ function DepartmentForm({
                 />
               </button>
               {treeOpen ? (
-                <div className='flex max-h-48 flex-col gap-1 overflow-y-auto bg-surface-container-lowest p-2'>
+                <div className='flex max-h-48 flex-col gap-1 overflow-y-auto border-t border-border bg-background p-2'>
                   <button
                     type='button'
                     className={cn(
                       'flex items-center justify-between rounded px-2 py-1.5 text-left',
                       !draft.parentId
-                        ? 'bg-secondary-fixed/50'
-                        : 'hover:bg-surface-container-low'
+                        ? 'bg-primary/10'
+                        : 'hover:bg-muted/60'
                     )}
                     onClick={() =>
                       setDraft({ ...draft, parentId: undefined, parent: '' })
@@ -1572,14 +1572,14 @@ function DepartmentForm({
                         size={16}
                         className={cn(
                           !draft.parentId
-                            ? 'text-secondary'
+                            ? 'text-primary'
                             : 'text-muted-foreground'
                         )}
                       />
                       <span
                         className={cn(
                           'font-body-sm font-medium',
-                          !draft.parentId && 'text-secondary'
+                          !draft.parentId ? 'text-primary' : 'text-foreground'
                         )}
                       >
                         {t('departments.rootOption')}
@@ -1589,7 +1589,7 @@ function DepartmentForm({
                       <MaterialIcon
                         name='check'
                         size={16}
-                        className='text-secondary'
+                        className='text-primary'
                       />
                     ) : (
                       <span className='font-label-sm text-muted-foreground'>
@@ -1610,13 +1610,13 @@ function DepartmentForm({
                         className={cn(
                           'flex items-center justify-between gap-2 rounded py-1.5 pr-2 text-left',
                           locked &&
-                            'cursor-not-allowed bg-surface-container opacity-40',
+                            'cursor-not-allowed bg-muted/40 opacity-40',
                           !locked &&
                             selected &&
-                            'bg-secondary-fixed/50',
+                            'bg-primary/10',
                           !locked &&
                             !selected &&
-                            'hover:bg-surface-container-low'
+                            'hover:bg-muted/60'
                         )}
                         style={{ paddingLeft: 8 + depth * 16 }}
                         onClick={() =>
@@ -1646,16 +1646,16 @@ function DepartmentForm({
                             size={16}
                             className={cn(
                               selected && !locked
-                                ? 'text-secondary'
+                                ? 'text-primary'
                                 : 'text-muted-foreground'
                             )}
                           />
                           <span
                             className={cn(
-                              'truncate font-body-sm',
+                              'truncate font-body-sm text-foreground',
                               locked &&
                                 'text-muted-foreground line-through',
-                              selected && !locked && 'font-medium text-secondary'
+                              selected && !locked && 'font-medium text-primary'
                             )}
                           >
                             {node.name}
@@ -1667,7 +1667,7 @@ function DepartmentForm({
                           </span>
                         </span>
                         {locked ? (
-                          <span className='shrink-0 font-label-sm text-status-destructive'>
+                          <span className='shrink-0 font-label-sm text-red-600 dark:text-red-300'>
                             {self
                               ? t('departments.selfLocked')
                               : t('departments.descendantLocked')}
@@ -1676,7 +1676,7 @@ function DepartmentForm({
                           <MaterialIcon
                             name='check'
                             size={16}
-                            className='text-secondary'
+                            className='text-primary'
                           />
                         ) : (
                           <span className='shrink-0 font-label-sm text-muted-foreground'>
@@ -1734,7 +1734,7 @@ function DepartmentForm({
                   </button>
                 ) : null}
                 {managerOpen ? (
-                  <div className='absolute z-20 mt-1 max-h-40 w-full overflow-y-auto rounded-lg border border-border bg-surface-container-lowest shadow-md'>
+                  <div className='absolute z-20 mt-1 max-h-40 w-full overflow-y-auto rounded-lg border border-border bg-popover text-popover-foreground shadow-md'>
                     {users.isPending && !usersSeeded.seeded ? (
                       <p className='px-3 py-2 font-body-sm text-muted-foreground'>
                         {t('common.loading')}
@@ -1748,7 +1748,7 @@ function DepartmentForm({
                         <button
                           key={user.id}
                           type='button'
-                          className='flex w-full px-3 py-2 text-left hover:bg-surface-container-low'
+                          className='flex w-full px-3 py-2 text-left hover:bg-muted'
                           onMouseDown={(event) => event.preventDefault()}
                           onClick={() => {
                             setDraft({ ...draft, managerUserId: user.id })
@@ -1773,8 +1773,8 @@ function DepartmentForm({
                     className={cn(
                       'size-2 rounded-full',
                       selectedUser.enabled
-                        ? 'bg-status-success'
-                        : 'bg-status-destructive'
+                        ? 'bg-emerald-500'
+                        : 'bg-red-500'
                     )}
                   />
                   <span className='font-label-sm text-muted-foreground'>
@@ -1789,10 +1789,10 @@ function DepartmentForm({
               <Label className='font-label-sm'>
                 {t('departments.sortLabel')}
               </Label>
-              <div className='flex h-9 items-center overflow-hidden rounded-lg bg-surface-container-low'>
+              <div className='flex h-9 items-center overflow-hidden rounded-lg border border-input bg-transparent'>
                 <button
                   type='button'
-                  className='flex h-full w-9 items-center justify-center text-muted-foreground hover:bg-surface-container hover:text-foreground'
+                  className='flex h-full w-9 items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground'
                   aria-label={t('departments.sortDecrease')}
                   onClick={() =>
                     setDraft({
@@ -1807,7 +1807,7 @@ function DepartmentForm({
                   type='number'
                   min={0}
                   aria-label={t('departments.sortLabel')}
-                  className='h-full w-full bg-transparent text-center font-code-sm outline-none'
+                  className='h-full w-full bg-transparent text-center font-code-sm text-foreground outline-none'
                   value={String(draft.sortOrder)}
                   onChange={(event) =>
                     setDraft({
@@ -1818,7 +1818,7 @@ function DepartmentForm({
                 />
                 <button
                   type='button'
-                  className='flex h-full w-9 items-center justify-center text-muted-foreground hover:bg-surface-container hover:text-foreground'
+                  className='flex h-full w-9 items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground'
                   aria-label={t('departments.sortIncrease')}
                   onClick={() =>
                     setDraft({
@@ -1836,18 +1836,18 @@ function DepartmentForm({
             </div>
           </div>
 
-          <div className='flex items-center justify-between gap-3 rounded-lg bg-surface-container-low p-3'>
+          <div className='flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 p-3'>
             <div className='flex flex-col gap-0.5'>
               <div className='flex flex-wrap items-center gap-2'>
-                <span className='font-label-md font-medium'>
+                <span className='font-label-md font-medium text-foreground'>
                   {t('departments.statusTitle')}
                 </span>
                 <Badge
                   className={cn(
                     'rounded-full',
                     draft.enabled
-                      ? 'bg-status-success-bg-light text-status-success'
-                      : 'bg-status-destructive-bg-light text-status-destructive'
+                      ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-red-500/15 text-red-700 dark:text-red-300'
                   )}
                 >
                   {draft.enabled
@@ -1870,7 +1870,7 @@ function DepartmentForm({
           </div>
         </div>
 
-        <div className='mt-4 flex items-center justify-end gap-2 bg-surface-container-low/50 px-6 py-4'>
+        <div className='flex items-center justify-end gap-2 border-t border-border bg-muted/50 px-6 py-4'>
           <Button variant='outline' onClick={onClose}>
             {t('departments.cancelChanges')}
           </Button>
@@ -1972,10 +1972,10 @@ function DepartmentCascadeDialog({
   }
 
   return (
-    <div className='fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-inverse-surface/40 p-4 backdrop-blur-sm'>
+    <div className='fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4'>
       <button
         type='button'
-        className='absolute inset-0'
+        className='absolute inset-0 bg-foreground/20 backdrop-blur-[2px] dark:bg-black/50'
         aria-label={t('common.close')}
         onClick={onClose}
       />
@@ -1983,28 +1983,29 @@ function DepartmentCascadeDialog({
         role='dialog'
         aria-modal='true'
         aria-labelledby='dept-cascade-title'
-        className='relative my-auto flex max-h-[90vh] w-full max-w-[650px] flex-col overflow-hidden rounded-xl bg-surface-container-lowest shadow-xl'
+        className='relative z-10 my-auto flex max-h-[90vh] w-full max-w-[650px] flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-xl'
       >
-        <div className='flex items-start justify-between gap-3 bg-surface-container-low/70 p-6'>
+        <div className='flex items-start justify-between gap-3 border-b border-border bg-muted/40 p-6'>
           <div className='flex min-w-0 items-start gap-3'>
-            <div className='flex size-10 shrink-0 items-center justify-center rounded-xl bg-status-destructive-bg-light text-status-destructive'>
+            <div className='flex size-10 shrink-0 items-center justify-center rounded-xl bg-red-500/15 text-red-600 dark:text-red-300'>
               <MaterialIcon name='crisis_alert' size={24} />
             </div>
             <div className='min-w-0'>
               <div className='flex flex-wrap items-center gap-2'>
                 <h2
                   id='dept-cascade-title'
-                  className='font-headline-md tracking-tight'
+                  className='font-headline-md tracking-tight text-foreground'
                 >
                   {t('departments.cascadeTitle')}
                 </h2>
                 <Badge
                   className={cn(
                     level === 3 &&
-                      'bg-status-destructive-bg-light text-status-destructive',
+                      'bg-red-500/15 text-red-700 dark:text-red-300',
                     level === 2 &&
-                      'bg-status-warning-bg-light text-status-warning',
-                    level === 1 && 'bg-status-info-bg-light text-status-info'
+                      'bg-amber-500/15 text-amber-800 dark:text-amber-200',
+                    level === 1 &&
+                      'bg-sky-500/15 text-sky-700 dark:text-sky-300'
                   )}
                 >
                   {level === 3
@@ -2021,7 +2022,7 @@ function DepartmentCascadeDialog({
           </div>
           <button
             type='button'
-            className='rounded-lg p-1 text-muted-foreground hover:bg-surface-container hover:text-foreground'
+            className='rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground'
             aria-label={t('common.close')}
             onClick={onClose}
           >
@@ -2030,12 +2031,14 @@ function DepartmentCascadeDialog({
         </div>
 
         <div className='flex flex-col gap-4 overflow-y-auto px-6 pt-4'>
-          <div className='flex flex-col gap-3 rounded-lg bg-surface-container-low p-4'>
+          <div className='flex flex-col gap-3 rounded-lg border border-border bg-muted/40 p-4'>
             <div className='flex flex-wrap items-center justify-between gap-2'>
               <div className='flex min-w-0 items-center gap-2'>
                 <MaterialIcon name='domain' size={20} />
-                <span className='font-headline-sm'>{department.name}</span>
-                <span className='rounded bg-surface-container-lowest px-1.5 py-0.5 font-code-sm text-muted-foreground'>
+                <span className='font-headline-sm text-foreground'>
+                  {department.name}
+                </span>
+                <span className='rounded border border-border bg-background px-1.5 py-0.5 font-code-sm text-muted-foreground'>
                   {department.code}
                 </span>
               </div>
@@ -2048,18 +2051,18 @@ function DepartmentCascadeDialog({
               </span>
             </div>
             <div className='grid grid-cols-1 gap-2 sm:grid-cols-3'>
-              <div className='flex flex-col rounded bg-surface-container-lowest p-3'>
+              <div className='flex flex-col rounded-md border border-border bg-background p-3'>
                 <span className='font-label-sm text-muted-foreground'>
                   {t('departments.statMembers')}
                 </span>
-                <span className='mt-0.5 font-headline-sm'>
+                <span className='mt-0.5 font-headline-sm text-foreground'>
                   {members}{' '}
                   <span className='font-body-sm font-normal text-muted-foreground'>
                     {t('departments.unitPeople')}
                   </span>
                 </span>
               </div>
-              <div className='flex flex-col rounded bg-surface-container-lowest p-3'>
+              <div className='flex flex-col rounded-md border border-border bg-background p-3'>
                 <span
                   className={cn(
                     'font-label-sm',
@@ -2082,7 +2085,7 @@ function DepartmentCascadeDialog({
                   </span>
                 </span>
               </div>
-              <div className='flex flex-col rounded bg-surface-container-lowest p-3'>
+              <div className='flex flex-col rounded-md border border-border bg-background p-3'>
                 <span className='font-label-sm text-muted-foreground'>
                   {t('departments.statOpen')}
                 </span>
@@ -2099,10 +2102,10 @@ function DepartmentCascadeDialog({
             </span>
             <div
               className={cn(
-                'flex items-start gap-3 rounded-lg p-3',
+                'flex items-start gap-3 rounded-lg border p-3',
                 childNodes.length > 0
-                  ? 'bg-status-destructive-bg-light/60'
-                  : 'bg-status-success-bg-light'
+                  ? 'border-red-500/30 bg-red-500/10'
+                  : 'border-emerald-500/30 bg-emerald-500/10'
               )}
             >
               <MaterialIcon
@@ -2111,8 +2114,8 @@ function DepartmentCascadeDialog({
                 className={cn(
                   'mt-0.5',
                   childNodes.length > 0
-                    ? 'text-status-destructive'
-                    : 'text-status-success'
+                    ? 'text-red-600 dark:text-red-300'
+                    : 'text-emerald-700 dark:text-emerald-300'
                 )}
               />
               <div className='min-w-0 flex-1'>
@@ -2121,7 +2124,7 @@ function DepartmentCascadeDialog({
                     className={cn(
                       'font-medium',
                       childNodes.length > 0
-                        ? 'text-status-destructive'
+                        ? 'text-red-700 dark:text-red-300'
                         : 'text-foreground'
                     )}
                   >
@@ -2132,7 +2135,7 @@ function DepartmentCascadeDialog({
                       : t('departments.diagChildrenClear')}
                   </span>
                   {childNodes.length > 0 ? (
-                    <span className='rounded bg-status-destructive/10 px-1.5 py-0.5 font-label-sm text-status-destructive'>
+                    <span className='rounded bg-red-500/15 px-1.5 py-0.5 font-label-sm text-red-700 dark:text-red-300'>
                       {t('departments.diagChildrenBlockTag')}
                     </span>
                   ) : null}
@@ -2148,10 +2151,10 @@ function DepartmentCascadeDialog({
             </div>
             <div
               className={cn(
-                'flex items-start gap-3 rounded-lg p-3',
+                'flex items-start gap-3 rounded-lg border p-3',
                 members > 0
-                  ? 'bg-status-warning-bg-light/70'
-                  : 'bg-surface-container-low'
+                  ? 'border-amber-500/30 bg-amber-500/10'
+                  : 'border-border bg-muted/40'
               )}
             >
               <MaterialIcon
@@ -2159,11 +2162,13 @@ function DepartmentCascadeDialog({
                 size={18}
                 className={cn(
                   'mt-0.5',
-                  members > 0 ? 'text-status-warning' : 'text-status-success'
+                  members > 0
+                    ? 'text-amber-700 dark:text-amber-300'
+                    : 'text-emerald-700 dark:text-emerald-300'
                 )}
               />
               <div>
-                <span className='font-medium'>
+                <span className='font-medium text-foreground'>
                   {members > 0
                     ? t('departments.diagMembersWarn', { count: members })
                     : t('departments.diagMembersClear')}
@@ -2175,14 +2180,14 @@ function DepartmentCascadeDialog({
                 </p>
               </div>
             </div>
-            <div className='flex items-start gap-3 rounded-lg bg-surface-container-low p-3'>
+            <div className='flex items-start gap-3 rounded-lg border border-border bg-muted/40 p-3'>
               <MaterialIcon
                 name='swap_horiz'
                 size={18}
-                className='mt-0.5 text-secondary'
+                className='mt-0.5 text-primary'
               />
               <div>
-                <span className='font-medium'>
+                <span className='font-medium text-foreground'>
                   {t('departments.diagOpenTitle')}
                 </span>
                 <p className='mt-0.5 font-body-sm text-muted-foreground'>
@@ -2199,13 +2204,13 @@ function DepartmentCascadeDialog({
               <Label className='font-label-sm'>
                 {t('departments.modeLabel')}
               </Label>
-              <div className='grid grid-cols-2 gap-1 rounded-lg bg-surface-subtle-light p-1'>
+              <div className='grid grid-cols-2 gap-1 rounded-lg border border-border bg-muted/40 p-1'>
                 <button
                   type='button'
                   className={cn(
                     'flex items-center justify-center gap-1 rounded px-2 py-1.5 text-sm font-medium',
                     mode === 'disable'
-                      ? 'bg-surface-container-lowest text-foreground shadow-xs'
+                      ? 'bg-background text-foreground shadow-xs'
                       : 'text-muted-foreground hover:text-foreground'
                   )}
                   onClick={() => setMode('disable')}
@@ -2213,7 +2218,7 @@ function DepartmentCascadeDialog({
                   <MaterialIcon
                     name='pause_circle'
                     size={16}
-                    className='text-status-warning'
+                    className='text-amber-700 dark:text-amber-300'
                   />
                   {t('departments.modeDisable')}
                 </button>
@@ -2222,7 +2227,7 @@ function DepartmentCascadeDialog({
                   className={cn(
                     'flex items-center justify-center gap-1 rounded px-2 py-1.5 text-sm font-medium',
                     mode === 'delete'
-                      ? 'bg-surface-container-lowest text-foreground shadow-xs'
+                      ? 'bg-background text-foreground shadow-xs'
                       : 'text-muted-foreground hover:text-foreground'
                   )}
                   onClick={() => setMode('delete')}
@@ -2245,7 +2250,7 @@ function DepartmentCascadeDialog({
                     setTargetId(value === '__unset__' ? '' : value)
                   }
                 >
-                  <SelectTrigger className='h-9 w-full border-transparent bg-surface-subtle-light shadow-none'>
+                  <SelectTrigger className='h-9 w-full border-input bg-transparent shadow-none'>
                     <SelectValue
                       placeholder={t('departments.targetPlaceholder')}
                     />
@@ -2277,7 +2282,7 @@ function DepartmentCascadeDialog({
                     setApproverId(value === '__unset__' ? '' : value)
                   }
                 >
-                  <SelectTrigger className='h-9 w-full border-transparent bg-surface-subtle-light shadow-none'>
+                  <SelectTrigger className='h-9 w-full border-input bg-transparent shadow-none'>
                     <SelectValue
                       placeholder={t('departments.approverPlaceholder')}
                     />
@@ -2308,12 +2313,12 @@ function DepartmentCascadeDialog({
             </p>
 
             {mode === 'delete' ? (
-              <div className='flex flex-col gap-2 rounded-lg bg-surface-subtle-light/60 p-3'>
+              <div className='flex flex-col gap-2 rounded-lg border border-border bg-muted/40 p-3'>
                 <div className='flex flex-wrap items-center justify-between gap-2'>
                   <Label className='font-label-sm'>
                     {t('departments.confirmType', { name: department.name })}
                   </Label>
-                  <span className='font-label-sm font-medium text-status-destructive'>
+                  <span className='font-label-sm font-medium text-red-700 dark:text-red-300'>
                     {t('departments.confirmTypeTag')}
                   </span>
                 </div>
@@ -2322,11 +2327,11 @@ function DepartmentCascadeDialog({
                   placeholder={t('departments.confirmPlaceholder', {
                     name: department.name,
                   })}
-                  className='h-9 border-transparent bg-surface-container-lowest shadow-none focus-visible:border-status-destructive focus-visible:ring-status-destructive/30'
+                  className='h-9 border-input bg-transparent shadow-none focus-visible:border-red-500 focus-visible:ring-red-500/30'
                   onChange={(event) => setTyped(event.target.value)}
                 />
                 {deleteBlocked ? (
-                  <p className='font-label-sm text-status-destructive'>
+                  <p className='font-label-sm text-red-700 dark:text-red-300'>
                     {t('departments.deleteBlocked')}
                   </p>
                 ) : null}
@@ -2340,7 +2345,7 @@ function DepartmentCascadeDialog({
           </div>
         </div>
 
-        <div className='flex flex-wrap items-center justify-between gap-2 bg-surface-container-low/50 p-4'>
+        <div className='flex flex-wrap items-center justify-between gap-2 border-t border-border bg-muted/50 p-4'>
           <Button variant='ghost' onClick={onClose}>
             {t('departments.cancelAction')}
           </Button>
@@ -2366,12 +2371,12 @@ function DepartmentCascadeDialog({
           </div>
         </div>
 
-        <div className='mx-6 mt-1 mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-surface-container p-3'>
+        <div className='mx-6 mt-1 mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 p-3'>
           <div className='flex min-w-0 items-center gap-2'>
             <MaterialIcon
               name='lock'
               size={18}
-              className='text-status-warning'
+              className='text-amber-700 dark:text-amber-300'
             />
             <span className='font-body-sm text-muted-foreground'>
               {t('departments.protectedNote')}

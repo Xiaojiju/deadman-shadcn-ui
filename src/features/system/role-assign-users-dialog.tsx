@@ -294,11 +294,11 @@ export function RoleAssignUsersDialog({
                     value={keyword}
                     onChange={(event) => setKeyword(event.target.value)}
                     placeholder={t('roles.assignSearchPlaceholder')}
-                    className='h-9 border-0 bg-surface-container-lowest pl-8 font-body-sm text-body-sm shadow-none focus-visible:ring-2 focus-visible:ring-secondary/20'
+                    className='h-9 border-input bg-transparent pl-8 font-body-sm text-body-sm shadow-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/20'
                   />
                 </div>
                 <Select value={deptFilter} onValueChange={setDeptFilter}>
-                  <SelectTrigger className='h-9 w-full cursor-pointer rounded-lg border-0 bg-surface-container-lowest px-2.5 font-body-sm text-body-sm text-on-surface shadow-none focus:ring-2 focus:ring-secondary/20'>
+                  <SelectTrigger className='h-9 w-full cursor-pointer rounded-lg border-input bg-transparent px-2.5 font-body-sm text-body-sm text-on-surface shadow-none focus:ring-2 focus:ring-brand/20'>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent position='popper'>
