@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { useAuthority } from '@/api/authority'
 import {
   dictGroupsApi,
   type DictGroup,
@@ -28,7 +29,7 @@ import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
 import { RefreshButton } from '@/components/business/refresh-button'
-import { PageStatus } from '@/components/business/page-state'
+import { Forbidden, PageStatus } from '@/components/business/page-state'
 import {
   ScrollTable,
   StickyActionTd,
@@ -40,11 +41,14 @@ import { SurfaceCard } from '@/components/business/surface-card'
 
 export function DictionariesPage() {
   const { t } = useTranslation()
+  const { canOpen, isPending: authPending } = useAuthority()
   const queryClient = useQueryClient()
   const [keyword, setKeyword] = useState('')
+  const allowed = canOpen('/system/dictionaries')
   const groupsQuery = useQuery({
     queryKey: ['dict-groups', keyword],
     queryFn: () => dictGroupsApi.list(keyword),
+    enabled: allowed,
   })
   const [selectedId, setSelectedId] = useState<string>()
   const [groupForm, setGroupForm] = useState<DictGroup | 'new'>()
@@ -74,6 +78,9 @@ export function DictionariesPage() {
     void queryClient.invalidateQueries({ queryKey: ['dict-groups'] })
     void queryClient.invalidateQueries({ queryKey: ['dict-items'] })
   }
+
+  if (authPending) return <PageStatus loading />
+  if (!allowed) return <Forbidden />
 
   return (
     <div className='space-y-space-lg'>

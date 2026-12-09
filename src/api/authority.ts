@@ -7,15 +7,27 @@ interface CurrentAuthority {
   superAdmin: boolean
 }
 
+/** 路由入口所需权限码；未登记的路径视为公开（仅需登录）。 */
 const routePermissions: Readonly<Record<string, readonly string[]>> = {
   '/system/users': ['user:list:read'],
   '/system/roles': ['role:list:read'],
+  '/system/permissions': ['role:list:read'],
   '/system/departments': ['dept:list:read'],
   '/system/positions': ['position:list:read'],
+  '/system/dictionaries': ['dict:list:read'],
+  '/system/audit': ['audit:list:read'],
   '/files': ['file:read'],
+  /** 发起页需拉已发布定义列表，故同时要求 start + definition:read */
+  '/process/start': ['process:instance:start', 'process:definition:read'],
+  '/process/tasks': ['process:task:handle'],
+  '/process/archived': ['process:archive:read'],
+  '/process/models': ['process:definition:read'],
+  '/process/models/workbench': ['process:definition:read'],
+  '/process/models/form': ['process:definition:read'],
   '/messages/inbox': ['notification:inbox:read'],
-  '/messages/sent': ['notification:inbox:read'],
-  '/messages/compose': ['notification:inbox:read', 'notification:send'],
+  '/messages/sent': ['notification:sent:read'],
+  '/messages/compose': ['notification:send'],
+  '/messages/drafts': ['notification:send'],
   '/settings/account': ['user:profile:read'],
   '/settings/password': ['auth:password:change'],
 }

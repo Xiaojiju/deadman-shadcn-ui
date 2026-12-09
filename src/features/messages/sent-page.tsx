@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { useAuthority } from '@/api/authority'
 import { inboxApi, type InboxMessage } from '@/api/notifications'
 import { withSeed } from '@/lib/seeded-list'
 import { cn, formatDateTime } from '@/lib/utils'
@@ -21,6 +22,7 @@ import { EmptyPanel } from '@/components/business/empty-panel'
 import { MarkdownBody } from '@/components/business/markdown-body'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
+import { Forbidden, PageStatus } from '@/components/business/page-state'
 import { RefreshButton } from '@/components/business/refresh-button'
 import { StatCard } from '@/components/business/stat-card'
 import { SurfaceCard } from '@/components/business/surface-card'
@@ -239,21 +241,26 @@ function auditId(item: InboxMessage) {
 
 export function SentPage() {
   const { t, i18n } = useTranslation()
+  const { canOpen, isPending: authPending } = useAuthority()
   const dash = t('common.dash')
+  const allowed = canOpen('/messages/sent')
   const query = useQuery({
     queryKey: ['sent'],
     queryFn: () => inboxApi.sent(),
     retry: false,
+    enabled: allowed,
   })
   const stats = useQuery({
     queryKey: ['sent-stats'],
     queryFn: inboxApi.stats,
     retry: false,
+    enabled: allowed,
   })
   const inbox = useQuery({
     queryKey: ['inbox'],
     queryFn: () => inboxApi.list(),
     retry: false,
+    enabled: allowed,
   })
   const unreadBadge = inbox.data?.filter((item) => item.unread).length ?? 0
 
@@ -325,6 +332,9 @@ export function SentPage() {
 
   const selectClass =
     'h-9 rounded-lg border-input bg-transparent px-3 font-body-sm text-on-surface shadow-none transition-colors'
+
+  if (authPending) return <PageStatus loading />
+  if (!allowed) return <Forbidden />
 
   return (
     <div className='flex flex-col gap-space-lg'>

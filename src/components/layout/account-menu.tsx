@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { Keyboard, KeyRound, LogOut, ScrollText, Settings } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { useAuthority } from '@/api/authority'
 import { signOut } from '@/api/auth'
 import { profileApi } from '@/api/system'
 import { cn } from '@/lib/utils'
@@ -19,10 +20,14 @@ export function AccountMenu({
 }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const { canOpen } = useAuthority()
   const profile = useQuery({ queryKey: ['profile'], queryFn: profileApi.get })
   const ref = useRef<HTMLDivElement>(null)
   const name = profile.data?.nickname || profile.data?.username || t('brand')
   const roles = profile.data?.roleCodes ?? []
+  const canAccount = canOpen('/settings/account')
+  const canPassword = canOpen('/settings/password')
+  const canAudit = canOpen('/system/audit')
 
   useEffect(() => {
     if (!open) return
@@ -70,32 +75,38 @@ export function AccountMenu({
         </div>
       </div>
       <div className='p-1.5'>
-        <MenuRow
-          icon={<Settings className='icon-chrome' />}
-          label={t('header.settingsCenter')}
-          hint={t('settings.account')}
-          onClick={() => {
-            onClose()
-            void navigate({ to: '/settings/account' })
-          }}
-        />
-        <MenuRow
-          icon={<KeyRound className='icon-chrome' />}
-          label={t('header.password')}
-          hint={t('header.jump')}
-          onClick={() => {
-            onClose()
-            void navigate({ to: '/settings/password' })
-          }}
-        />
-        <MenuRow
-          icon={<ScrollText className='icon-chrome' />}
-          label={t('header.auditLog')}
-          onClick={() => {
-            onClose()
-            void navigate({ to: '/system/audit' })
-          }}
-        />
+        {canAccount ? (
+          <MenuRow
+            icon={<Settings className='icon-chrome' />}
+            label={t('header.settingsCenter')}
+            hint={t('settings.account')}
+            onClick={() => {
+              onClose()
+              void navigate({ to: '/settings/account' })
+            }}
+          />
+        ) : null}
+        {canPassword ? (
+          <MenuRow
+            icon={<KeyRound className='icon-chrome' />}
+            label={t('header.password')}
+            hint={t('header.jump')}
+            onClick={() => {
+              onClose()
+              void navigate({ to: '/settings/password' })
+            }}
+          />
+        ) : null}
+        {canAudit ? (
+          <MenuRow
+            icon={<ScrollText className='icon-chrome' />}
+            label={t('header.auditLog')}
+            onClick={() => {
+              onClose()
+              void navigate({ to: '/system/audit' })
+            }}
+          />
+        ) : null}
         <MenuRow
           icon={<Keyboard className='icon-chrome' />}
           label={t('header.shortcuts')}

@@ -26,6 +26,7 @@ import { AppPagination } from '@/components/business/app-pagination'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
+import { Forbidden, PageStatus } from '@/components/business/page-state'
 import { RefreshButton } from '@/components/business/refresh-button'
 import {
   ScrollTable,
@@ -339,9 +340,10 @@ const FILE_PERM = {
 
 export function FilesPage() {
   const { t, i18n } = useTranslation()
-  const { can } = useAuthority()
+  const { can, canOpen, isPending: authPending } = useAuthority()
   const queryClient = useQueryClient()
   const locale = i18n.language === 'en' ? 'en' : 'zh-CN'
+  const allowed = canOpen('/files')
   const canUpload = can(FILE_PERM.upload)
   const canDownload = can(FILE_PERM.download)
   const canPreview = can(FILE_PERM.preview)
@@ -635,6 +637,9 @@ export function FilesPage() {
   const canDeleteSelectedDirectory = Boolean(
     selectedDirectory && !selectedDirectory.systemBuiltin && canDirectoryDelete
   )
+
+  if (authPending) return <PageStatus loading />
+  if (!allowed) return <Forbidden />
 
   return (
     <div className='flex flex-col gap-space-lg'>

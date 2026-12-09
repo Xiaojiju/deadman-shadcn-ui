@@ -37,6 +37,7 @@ import { ProcessFlowPreview } from '@/features/process/process-flow-preview'
 import { AppPagination } from '@/components/business/app-pagination'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
+import { Forbidden, PageStatus } from '@/components/business/page-state'
 import { RefreshButton } from '@/components/business/refresh-button'
 import { SurfaceCard } from '@/components/business/surface-card'
 
@@ -75,6 +76,7 @@ const NEW_FLOW_DSL: WorkflowDsl = {
  */
 export function DefinitionsPage() {
   const { t, i18n } = useTranslation()
+  const { canOpen, isPending: authPending } = useAuthority()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [status, setStatus] = useState<StatusFilter>('ALL')
@@ -92,11 +94,13 @@ export function DefinitionsPage() {
   const [deleteTarget, setDeleteTarget] = useState<FlowDefinitionSummary>()
   const [offlineTarget, setOfflineTarget] = useState<FlowDefinitionSummary>()
   const [dense, setDense] = useState(false)
+  const allowed = canOpen('/process/models')
 
   const categoryDictQuery = useQuery({
     queryKey: ['dict-options', PROCESS_FLOW_CATEGORY_CODE],
     queryFn: () => listEnabledDictOptions(PROCESS_FLOW_CATEGORY_CODE),
     staleTime: 5 * 60_000,
+    enabled: allowed,
   })
 
   const definitionsQuery = useQuery({
@@ -108,6 +112,7 @@ export function DefinitionsPage() {
         status: status === 'ALL' ? undefined : status,
         keyword: appliedKeyword.trim() || undefined,
       }),
+    enabled: allowed,
   })
 
   /** 顶部统计 + 列表在途笔数，专用聚合接口。 */
@@ -115,6 +120,7 @@ export function DefinitionsPage() {
     queryKey: ['process-definitions-stats'],
     queryFn: () => definitionsApi.stats(),
     staleTime: 30_000,
+    enabled: allowed,
   })
 
   const rows = useMemo(() => {
@@ -313,6 +319,9 @@ export function DefinitionsPage() {
     await Promise.all([definitionsQuery.refetch(), statsQuery.refetch()])
     window.setTimeout(() => setRefreshSpin(false), 600)
   }
+
+  if (authPending) return <PageStatus loading />
+  if (!allowed) return <Forbidden />
 
   return (
     <div className='flex w-full flex-col gap-6 pb-16'>

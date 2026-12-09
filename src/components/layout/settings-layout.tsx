@@ -1,6 +1,7 @@
-import { type ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { Link, useRouterState } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
+import { useAuthority } from '@/api/authority'
 import { cn } from '@/lib/utils'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { settingsNav, storageKeys } from '@/components/layout/nav'
@@ -42,11 +43,19 @@ const pageMeta: Record<
 
 export function SettingsLayout({ children }: { children: ReactNode }) {
   const { t } = useTranslation()
+  const { canOpen } = useAuthority()
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   })
   const meta = pageMeta[pathname] ?? pageMeta['/settings/account']
   const storageKey = storageKeys[pathname] ?? 'SETTINGS_V1'
+  const visibleNav = useMemo(
+    () =>
+      settingsNav.filter(
+        (item) => !item.permissionRoute || canOpen(item.permissionRoute)
+      ),
+    [canOpen]
+  )
 
   return (
     <div className='mx-auto flex w-full max-w-[1280px] flex-col gap-space-lg'>
@@ -87,7 +96,7 @@ export function SettingsLayout({ children }: { children: ReactNode }) {
               aria-label={t('nav.settings')}
               className='flex gap-1 overflow-x-auto lg:flex-col lg:gap-1'
             >
-              {settingsNav.map((item) => {
+              {visibleNav.map((item) => {
                 const active = pathname === item.to
                 return (
                   <Link

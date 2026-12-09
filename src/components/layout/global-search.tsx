@@ -38,12 +38,14 @@ const EXTRA_ITEMS: Array<NavItem & { groupKey: string }> = [
     to: '/messages/drafts',
     labelKey: 'nav.drafts',
     glyph: 'draft',
+    permissionRoute: '/messages/drafts',
     groupKey: 'nav.messages',
   },
   {
     to: '/system/audit',
     labelKey: 'nav.audit',
     glyph: 'history',
+    permissionRoute: '/system/audit',
     groupKey: 'nav.system',
   },
 ]

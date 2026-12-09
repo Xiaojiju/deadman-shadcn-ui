@@ -12,12 +12,13 @@ import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { useAuthority } from '@/api/authority'
 import { DemoMark } from '@/components/business/demo-mark'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
 import { RefreshButton } from '@/components/business/refresh-button'
-import { PageStatus } from '@/components/business/page-state'
+import { Forbidden, PageStatus } from '@/components/business/page-state'
 import { SurfaceCard } from '@/components/business/surface-card'
 
 type IconCategory = 'user' | 'security' | 'system' | 'storage'
@@ -411,11 +412,14 @@ function GroupEditorDialog({
 
 export function PermissionsPage() {
   const { t, i18n } = useTranslation()
+  const { canOpen, isPending: authPending } = useAuthority()
   const en = i18n.language.startsWith('en')
+  const allowed = canOpen('/system/permissions')
   const catalog = useQuery({
     queryKey: ['permission-catalog'],
     queryFn: rolesApi.permissions,
     retry: false,
+    enabled: allowed,
   })
   const seed = useMemo(() => demoGroups(en), [en])
   const seeded = withSeed(catalog.data, seed, {
@@ -460,6 +464,8 @@ export function PermissionsPage() {
   const mapped = Math.max(total - unassigned, 0)
   const ratio = total === 0 ? 0 : Math.round((mapped / total) * 1000) / 10
 
+  if (authPending) return <PageStatus loading />
+  if (!allowed) return <Forbidden />
   if (catalog.isPending && !seeded.seeded) return <PageStatus loading />
 
   return (

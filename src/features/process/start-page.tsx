@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { useAuthority } from '@/api/authority'
 import {
   definitionsApi,
   type FlowDefinitionSummary,
@@ -13,6 +14,7 @@ import { Input } from '@/components/ui/input'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
+import { Forbidden, PageStatus } from '@/components/business/page-state'
 import { RefreshButton } from '@/components/business/refresh-button'
 
 /** 后端 PageParam 单页上限 100，分页拉齐全部已发布定义。 */
@@ -51,6 +53,7 @@ async function fetchPublishedDefinitions() {
  */
 export function ProcessStartPage() {
   const { t } = useTranslation()
+  const { canOpen, isPending: authPending } = useAuthority()
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState<string>('all')
   const [selected, setSelected] = useState<FlowDefinitionSummary | null>(null)
@@ -58,6 +61,7 @@ export function ProcessStartPage() {
   const listQuery = useQuery({
     queryKey: ['process-definitions', 'PUBLISHED', 'start-page'],
     queryFn: fetchPublishedDefinitions,
+    enabled: canOpen('/process/start'),
   })
 
   const records = listQuery.data ?? []
@@ -108,6 +112,9 @@ export function ProcessStartPage() {
       ? t('process.startUncategorized')
       : key
   }
+
+  if (authPending) return <PageStatus loading />
+  if (!canOpen('/process/start')) return <Forbidden />
 
   return (
     <div className='space-y-space-lg'>

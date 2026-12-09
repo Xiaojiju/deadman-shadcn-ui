@@ -31,8 +31,10 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
+import { useAuthority } from '@/api/authority'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
+import { Forbidden, PageStatus } from '@/components/business/page-state'
 import { SurfaceCard } from '@/components/business/surface-card'
 import {
   emptyFormSchema,
@@ -238,13 +240,18 @@ const PALETTE: {
  */
 export function ProcessFormDesignerPage() {
   const { t } = useTranslation()
+  const { canOpen, isPending: authPending } = useAuthority()
   const { definitionId } = useSearch({ from: '/_app/process/models/form' })
+  const allowed = canOpen('/process/models/form')
   const detailQuery = useQuery({
     queryKey: ['process-definition', definitionId],
     queryFn: () => definitionsApi.get(definitionId!),
-    enabled: Boolean(definitionId),
+    enabled: Boolean(definitionId) && allowed,
   })
   const detail = detailQuery.data
+
+  if (authPending) return <PageStatus loading />
+  if (!allowed) return <Forbidden />
 
   if (!definitionId) {
     return (

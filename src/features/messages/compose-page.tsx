@@ -24,6 +24,7 @@ import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import * as XLSX from 'xlsx'
+import { useAuthority } from '@/api/authority'
 import { uploadFile } from '@/api/http'
 import {
   inboxApi,
@@ -52,6 +53,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MarkdownBody } from '@/components/business/markdown-body'
 import { MaterialIcon } from '@/components/business/material-icon'
+import { Forbidden, PageStatus } from '@/components/business/page-state'
 import { SurfaceCard } from '@/components/business/surface-card'
 import { UserAssigneePicker } from '@/features/process/assignee-pickers'
 
@@ -474,21 +476,26 @@ function parseStructured(raw?: string | null): ComposerStructured | null {
 
 export function ComposePage({ draftId: initialDraftId }: { draftId?: string }) {
   const { t } = useTranslation()
+  const { canOpen, isPending: authPending } = useAuthority()
+  const allowed = canOpen('/messages/compose')
   const restored = useState(loadDraft)[0]
   const users = useQuery({
     queryKey: ['users'],
     queryFn: usersApi.list,
     retry: false,
+    enabled: allowed,
   })
   const departments = useQuery({
     queryKey: ['departments'],
     queryFn: departmentsApi.list,
     retry: false,
+    enabled: allowed,
   })
   const positions = useQuery({
     queryKey: ['positions'],
     queryFn: positionsApi.list,
     retry: false,
+    enabled: allowed,
   })
   const usersSeeded = withSeed(users.data, SEED_USERS, {
     error: users.error,
@@ -995,6 +1002,9 @@ export function ComposePage({ draftId: initialDraftId }: { draftId?: string }) {
       (audience === 'users' && userIds.length > 0) ||
       (audience === 'departments' && departmentIds.length > 0) ||
       (audience === 'positions' && positionIds.length > 0))
+
+  if (authPending) return <PageStatus loading />
+  if (!allowed) return <Forbidden />
 
   return (
     <DndContext

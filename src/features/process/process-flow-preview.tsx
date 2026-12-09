@@ -172,60 +172,75 @@ export function ProcessFlowPreview({
   }
 
   return (
-    <div className={cn('relative space-y-6', className)}>
-      {items.length > 1 ? (
-        <span
-          aria-hidden
-          className='absolute top-3 bottom-3 left-[11px] w-px bg-border-light'
-        />
-      ) : null}
-      {items.map((item, index) =>
-        item.kind === 'condition' ? (
-          <div key={`cond-${index}-${item.expr}`} className='relative flex gap-3'>
-            <span className='relative z-[1] mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-secondary-fixed text-secondary ring-4 ring-surface-muted-light/40'>
-              <MaterialIcon name='call_split' size={14} />
-            </span>
-            <div className='min-w-0 flex-1 rounded-lg border border-secondary/20 bg-status-info-bg-light p-3'>
-              <div className='mb-1 flex flex-wrap items-center justify-between gap-2'>
-                <span className='font-label-sm font-semibold text-secondary'>
-                  {item.defaultEdge && item.expr === '默认边'
-                    ? '默认分支'
-                    : t('process.startConditionHit')}
-                </span>
-                {item.branchName ? (
-                  <span className='font-label-sm text-foreground-muted-light'>
-                    → {item.branchName}
-                  </span>
-                ) : null}
-              </div>
-              <span className='inline-flex max-w-full break-all rounded bg-secondary px-2 py-0.5 font-code-sm text-on-secondary'>
-                {item.expr}
-              </span>
-            </div>
-          </div>
-        ) : (
-          <div key={`${item.code}-${index}`} className='relative flex gap-3'>
-            <span
-              className={cn(
-                'relative z-[1] mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full ring-4 ring-surface-muted-light/40',
-                item.type === 'START'
-                  ? 'bg-primary text-on-primary'
-                  : item.type === 'GATEWAY' || item.type === 'INCLUSIVE'
-                    ? 'bg-secondary-fixed text-secondary'
-                    : item.type === 'CC'
-                      ? 'border border-border-light bg-surface-subtle-light text-foreground-muted-light'
-                      : item.type === 'END'
-                        ? 'border border-border-light bg-surface-subtle-light text-foreground-muted-light'
-                        : 'border border-border-light bg-surface-subtle-light text-foreground-light'
-              )}
-            >
-              <MaterialIcon
-                name={nodeGlyph(item.type, item.approveMode)}
-                size={14}
+    <div className={cn('space-y-6', className)}>
+      {items.map((item, index) => {
+        const isLast = index === items.length - 1
+        const rail = (
+          <div className='relative flex w-6 shrink-0 justify-center self-stretch'>
+            {!isLast ? (
+              <span
+                aria-hidden
+                className='absolute top-6 bottom-[-1.5rem] left-1/2 w-px -translate-x-1/2 bg-border-light'
               />
-            </span>
+            ) : null}
+            {item.kind === 'condition' ? (
+              <span className='relative z-[1] flex size-6 items-center justify-center rounded-full bg-secondary-fixed text-secondary ring-4 ring-surface-muted-light/40'>
+                <MaterialIcon name='call_split' size={14} />
+              </span>
+            ) : (
+              <span
+                className={cn(
+                  'relative z-[1] flex size-6 items-center justify-center rounded-full ring-4 ring-surface-muted-light/40',
+                  item.type === 'START'
+                    ? 'bg-primary text-on-primary'
+                    : item.type === 'GATEWAY' || item.type === 'INCLUSIVE'
+                      ? 'bg-secondary-fixed text-secondary'
+                      : item.type === 'CC'
+                        ? 'border border-border-light bg-surface-subtle-light text-foreground-muted-light'
+                        : item.type === 'END'
+                          ? 'border border-border-light bg-surface-subtle-light text-foreground-muted-light'
+                          : 'border border-border-light bg-surface-subtle-light text-foreground-light'
+                )}
+              >
+                <MaterialIcon
+                  name={nodeGlyph(item.type, item.approveMode)}
+                  size={14}
+                />
+              </span>
+            )}
+          </div>
+        )
+
+        if (item.kind === 'condition') {
+          return (
+            <div key={`cond-${index}-${item.expr}`} className='relative flex gap-3'>
+              {rail}
+              <div className='min-w-0 flex-1 rounded-lg border border-secondary/20 bg-status-info-bg-light p-3'>
+                <div className='mb-1 flex flex-wrap items-center justify-between gap-2'>
+                  <span className='font-label-sm font-semibold text-secondary'>
+                    {item.defaultEdge && item.expr === '默认边'
+                      ? '默认分支'
+                      : t('process.startConditionHit')}
+                  </span>
+                  {item.branchName ? (
+                    <span className='font-label-sm text-foreground-muted-light'>
+                      → {item.branchName}
+                    </span>
+                  ) : null}
+                </div>
+                <span className='inline-flex max-w-full break-all rounded bg-secondary px-2 py-0.5 font-code-sm text-on-secondary'>
+                  {item.expr}
+                </span>
+              </div>
+            </div>
+          )
+        }
+
+        return (
+          <div key={`${item.code}-${index}`} className='relative flex gap-3'>
+            {rail}
             <div className='min-w-0 flex-1'>
-              <div className='flex items-center justify-between gap-2'>
+              <div className='flex min-h-6 items-center justify-between gap-2'>
                 <span className='font-body-md-medium'>{item.name}</span>
                 {item.type === 'START' ? (
                   <span className='shrink-0 font-label-sm text-status-success'>
@@ -263,7 +278,7 @@ export function ProcessFlowPreview({
             </div>
           </div>
         )
-      )}
+      })}
     </div>
   )
 }

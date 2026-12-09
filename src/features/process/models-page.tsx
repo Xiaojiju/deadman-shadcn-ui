@@ -38,9 +38,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { useAuthority } from '@/api/authority'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
+import { Forbidden, PageStatus } from '@/components/business/page-state'
 import { SurfaceCard } from '@/components/business/surface-card'
 import {
   UserIdentity,
@@ -473,7 +475,9 @@ export function ProcessModelsPage({
   mode?: 'view' | 'edit'
 } = {}) {
   const { t, i18n } = useTranslation()
+  const { canOpen, isPending: authPending } = useAuthority()
   const queryClient = useQueryClient()
+  const allowed = canOpen('/process/models/workbench')
   const readOnly = mode === 'view'
   const [definitionId, setDefinitionId] = useState<string | undefined>(
     initialDefinitionId
@@ -1121,6 +1125,9 @@ export function ProcessModelsPage({
   const draftVersions = (versionsQuery.data ?? []).filter(
     (item) => item.status === 'DRAFT'
   )
+
+  if (authPending) return <PageStatus loading />
+  if (!allowed) return <Forbidden />
 
   return (
     <DndContext

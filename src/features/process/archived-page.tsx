@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import i18n from '@/i18n'
+import { useAuthority } from '@/api/authority'
 import {
   archivesApi,
   type ArchiveSnapshot,
@@ -14,15 +15,18 @@ import { Button } from '@/components/ui/button'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
+import { Forbidden, PageStatus } from '@/components/business/page-state'
 import { RefreshButton } from '@/components/business/refresh-button'
 import { SurfaceCard } from '@/components/business/surface-card'
 import { FormValuesPanel } from '@/features/process/form-values'
 
 export function ProcessArchivedPage() {
   const { t } = useTranslation()
+  const { canOpen, isPending: authPending } = useAuthority()
   const [query, setQuery] = useState('')
   const [draft, setDraft] = useState('')
   const [selectedId, setSelectedId] = useState<string>()
+  const allowed = canOpen('/process/archived')
 
   const listQuery = useQuery({
     queryKey: ['process-archives', query],
@@ -33,6 +37,7 @@ export function ProcessArchivedPage() {
         current: 1,
         size: 50,
       }),
+    enabled: allowed,
   })
 
   const records = listQuery.data?.records ?? []
@@ -42,7 +47,7 @@ export function ProcessArchivedPage() {
   const detailQuery = useQuery({
     queryKey: ['process-archive', selected?.id],
     queryFn: () => archivesApi.get(selected!.id),
-    enabled: Boolean(selected?.id),
+    enabled: allowed && Boolean(selected?.id),
   })
 
   const completedCount = useMemo(
@@ -53,6 +58,9 @@ export function ProcessArchivedPage() {
     () => records.filter((item) => item.status === 'REJECTED').length,
     [records]
   )
+
+  if (authPending) return <PageStatus loading />
+  if (!allowed) return <Forbidden />
 
   return (
     <div className='space-y-space-lg'>

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { useAuthority } from '@/api/authority'
 import {
   inboxApi,
   type NotificationDraft,
@@ -15,6 +16,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MarkdownBody } from '@/components/business/markdown-body'
 import { PageHeader } from '@/components/business/page-header'
+import { Forbidden, PageStatus } from '@/components/business/page-state'
 import { RefreshButton } from '@/components/business/refresh-button'
 import { SurfaceCard } from '@/components/business/surface-card'
 import { MaterialIcon } from '@/components/business/material-icon'
@@ -39,17 +41,20 @@ function audienceLabel(
 
 export function DraftsPage() {
   const { t, i18n } = useTranslation()
+  const { canOpen, isPending: authPending } = useAuthority()
   const queryClient = useQueryClient()
   const [keyword, setKeyword] = useState('')
   const [activeId, setActiveId] = useState<string>()
   const [pendingDelete, setPendingDelete] = useState<NotificationDraft | null>(
     null
   )
+  const allowed = canOpen('/messages/drafts')
 
   const query = useQuery({
     queryKey: ['notification-drafts'],
     queryFn: () => inboxApi.drafts(),
     retry: false,
+    enabled: allowed,
   })
 
   const remove = useMutation({
@@ -74,6 +79,9 @@ export function DraftsPage() {
   }, [keyword, query.data])
 
   const active = items.find((item) => item.id === activeId) ?? items[0]
+
+  if (authPending) return <PageStatus loading />
+  if (!allowed) return <Forbidden />
 
   return (
     <div className='flex flex-col gap-space-lg'>

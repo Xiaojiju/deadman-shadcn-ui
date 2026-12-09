@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { useAuthority } from '@/api/authority'
 import {
   definitionsApi,
   instancesApi,
@@ -21,6 +22,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
+import { Forbidden, PageStatus } from '@/components/business/page-state'
 import { RefreshButton } from '@/components/business/refresh-button'
 import { SurfaceCard } from '@/components/business/surface-card'
 import { UserAssigneePicker } from '@/features/process/assignee-pickers'
@@ -75,6 +77,7 @@ function mapInstance(item: FlowInstanceSummary): QueueItem {
 
 export function ProcessTasksPage() {
   const { t } = useTranslation()
+  const { canOpen, isPending: authPending } = useAuthority()
   const queryClient = useQueryClient()
   const [tab, setTab] = useState<ProcessTab>('todo')
   const [query, setQuery] = useState('')
@@ -92,20 +95,24 @@ export function ProcessTasksPage() {
   const [addSignTargets, setAddSignTargets] = useState('')
   const [addSignComment, setAddSignComment] = useState('')
 
+  const allowed = canOpen('/process/tasks')
   const pendingQuery = useQuery({
     queryKey: ['process-tasks', 'PENDING'],
     queryFn: () =>
       tasksApi.mine({ status: 'PENDING', kind: 'APPROVE', current: 1, size: 50 }),
+    enabled: allowed,
   })
   const approvedQuery = useQuery({
     queryKey: ['process-tasks', 'APPROVED'],
     queryFn: () =>
       tasksApi.mine({ status: 'APPROVED', kind: 'APPROVE', current: 1, size: 50 }),
+    enabled: allowed,
   })
   const rejectedQuery = useQuery({
     queryKey: ['process-tasks', 'REJECTED'],
     queryFn: () =>
       tasksApi.mine({ status: 'REJECTED', kind: 'APPROVE', current: 1, size: 50 }),
+    enabled: allowed,
   })
   const transferredQuery = useQuery({
     queryKey: ['process-tasks', 'TRANSFERRED'],
@@ -116,22 +123,27 @@ export function ProcessTasksPage() {
         current: 1,
         size: 50,
       }),
+    enabled: allowed,
   })
   const ccQuery = useQuery({
     queryKey: ['process-tasks', 'CC'],
     queryFn: () => tasksApi.mine({ kind: 'CC', current: 1, size: 50 }),
+    enabled: allowed,
   })
   const startedQuery = useQuery({
     queryKey: ['process-instances', 'mine'],
     queryFn: () => instancesApi.page({ mine: true, current: 1, size: 50 }),
+    enabled: allowed,
   })
   const usersQuery = useQuery({
     queryKey: ['users'],
     queryFn: () => usersApi.list(),
+    enabled: allowed,
   })
   const departmentsQuery = useQuery({
     queryKey: ['departments'],
     queryFn: () => departmentsApi.list(),
+    enabled: allowed,
   })
 
   const todoItems = useMemo(
@@ -316,6 +328,9 @@ export function ProcessTasksPage() {
     { id: 'start', label: '我发起的', count: startItems.length },
     { id: 'cc', label: '抄送我的', count: ccItems.length },
   ]
+
+  if (authPending) return <PageStatus loading />
+  if (!allowed) return <Forbidden />
 
   return (
     <div className='space-y-space-lg'>

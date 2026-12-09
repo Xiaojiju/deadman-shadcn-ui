@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { useAuthority } from '@/api/authority'
 import { auditApi } from '@/api/audit'
 import { cn, formatDateTime } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
@@ -16,6 +17,7 @@ import { AppPagination } from '@/components/business/app-pagination'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
+import { Forbidden, PageStatus } from '@/components/business/page-state'
 import { RefreshButton } from '@/components/business/refresh-button'
 import { SurfaceCard } from '@/components/business/surface-card'
 
@@ -31,10 +33,12 @@ const RESOURCE_OPTIONS = [
 
 export function AuditPage() {
   const { t, i18n } = useTranslation()
+  const { canOpen, isPending: authPending } = useAuthority()
   const [page, setPage] = useState(1)
   const [keyword, setKeyword] = useState('')
   const [draftKeyword, setDraftKeyword] = useState('')
   const [resourceType, setResourceType] = useState(ALL_TYPES)
+  const allowed = canOpen('/system/audit')
 
   const query = useQuery({
     queryKey: ['admin-changes', page, PAGE_SIZE, keyword, resourceType],
@@ -45,6 +49,7 @@ export function AuditPage() {
         keyword: keyword || undefined,
         resourceType: resourceType === ALL_TYPES ? undefined : resourceType,
       }),
+    enabled: allowed,
   })
 
   const records = query.data?.records ?? []
@@ -58,6 +63,9 @@ export function AuditPage() {
       ) as Record<string, string>,
     [t]
   )
+
+  if (authPending) return <PageStatus loading />
+  if (!allowed) return <Forbidden />
 
   return (
     <div className='flex flex-col gap-space-lg'>
