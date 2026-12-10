@@ -4,11 +4,7 @@ import { Link, useParams } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useAuthority } from '@/api/authority'
-import {
-  departmentsApi,
-  rolesApi,
-  type RoleUser,
-} from '@/api/system'
+import { departmentsApi, rolesApi, type RoleUser } from '@/api/system'
 import { cn } from '@/lib/utils'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -23,8 +19,8 @@ import {
 import { AppPagination } from '@/components/business/app-pagination'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
-import { RefreshButton } from '@/components/business/refresh-button'
 import { Forbidden, PageStatus } from '@/components/business/page-state'
+import { RefreshButton } from '@/components/business/refresh-button'
 import {
   ScrollTable,
   StickyActionTd,
@@ -108,9 +104,9 @@ export function RoleUsersPage() {
 
   const [keyword, setKeyword] = useState('')
   const [deptFilter, setDeptFilter] = useState('all')
-  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'disabled'>(
-    'all'
-  )
+  const [statusFilter, setStatusFilter] = useState<
+    'all' | 'active' | 'disabled'
+  >('all')
   const [selected, setSelected] = useState<string[]>([])
   const [page, setPage] = useState(1)
   const [assignOpen, setAssignOpen] = useState(false)
@@ -118,7 +114,8 @@ export function RoleUsersPage() {
   const filtered = useMemo(() => {
     const q = keyword.trim().toLowerCase()
     return (members.data ?? []).filter((row) => {
-      if (deptFilter !== 'all' && row.departmentName !== deptFilter) return false
+      if (deptFilter !== 'all' && row.departmentName !== deptFilter)
+        return false
       if (statusFilter === 'active' && row.status !== 1) return false
       if (statusFilter === 'disabled' && row.status === 1) return false
       if (!q) return true
@@ -155,10 +152,10 @@ export function RoleUsersPage() {
   }, [departments.data, members.data])
 
   const allPageChecked =
-    pageRows.length > 0 && pageRows.every((row) => selected.includes(row.userId))
+    pageRows.length > 0 &&
+    pageRows.every((row) => selected.includes(row.userId))
   const somePageChecked =
-    !allPageChecked &&
-    pageRows.some((row) => selected.includes(row.userId))
+    !allPageChecked && pageRows.some((row) => selected.includes(row.userId))
 
   const remove = useMutation({
     mutationFn: (userIds: string[]) =>
@@ -169,9 +166,7 @@ export function RoleUsersPage() {
       }),
     onSuccess: async (_data, userIds) => {
       toast.success(t('roles.membersRemoved', { count: userIds.length }))
-      setSelected((current) =>
-        current.filter((id) => !userIds.includes(id))
-      )
+      setSelected((current) => current.filter((id) => !userIds.includes(id)))
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['role-users', roleId] }),
         queryClient.invalidateQueries({ queryKey: ['roles'] }),
@@ -191,7 +186,7 @@ export function RoleUsersPage() {
         void members.refetch()
       }}
     >
-      <div className='mx-auto w-full max-w-[1200px] space-y-space-lg pb-space-xl pt-space-md'>
+      <div className='mx-auto w-full max-w-300 space-y-space-lg pt-space-md pb-space-xl'>
         <div className='flex flex-wrap items-center justify-between gap-space-md'>
           <div className='flex flex-wrap items-center gap-space-md'>
             <Link
@@ -302,7 +297,7 @@ export function RoleUsersPage() {
               <MaterialIcon
                 name='search'
                 size={18}
-                className='pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-foreground-muted-light'
+                className='pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-foreground-muted-light'
               />
               <Input
                 value={keyword}
@@ -326,7 +321,9 @@ export function RoleUsersPage() {
               </SelectTrigger>
               <SelectContent position='popper'>
                 <SelectGroup>
-                  <SelectItem value='all'>{t('roles.assignDeptAll')}</SelectItem>
+                  <SelectItem value='all'>
+                    {t('roles.assignDeptAll')}
+                  </SelectItem>
                   {deptOptions.map((name) => (
                     <SelectItem key={name} value={name}>
                       {name}
@@ -347,8 +344,12 @@ export function RoleUsersPage() {
               </SelectTrigger>
               <SelectContent position='popper'>
                 <SelectGroup>
-                  <SelectItem value='all'>{t('roles.membersStatusAll')}</SelectItem>
-                  <SelectItem value='active'>{t('roles.membersStatusActive')}</SelectItem>
+                  <SelectItem value='all'>
+                    {t('roles.membersStatusAll')}
+                  </SelectItem>
+                  <SelectItem value='active'>
+                    {t('roles.membersStatusActive')}
+                  </SelectItem>
                   <SelectItem value='disabled'>
                     {t('roles.membersStatusDisabled')}
                   </SelectItem>
@@ -385,123 +386,121 @@ export function RoleUsersPage() {
 
         <section className='overflow-hidden rounded-xl bg-surface-container-lowest shadow-sm'>
           <ScrollTable minWidth={960} className='rounded-none border-0'>
-              <thead>
-                <tr>
-                  <TableTh className='w-12'>
-                    <Checkbox
-                      checked={
-                        allPageChecked
-                          ? true
-                          : somePageChecked
-                            ? 'indeterminate'
-                            : false
+            <thead>
+              <tr>
+                <TableTh className='w-12'>
+                  <Checkbox
+                    checked={
+                      allPageChecked
+                        ? true
+                        : somePageChecked
+                          ? 'indeterminate'
+                          : false
+                    }
+                    onCheckedChange={(value) => {
+                      if (value === true) {
+                        setSelected((current) => [
+                          ...new Set([
+                            ...current,
+                            ...pageRows.map((row) => row.userId),
+                          ]),
+                        ])
+                      } else {
+                        const drop = new Set(pageRows.map((row) => row.userId))
+                        setSelected((current) =>
+                          current.filter((id) => !drop.has(id))
+                        )
                       }
-                      onCheckedChange={(value) => {
-                        if (value === true) {
-                          setSelected((current) => [
-                            ...new Set([
-                              ...current,
-                              ...pageRows.map((row) => row.userId),
-                            ]),
-                          ])
-                        } else {
-                          const drop = new Set(
-                            pageRows.map((row) => row.userId)
-                          )
-                          setSelected((current) =>
-                            current.filter((id) => !drop.has(id))
-                          )
-                        }
-                      }}
+                    }}
+                  />
+                </TableTh>
+                <TableTh>{t('roles.membersColUser')}</TableTh>
+                <TableTh>{t('roles.membersColStatus')}</TableTh>
+                <TableTh>{t('roles.membersColAssigned')}</TableTh>
+                <StickyActionTh className='text-right'>
+                  {t('roles.membersColActions')}
+                </StickyActionTh>
+              </tr>
+            </thead>
+            <tbody>
+              {pageRows.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className='px-space-md py-10'>
+                    <EmptyPanel
+                      dense
+                      title={t('common.empty')}
+                      description={t('common.noResult')}
                     />
-                  </TableTh>
-                  <TableTh>{t('roles.membersColUser')}</TableTh>
-                  <TableTh>{t('roles.membersColStatus')}</TableTh>
-                  <TableTh>{t('roles.membersColAssigned')}</TableTh>
-                  <StickyActionTh className='text-right'>
-                    {t('roles.membersColActions')}
-                  </StickyActionTh>
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {pageRows.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className='px-space-md py-10'>
-                      <EmptyPanel
-                        dense
-                        title={t('common.empty')}
-                        description={t('common.noResult')}
-                      />
-                    </td>
-                  </tr>
-                ) : (
-                  pageRows.map((row) => {
-                    const checked = selected.includes(row.userId)
-                    return (
-                      <tr
-                        key={row.userId}
-                        className='h-16 transition-colors hover:bg-surface-muted-light/70'
-                      >
-                        <TableTd>
-                          <Checkbox
-                            checked={checked}
-                            onCheckedChange={(value) =>
-                              setSelected((current) =>
-                                value === true
-                                  ? [...current, row.userId]
-                                  : current.filter((id) => id !== row.userId)
-                              )
-                            }
-                          />
-                        </TableTd>
-                        <TableTd>
-                          <UserIdentity
-                            size='lg'
-                            user={{
-                              name: row.nickname,
-                              username: row.username,
-                              code: row.userCode,
-                              avatarUrl: row.avatarUrl,
-                              department: row.departmentName,
-                              position: row.positionName,
-                            }}
-                            showUsername
-                            emptyMeta={t('common.dash')}
-                          />
-                        </TableTd>
-                        <TableTd>
-                          {row.status === 1 ? (
-                            <span className='inline-flex items-center rounded-md bg-status-success-bg-light px-2 py-0.5 font-label-sm text-label-sm text-status-success'>
-                              {t('roles.membersStatusActive')}
-                            </span>
-                          ) : (
-                            <span className='inline-flex items-center rounded-md bg-status-destructive-bg-light px-2 py-0.5 font-label-sm text-label-sm text-status-destructive'>
-                              {t('roles.membersStatusDisabled')}
-                            </span>
-                          )}
-                        </TableTd>
-                        <TableTd>
-                          <span className='font-code-sm text-code-sm text-foreground-muted-light'>
-                            {formatAssigned(row.assignedAt)}
-                            {' · '}
-                            {row.assignedBy || '—'}
+              ) : (
+                pageRows.map((row) => {
+                  const checked = selected.includes(row.userId)
+                  return (
+                    <tr
+                      key={row.userId}
+                      className='h-16 transition-colors hover:bg-surface-muted-light/70'
+                    >
+                      <TableTd>
+                        <Checkbox
+                          checked={checked}
+                          onCheckedChange={(value) =>
+                            setSelected((current) =>
+                              value === true
+                                ? [...current, row.userId]
+                                : current.filter((id) => id !== row.userId)
+                            )
+                          }
+                        />
+                      </TableTd>
+                      <TableTd>
+                        <UserIdentity
+                          size='lg'
+                          user={{
+                            name: row.nickname,
+                            username: row.username,
+                            code: row.userCode,
+                            avatarUrl: row.avatarUrl,
+                            department: row.departmentName,
+                            position: row.positionName,
+                          }}
+                          showUsername
+                          emptyMeta={t('common.dash')}
+                        />
+                      </TableTd>
+                      <TableTd>
+                        {row.status === 1 ? (
+                          <span className='inline-flex items-center rounded-md bg-status-success-bg-light px-2 py-0.5 font-label-sm text-label-sm text-status-success'>
+                            {t('roles.membersStatusActive')}
                           </span>
-                        </TableTd>
-                        <StickyActionTd className='text-right'>
-                          <button
-                            type='button'
-                            className='cursor-pointer font-body-sm text-body-sm text-status-destructive hover:underline'
-                            disabled={remove.isPending}
-                            onClick={() => remove.mutate([row.userId])}
-                          >
-                            {t('roles.membersRemoveOne')}
-                          </button>
-                        </StickyActionTd>
-                      </tr>
-                    )
-                  })
-                )}
-              </tbody>
+                        ) : (
+                          <span className='inline-flex items-center rounded-md bg-status-destructive-bg-light px-2 py-0.5 font-label-sm text-label-sm text-status-destructive'>
+                            {t('roles.membersStatusDisabled')}
+                          </span>
+                        )}
+                      </TableTd>
+                      <TableTd>
+                        <span className='font-code-sm text-code-sm text-foreground-muted-light'>
+                          {formatAssigned(row.assignedAt)}
+                          {' · '}
+                          {row.assignedBy || '—'}
+                        </span>
+                      </TableTd>
+                      <StickyActionTd className='text-right'>
+                        <button
+                          type='button'
+                          className='cursor-pointer font-body-sm text-body-sm text-status-destructive hover:underline'
+                          disabled={remove.isPending}
+                          onClick={() => remove.mutate([row.userId])}
+                        >
+                          {t('roles.membersRemoveOne')}
+                        </button>
+                      </StickyActionTd>
+                    </tr>
+                  )
+                })
+              )}
+            </tbody>
           </ScrollTable>
         </section>
 
@@ -524,6 +523,7 @@ export function RoleUsersPage() {
 
       {assignOpen && role ? (
         <RoleAssignUsersDialog
+          key={role.id}
           role={role}
           onClose={() => setAssignOpen(false)}
           onSaved={async () => {

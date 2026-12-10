@@ -8,8 +8,8 @@ import {
   type DictGroup,
   type DictItem,
 } from '@/api/dictionaries'
-import { cn } from '@/lib/utils'
 import { profileApi } from '@/api/system'
+import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -28,8 +28,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
-import { RefreshButton } from '@/components/business/refresh-button'
 import { Forbidden, PageStatus } from '@/components/business/page-state'
+import { RefreshButton } from '@/components/business/refresh-button'
 import {
   ScrollTable,
   StickyActionTd,
@@ -64,7 +64,8 @@ export function DictionariesPage() {
     queryFn: () => dictGroupsApi.items(selected!.id),
     enabled: Boolean(selected?.id),
   })
-  const itemSource = itemsQuery.data ?? []
+  const { data: items } = itemsQuery
+  const itemSource = useMemo(() => items ?? [], [items])
   const laidOut = useMemo(() => layoutItems(itemSource), [itemSource])
   const rows = useMemo(() => {
     return laidOut.filter(({ item }) => {
@@ -174,7 +175,9 @@ export function DictionariesPage() {
                             ? t('dictionaries.typeSystem')
                             : t('dictionaries.typeCustom')}
                         </Badge>
-                        <Badge tone={group.status === 1 ? 'success' : 'default'}>
+                        <Badge
+                          tone={group.status === 1 ? 'success' : 'default'}
+                        >
                           {group.status === 1
                             ? t('common.enabled')
                             : t('common.disabled')}
@@ -300,9 +303,7 @@ export function DictionariesPage() {
                 <Info
                   label={t('dictionaries.groupType')}
                   value={
-                    <Badge
-                      tone={selected.systemBuiltin ? 'warning' : 'brand'}
-                    >
+                    <Badge tone={selected.systemBuiltin ? 'warning' : 'brand'}>
                       {selected.systemBuiltin
                         ? t('dictionaries.typeSystem')
                         : t('dictionaries.typeCustom')}
@@ -342,106 +343,106 @@ export function DictionariesPage() {
                 onRetry={() => void itemsQuery.refetch()}
               >
                 <ScrollTable minWidth={880} className='rounded-none border-0'>
-                    <thead>
+                  <thead>
+                    <tr>
+                      <TableTh>{t('dictionaries.itemName')}</TableTh>
+                      <TableTh>{t('dictionaries.itemCode')}</TableTh>
+                      <TableTh>{t('dictionaries.itemValue')}</TableTh>
+                      <TableTh>{t('dictionaries.parent')}</TableTh>
+                      <TableTh>{t('dictionaries.sort')}</TableTh>
+                      <TableTh>{t('common.status')}</TableTh>
+                      <StickyActionTh>{t('common.actions')}</StickyActionTh>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.length === 0 ? (
                       <tr>
-                        <TableTh>{t('dictionaries.itemName')}</TableTh>
-                        <TableTh>{t('dictionaries.itemCode')}</TableTh>
-                        <TableTh>{t('dictionaries.itemValue')}</TableTh>
-                        <TableTh>{t('dictionaries.parent')}</TableTh>
-                        <TableTh>{t('dictionaries.sort')}</TableTh>
-                        <TableTh>{t('common.status')}</TableTh>
-                        <StickyActionTh>{t('common.actions')}</StickyActionTh>
+                        <td colSpan={7}>
+                          <EmptyPanel
+                            dense
+                            title={t('common.empty')}
+                            description={t('common.noResult')}
+                          />
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {rows.length === 0 ? (
-                        <tr>
-                          <td colSpan={7}>
-                            <EmptyPanel
-                              dense
-                              title={t('common.empty')}
-                              description={t('common.noResult')}
-                            />
-                          </td>
-                        </tr>
-                      ) : null}
-                      {rows.map(({ item, depth }) => {
-                        const parent = itemSource.find(
-                          (row) => row.id === item.parentId
-                        )
-                        return (
-                          <tr
-                            key={item.id}
-                            className='border-b border-border-light last:border-0'
-                          >
-                            <TableTd className='font-body-sm'>
-                              <span
-                                className={cn(
-                                  'inline-flex items-center gap-1',
-                                  depth === 1 && 'pl-4',
-                                  depth === 2 && 'pl-8',
-                                  depth >= 3 && 'pl-12'
-                                )}
+                    ) : null}
+                    {rows.map(({ item, depth }) => {
+                      const parent = itemSource.find(
+                        (row) => row.id === item.parentId
+                      )
+                      return (
+                        <tr
+                          key={item.id}
+                          className='border-b border-border-light last:border-0'
+                        >
+                          <TableTd className='font-body-sm'>
+                            <span
+                              className={cn(
+                                'inline-flex items-center gap-1',
+                                depth === 1 && 'pl-4',
+                                depth === 2 && 'pl-8',
+                                depth >= 3 && 'pl-12'
+                              )}
+                            >
+                              {depth > 0 ? (
+                                <MaterialIcon
+                                  name='subdirectory_arrow_right'
+                                  size={14}
+                                />
+                              ) : null}
+                              {item.itemLabel}
+                            </span>
+                          </TableTd>
+                          <TableTd className='font-code-sm'>
+                            {item.itemCode}
+                          </TableTd>
+                          <TableTd className='font-body-sm'>
+                            {item.itemValue || t('common.dash')}
+                          </TableTd>
+                          <TableTd className='font-body-sm'>
+                            {parent?.itemLabel || t('common.dash')}
+                          </TableTd>
+                          <TableTd className='font-body-sm'>
+                            {item.sortOrder}
+                          </TableTd>
+                          <TableTd>
+                            <Badge
+                              tone={item.status === 1 ? 'success' : 'default'}
+                            >
+                              {item.status === 1
+                                ? t('common.enabled')
+                                : t('common.disabled')}
+                            </Badge>
+                          </TableTd>
+                          <StickyActionTd>
+                            <div className='flex gap-2'>
+                              <button
+                                type='button'
+                                className='font-body-sm text-secondary'
+                                onClick={() => setItemForm(item)}
                               >
-                                {depth > 0 ? (
-                                  <MaterialIcon
-                                    name='subdirectory_arrow_right'
-                                    size={14}
-                                  />
-                                ) : null}
-                                {item.itemLabel}
-                              </span>
-                            </TableTd>
-                            <TableTd className='font-code-sm'>
-                              {item.itemCode}
-                            </TableTd>
-                            <TableTd className='font-body-sm'>
-                              {item.itemValue || t('common.dash')}
-                            </TableTd>
-                            <TableTd className='font-body-sm'>
-                              {parent?.itemLabel || t('common.dash')}
-                            </TableTd>
-                            <TableTd className='font-body-sm'>
-                              {item.sortOrder}
-                            </TableTd>
-                            <TableTd>
-                              <Badge
-                                tone={item.status === 1 ? 'success' : 'default'}
+                                {t('common.edit')}
+                              </button>
+                              <button
+                                type='button'
+                                className={cn(
+                                  'font-body-sm',
+                                  item.status === 1
+                                    ? 'text-status-warning'
+                                    : 'text-status-success'
+                                )}
+                                onClick={() => setRemovingItem(item)}
                               >
                                 {item.status === 1
-                                  ? t('common.enabled')
-                                  : t('common.disabled')}
-                              </Badge>
-                            </TableTd>
-                            <StickyActionTd>
-                              <div className='flex gap-2'>
-                                <button
-                                  type='button'
-                                  className='font-body-sm text-secondary'
-                                  onClick={() => setItemForm(item)}
-                                >
-                                  {t('common.edit')}
-                                </button>
-                                <button
-                                  type='button'
-                                  className={cn(
-                                    'font-body-sm',
-                                    item.status === 1
-                                      ? 'text-status-warning'
-                                      : 'text-status-success'
-                                  )}
-                                  onClick={() => setRemovingItem(item)}
-                                >
-                                  {item.status === 1
-                                    ? t('dictionaries.disableItem')
-                                    : t('dictionaries.enableItem')}
-                                </button>
-                              </div>
-                            </StickyActionTd>
-                          </tr>
-                        )
-                      })}
-                    </tbody>
+                                  ? t('dictionaries.disableItem')
+                                  : t('dictionaries.enableItem')}
+                              </button>
+                            </div>
+                          </StickyActionTd>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
                 </ScrollTable>
               </PageStatus>
             </SurfaceCard>
@@ -481,9 +482,7 @@ export function DictionariesPage() {
       {removingGroup ? (
         <DeleteGroupDialog
           group={removingGroup}
-          items={
-            selected?.id === removingGroup.id ? itemSource : []
-          }
+          items={selected?.id === removingGroup.id ? itemSource : []}
           onClose={() => setRemovingGroup(undefined)}
           onDone={() => {
             setRemovingGroup(undefined)
@@ -514,13 +513,7 @@ export function DictionariesPage() {
   )
 }
 
-function Info({
-  label,
-  value,
-}: {
-  label: string
-  value: ReactNode
-}) {
+function Info({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className='flex flex-col gap-1'>
       <dt className='font-label-sm text-foreground-muted-light'>{label}</dt>
@@ -563,9 +556,7 @@ function DeleteGroupDialog({
     staleTime: 60_000,
   })
   const operatorName =
-    profileQuery.data?.nickname ||
-    profileQuery.data?.username ||
-    t('brand')
+    profileQuery.data?.nickname || profileQuery.data?.username || t('brand')
   const operatorRole = profileQuery.data?.roleCodes?.[0] || 'OPERATOR'
   const operatorIp = profileQuery.data?.lastLoginIp || '—'
   const nextStatus = group.status === 1 ? 0 : 1
@@ -752,7 +743,7 @@ function DeleteGroupDialog({
 
         <div className='flex flex-col gap-2.5'>
           <div className='flex flex-wrap items-center justify-between gap-2'>
-            <span className='font-label-sm font-semibold uppercase tracking-wider text-on-surface'>
+            <span className='font-label-sm font-semibold tracking-wider text-on-surface uppercase'>
               {t('dictionaries.deleteGroupImpactTitle')}
             </span>
             <span
@@ -761,7 +752,10 @@ function DeleteGroupDialog({
                 hasItems ? 'text-status-destructive' : 'text-status-success'
               )}
             >
-              <MaterialIcon name={hasItems ? 'block' : 'check_circle'} size={14} />
+              <MaterialIcon
+                name={hasItems ? 'block' : 'check_circle'}
+                size={14}
+              />
               {hasItems
                 ? t('dictionaries.deleteGroupBlocked')
                 : t('dictionaries.deleteGroupClear')}
@@ -995,9 +989,7 @@ function DisposeItemDialog({
               name={nextStatus === 0 ? 'gpp_maybe' : 'check_circle'}
               size={24}
               className={
-                nextStatus === 0
-                  ? 'text-status-warning'
-                  : 'text-status-success'
+                nextStatus === 0 ? 'text-status-warning' : 'text-status-success'
               }
             />
           </div>
@@ -1380,7 +1372,9 @@ function GroupForm({
               placeholder={t('dictionaries.groupCodePlaceholder')}
               className='h-9 bg-transparent font-code-sm shadow-none'
               onChange={(event) =>
-                setCode(event.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))
+                setCode(
+                  event.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '')
+                )
               }
             />
             <p className='text-[12px] leading-tight text-on-surface-variant'>
@@ -1422,7 +1416,7 @@ function GroupForm({
                 *
               </span>
             </Label>
-            <span className='rounded bg-surface-container px-2 py-0.5 text-[11px] font-label-sm text-secondary'>
+            <span className='rounded bg-surface-container px-2 py-0.5 font-label-sm text-[11px] text-secondary'>
               {t('dictionaries.depthSafety')}
             </span>
           </div>
@@ -1476,14 +1470,12 @@ function GroupForm({
                           : 'bg-surface-container-high'
                       )}
                     >
-                      {active ? (
-                        <MaterialIcon name='check' size={13} />
-                      ) : null}
+                      {active ? <MaterialIcon name='check' size={13} /> : null}
                     </span>
                   </div>
                   <div className='mt-2 flex items-center gap-1'>
                     {'badge' in option ? (
-                      <span className='rounded bg-status-success-bg-light px-1.5 py-0.5 text-[10px] font-label-sm text-status-success'>
+                      <span className='rounded bg-status-success-bg-light px-1.5 py-0.5 font-label-sm text-[10px] text-status-success'>
                         {option.badge}
                       </span>
                     ) : (
@@ -1562,7 +1554,7 @@ function GroupForm({
             <Label className='font-label-sm text-on-surface'>
               {t('dictionaries.cachePolicy')}
             </Label>
-            <span className='inline-flex items-center gap-1 rounded bg-status-info-bg-light px-2 py-0.5 text-[11px] font-label-sm text-status-info'>
+            <span className='inline-flex items-center gap-1 rounded bg-status-info-bg-light px-2 py-0.5 font-label-sm text-[11px] text-status-info'>
               <MaterialIcon name='bolt' size={13} />
               {t('dictionaries.cacheBusReady')}
             </span>
@@ -1577,9 +1569,15 @@ function GroupForm({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value='redis'>{t('dictionaries.cacheRedis')}</SelectItem>
-              <SelectItem value='local'>{t('dictionaries.cacheLocal')}</SelectItem>
-              <SelectItem value='none'>{t('dictionaries.cacheNone')}</SelectItem>
+              <SelectItem value='redis'>
+                {t('dictionaries.cacheRedis')}
+              </SelectItem>
+              <SelectItem value='local'>
+                {t('dictionaries.cacheLocal')}
+              </SelectItem>
+              <SelectItem value='none'>
+                {t('dictionaries.cacheNone')}
+              </SelectItem>
             </SelectContent>
           </Select>
           <div className='flex items-center gap-2 rounded-lg bg-surface-container-low p-2 text-[12px] text-on-surface-variant'>
@@ -1632,7 +1630,10 @@ function RefreshCacheDialog({
     queryFn: () => profileApi.get(),
     staleTime: 60_000,
   })
-  const totalItems = groups.reduce((sum, group) => sum + (group.itemCount ?? 0), 0)
+  const totalItems = groups.reduce(
+    (sum, group) => sum + (group.itemCount ?? 0),
+    0
+  )
   const ticket = useMemo(() => {
     const stamp = new Date()
     const y = stamp.getFullYear()
@@ -1641,14 +1642,12 @@ function RefreshCacheDialog({
     return `#CACHE-SYNC-${y}${m}${d}`
   }, [])
   const operatorName =
-    profileQuery.data?.nickname ||
-    profileQuery.data?.username ||
-    t('brand')
+    profileQuery.data?.nickname || profileQuery.data?.username || t('brand')
   const operatorRole = profileQuery.data?.roleCodes?.[0] || 'OPERATOR'
   const operatorIp = profileQuery.data?.lastLoginIp || '—'
   const approxSize =
     persistedSelected && (persistedSelected.itemCount ?? 0) > 0
-      ? `${Math.max(0.4, ((persistedSelected.itemCount ?? 0) * 0.24)).toFixed(1)} KB`
+      ? `${Math.max(0.4, (persistedSelected.itemCount ?? 0) * 0.24).toFixed(1)} KB`
       : '0.4 KB'
   const refresh = useMutation({
     mutationFn: () =>
@@ -1691,7 +1690,7 @@ function RefreshCacheDialog({
         <div className='flex min-w-0 items-start gap-3.5 pr-4'>
           <div className='relative flex size-11 shrink-0 items-center justify-center rounded-xl bg-secondary-fixed text-secondary shadow-xs'>
             <MaterialIcon name='cached' size={24} />
-            <span className='absolute -right-1 -top-1 flex size-3'>
+            <span className='absolute -top-1 -right-1 flex size-3'>
               <span className='absolute inline-flex size-full animate-ping rounded-full bg-secondary opacity-75' />
               <span className='relative inline-flex size-3 rounded-full bg-secondary' />
             </span>
@@ -1716,7 +1715,9 @@ function RefreshCacheDialog({
           <button
             type='button'
             className='inline-flex items-center gap-1 font-label-sm text-secondary hover:underline'
-            onClick={() => toast.info(t('dictionaries.refreshMonitorUnavailable'))}
+            onClick={() =>
+              toast.info(t('dictionaries.refreshMonitorUnavailable'))
+            }
           >
             <MaterialIcon name='monitoring' size={16} />
             {t('dictionaries.refreshMonitor')}
@@ -1820,8 +1821,7 @@ function RefreshCacheDialog({
                     })}
                   </span>
                   <span>
-                    •{' '}
-                    {t('dictionaries.refreshScopeSize', { size: approxSize })}
+                    • {t('dictionaries.refreshScopeSize', { size: approxSize })}
                   </span>
                 </div>
               ) : null}
@@ -1869,16 +1869,19 @@ function RefreshCacheDialog({
                   })}
                 </span>
                 <span>• {t('dictionaries.refreshScopeBroadcast')}</span>
-                {['Gateway', 'User-Service', 'Process-Engine', 'Notify-Service'].map(
-                  (name) => (
-                    <span
-                      key={name}
-                      className='rounded bg-surface-container-lowest px-1.5 py-0.5 font-code-sm text-on-surface'
-                    >
-                      {name}
-                    </span>
-                  )
-                )}
+                {[
+                  'Gateway',
+                  'User-Service',
+                  'Process-Engine',
+                  'Notify-Service',
+                ].map((name) => (
+                  <span
+                    key={name}
+                    className='rounded bg-surface-container-lowest px-1.5 py-0.5 font-code-sm text-on-surface'
+                  >
+                    {name}
+                  </span>
+                ))}
               </div>
             </button>
           </div>
@@ -1887,7 +1890,11 @@ function RefreshCacheDialog({
         <div className='flex flex-col gap-2'>
           <div className='flex items-center justify-between'>
             <span className='inline-flex items-center gap-1.5 font-label-md text-on-surface'>
-              <MaterialIcon name='memory' size={16} className='text-secondary' />
+              <MaterialIcon
+                name='memory'
+                size={16}
+                className='text-secondary'
+              />
               {t('dictionaries.refreshNodesTitle')}
             </span>
             <span className='inline-flex items-center gap-1 font-code-sm text-status-success'>
@@ -1972,7 +1979,7 @@ function RefreshCacheDialog({
               </p>
             </div>
           </div>
-          <div className='mt-1 flex items-center gap-2 pl-7 pt-2.5'>
+          <div className='mt-1 flex items-center gap-2 pt-2.5 pl-7'>
             <Checkbox
               id='dict-refresh-mq'
               checked={publishMq}
@@ -1980,7 +1987,7 @@ function RefreshCacheDialog({
             />
             <label
               htmlFor='dict-refresh-mq'
-              className='cursor-pointer select-none font-body-sm text-on-surface'
+              className='cursor-pointer font-body-sm text-on-surface select-none'
             >
               {t('dictionaries.refreshMq')}{' '}
               <span className='text-on-surface-variant'>
@@ -2031,10 +2038,15 @@ function ItemForm({
   const [parentId, setParentId] = useState(existing?.parentId ?? '')
   const [remark, setRemark] = useState(existing?.remark ?? '')
   const [sortOrder, setSortOrder] = useState(existing?.sortOrder ?? 0)
-  const [enabled, setEnabled] = useState(existing ? existing.status === 1 : true)
+  const [enabled, setEnabled] = useState(
+    existing ? existing.status === 1 : true
+  )
   const [preview, setPreview] = useState(false)
   const options = parentOptions(items, existing, group.maxLevel)
-  const byId = useMemo(() => new Map(items.map((item) => [item.id, item])), [items])
+  const byId = useMemo(
+    () => new Map(items.map((item) => [item.id, item])),
+    [items]
+  )
   const blocked = useMemo(
     () => descendantIds(existing?.id, items),
     [existing?.id, items]
@@ -2118,7 +2130,9 @@ function ItemForm({
             </Button>
             <Button
               className='bg-primary px-5 text-on-primary'
-              disabled={!code.trim() || !label.trim() || !value.trim() || !topologyOk}
+              disabled={
+                !code.trim() || !label.trim() || !value.trim() || !topologyOk
+              }
               isLoading={save.isPending}
               onClick={() => save.mutate()}
             >
@@ -2136,7 +2150,9 @@ function ItemForm({
               <span className='font-label-sm text-foreground-muted-light'>
                 {t('dictionaries.groupCode')}
               </span>
-              <span className='font-code-sm font-semibold'>{group.groupCode}</span>
+              <span className='font-code-sm font-semibold'>
+                {group.groupCode}
+              </span>
             </div>
             <div className='h-6 w-px bg-border-light/60' />
             <div className='flex flex-col'>
@@ -2189,7 +2205,11 @@ function ItemForm({
               onChange={(event) => setValue(event.target.value)}
             />
           </Field>
-          <Field required label={t('dictionaries.sortField')} hint={t('dictionaries.sortHint')}>
+          <Field
+            required
+            label={t('dictionaries.sortField')}
+            hint={t('dictionaries.sortHint')}
+          >
             <div className='flex items-center gap-1'>
               <Input
                 type='number'
@@ -2222,7 +2242,9 @@ function ItemForm({
         </div>
         <div className='flex flex-col gap-2'>
           <div className='flex flex-wrap items-center justify-between gap-2'>
-            <Label className='font-label-md'>{t('dictionaries.parentField')}</Label>
+            <Label className='font-label-md'>
+              {t('dictionaries.parentField')}
+            </Label>
             <span className='flex items-center gap-1 font-label-sm text-secondary'>
               <MaterialIcon name='rule' size={14} />
               {t('dictionaries.parentRule')}
@@ -2230,7 +2252,9 @@ function ItemForm({
           </div>
           <Select
             value={parentId || '__root__'}
-            onValueChange={(next) => setParentId(next === '__root__' ? '' : next)}
+            onValueChange={(next) =>
+              setParentId(next === '__root__' ? '' : next)
+            }
           >
             <SelectTrigger className='w-full bg-transparent'>
               <SelectValue />
@@ -2259,7 +2283,9 @@ function ItemForm({
           {topologyOk ? (
             <div className='flex items-center gap-2 rounded bg-status-success-bg-light/80 px-2 py-2 font-body-sm text-status-success dark:bg-status-success-bg-dark'>
               <MaterialIcon name='check_circle' size={16} />
-              <span>{t('dictionaries.topologyOk', { depth: currentDepth })}</span>
+              <span>
+                {t('dictionaries.topologyOk', { depth: currentDepth })}
+              </span>
             </div>
           ) : (
             <div className='flex items-center gap-2 rounded bg-status-destructive-bg-light px-2 py-2 font-body-sm text-status-destructive dark:bg-status-destructive-bg-dark'>
@@ -2390,7 +2416,9 @@ function Field({
       </Label>
       {children}
       {hint ? (
-        <span className='font-label-sm text-foreground-muted-light'>{hint}</span>
+        <span className='font-label-sm text-foreground-muted-light'>
+          {hint}
+        </span>
       ) : null}
     </div>
   )

@@ -4,11 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useAuthority } from '@/api/authority'
 import { cn } from '@/lib/utils'
 import { MaterialIcon } from '@/components/business/material-icon'
-import {
-  navGroups,
-  settingsNav,
-  type NavItem,
-} from '@/components/layout/nav'
+import { navGroups, settingsNav, type NavItem } from '@/components/layout/nav'
 
 type SearchEntry = {
   id: string
@@ -53,14 +49,8 @@ const EXTRA_ITEMS: Array<NavItem & { groupKey: string }> = [
 /**
  * 顶栏全局搜索：按菜单与设置项过滤，选中后跳转页面。
  */
-export function GlobalSearchPalette({
-  open,
-  onClose,
-}: {
-  open: boolean
-  onClose: () => void
-}) {
-  const { t, i18n } = useTranslation()
+export function GlobalSearchPalette({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { canOpen } = useAuthority()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -112,7 +102,7 @@ export function GlobalSearchPalette({
       })
     }
     return rows
-  }, [canOpen, i18n.language, t])
+  }, [canOpen, t])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -121,19 +111,11 @@ export function GlobalSearchPalette({
   }, [entries, query])
 
   useEffect(() => {
-    if (!open) return
-    setQuery('')
-    setActive(0)
     const timer = window.setTimeout(() => inputRef.current?.focus(), 20)
     return () => window.clearTimeout(timer)
-  }, [open])
+  }, [])
 
   useEffect(() => {
-    setActive(0)
-  }, [query])
-
-  useEffect(() => {
-    if (!open) return
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault()
@@ -142,9 +124,7 @@ export function GlobalSearchPalette({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open, onClose])
-
-  if (!open) return null
+  }, [onClose])
 
   function go(item: SearchEntry) {
     onClose()
@@ -152,7 +132,7 @@ export function GlobalSearchPalette({
   }
 
   return (
-    <div className='fixed inset-0 z-[80] flex items-start justify-center p-4 pt-[12vh] sm:pt-[16vh]'>
+    <div className='fixed inset-0 z-80 flex items-start justify-center p-4 pt-[12vh] sm:pt-[16vh]'>
       <button
         type='button'
         className='absolute inset-0 bg-slate-900/45 backdrop-blur-[2px]'
@@ -174,7 +154,10 @@ export function GlobalSearchPalette({
           <input
             ref={inputRef}
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              setQuery(event.target.value)
+              setActive(0)
+            }}
             onKeyDown={(event) => {
               if (event.key === 'ArrowDown') {
                 event.preventDefault()
@@ -256,7 +239,9 @@ export function GlobalSearchPalette({
                         size={16}
                         className={cn(
                           'shrink-0',
-                          selected ? 'opacity-90' : 'text-foreground-muted-light'
+                          selected
+                            ? 'opacity-90'
+                            : 'text-foreground-muted-light'
                         )}
                       />
                     </button>

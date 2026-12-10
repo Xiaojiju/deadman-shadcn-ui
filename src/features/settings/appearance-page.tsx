@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Check } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { MaterialIcon } from '@/components/business/material-icon'
-import { useAppearance } from '@/components/providers/appearance-provider'
+import { useAppearance } from '@/components/providers/appearance-context'
 
 export function AppearancePage() {
   const { t } = useTranslation()
@@ -22,20 +22,11 @@ export function AppearancePage() {
     appearance,
     setMode,
     setPreset,
-    setBrandColor,
     setLocale,
     setGridBackground,
     setHappyMode,
     resetAppearance,
   } = useAppearance()
-  const [draft, setDraft] = useState(appearance.brandColor)
-  const rgb = hexToRgb(draft)
-  const y = luminance(draft)
-
-  useEffect(() => {
-    setDraft(appearance.brandColor)
-  }, [appearance.brandColor])
-
   return (
     <div className='flex w-full flex-col gap-space-lg'>
       <div className='flex flex-wrap items-start justify-between gap-3 rounded-xl bg-surface-container-lowest p-space-lg shadow-sm'>
@@ -101,7 +92,11 @@ export function AppearancePage() {
           ))}
         </div>
         <p className='inline-flex items-start gap-1.5 font-body-sm text-foreground-muted-light'>
-          <MaterialIcon name='auto_mode' size={16} className='mt-0.5 text-secondary' />
+          <MaterialIcon
+            name='auto_mode'
+            size={16}
+            className='mt-0.5 text-secondary'
+          />
           {t('settings.systemQueryDesign')}
         </p>
       </div>
@@ -109,7 +104,9 @@ export function AppearancePage() {
       <div className='space-y-3 rounded-xl bg-surface-container-lowest p-space-lg shadow-sm'>
         <div className='flex items-center justify-between gap-2'>
           <div>
-            <h3 className='font-headline-sm'>{t('settings.experienceTitle')}</h3>
+            <h3 className='font-headline-sm'>
+              {t('settings.experienceTitle')}
+            </h3>
             <p className='font-body-sm text-muted-foreground'>
               {t('settings.experienceHint')}
             </p>
@@ -219,52 +216,7 @@ export function AppearancePage() {
         </div>
       </div>
 
-      <div className='space-y-space-sm rounded-xl bg-surface-container-lowest p-space-lg shadow-sm'>
-        <div className='flex items-center gap-space-xs'>
-          <MaterialIcon name='colorize' size={18} className='text-secondary' />
-          <h3 className='font-headline-sm'>{t('settings.custom')}</h3>
-          <Badge>{t('settings.customHint')}</Badge>
-        </div>
-        <p className='font-body-sm text-muted-foreground'>
-          {t('settings.customDescDesign')}
-        </p>
-        <div className='flex flex-col gap-3 sm:flex-row sm:items-center'>
-          <label className='relative h-12 w-14 shrink-0 overflow-hidden rounded-md border border-border'>
-            <span className='absolute inset-0' style={{ backgroundColor: draft }} />
-            <input
-              type='color'
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              className='absolute inset-0 cursor-pointer opacity-0'
-            />
-          </label>
-          <div className='relative flex-1'>
-            <span className='pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 font-code-sm text-foreground-muted-light'>
-              {t('drawer.hexPrefix')}
-            </span>
-            <Input
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              className='bg-surface-container-low pl-12 font-code-sm uppercase'
-            />
-          </div>
-          <Button
-            onClick={() => {
-              if (/^#[0-9A-Fa-f]{6}$/.test(draft)) setBrandColor(draft)
-            }}
-          >
-            <MaterialIcon name='format_paint' size={16} />
-            {t('settings.applyBrand')}
-          </Button>
-        </div>
-        <div className='font-code-sm text-muted-foreground'>
-          RGB({rgb.r}, {rgb.g}, {rgb.b}) ·{' '}
-          {t('settings.luminanceLabel', { value: Math.round(y * 100) })}
-        </div>
-        <p className='font-body-sm text-foreground-muted-light'>
-          {t('settings.customFollow')}
-        </p>
-      </div>
+      <CustomBrandColor key={appearance.brandColor} />
 
       <div className='space-y-3 rounded-xl bg-surface-container-lowest p-space-lg shadow-sm'>
         <h3 className='font-headline-sm'>{t('settings.languageIntl')}</h3>
@@ -322,6 +274,66 @@ export function AppearancePage() {
   )
 }
 
+function CustomBrandColor() {
+  const { t } = useTranslation()
+  const { appearance, setBrandColor } = useAppearance()
+  const [draft, setDraft] = useState(appearance.brandColor)
+  const rgb = hexToRgb(draft)
+  const y = luminance(draft)
+
+  return (
+    <div className='space-y-space-sm rounded-xl bg-surface-container-lowest p-space-lg shadow-sm'>
+      <div className='flex items-center gap-space-xs'>
+        <MaterialIcon name='colorize' size={18} className='text-secondary' />
+        <h3 className='font-headline-sm'>{t('settings.custom')}</h3>
+        <Badge>{t('settings.customHint')}</Badge>
+      </div>
+      <p className='font-body-sm text-muted-foreground'>
+        {t('settings.customDescDesign')}
+      </p>
+      <div className='flex flex-col gap-3 sm:flex-row sm:items-center'>
+        <label className='relative h-12 w-14 shrink-0 overflow-hidden rounded-md border border-border'>
+          <span
+            className='absolute inset-0'
+            style={{ backgroundColor: draft }}
+          />
+          <input
+            type='color'
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            className='absolute inset-0 cursor-pointer opacity-0'
+          />
+        </label>
+        <div className='relative flex-1'>
+          <span className='pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 font-code-sm text-foreground-muted-light'>
+            {t('drawer.hexPrefix')}
+          </span>
+          <Input
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            className='bg-surface-container-low pl-12 font-code-sm uppercase'
+          />
+        </div>
+        <Button
+          onClick={() => {
+            if (/^#[0-9A-Fa-f]{6}$/.test(draft)) setBrandColor(draft)
+          }}
+        >
+          <MaterialIcon name='format_paint' size={16} />
+          {t('settings.applyBrand')}
+        </Button>
+      </div>
+      <div className='font-code-sm text-muted-foreground'>
+        RGB({rgb.r}, {rgb.g}, {rgb.b}) ·{' '}
+        {t('settings.luminanceLabel', { value: Math.round(y * 100) })}
+      </div>
+      <p className='font-body-sm text-foreground-muted-light'>
+        {t('settings.customFollow')}
+      </p>
+    </div>
+  )
+}
+
 function PresetButton({
   preset,
   selected,
@@ -355,7 +367,10 @@ function PresetButton({
                 'flex h-6 w-6 items-center justify-center rounded-full border border-white shadow-xs',
                 index > 0 && '-ml-2'
               )}
-              style={{ backgroundColor: tone, zIndex: preset.colors.length - index }}
+              style={{
+                backgroundColor: tone,
+                zIndex: preset.colors.length - index,
+              }}
             >
               {selected && index === preset.colors.length - 1 ? (
                 <Check className='h-3.5 w-3.5 text-white mix-blend-difference' />

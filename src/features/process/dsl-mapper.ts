@@ -1,4 +1,8 @@
-import type { WorkflowDsl, WorkflowDslEdge, WorkflowDslNode } from '@/api/process'
+import type {
+  WorkflowDsl,
+  WorkflowDslEdge,
+  WorkflowDslNode,
+} from '@/api/process'
 
 /** 画布阶段：审批、互斥网关、并行任务组或服务回调。 */
 export type LinearStage = {
@@ -102,14 +106,16 @@ export function stagesToDsl(input: {
       throw new Error(`审批阶段「${stage.title}」未配置审批人`)
     }
     approveSeq += 1
-    const code = stage.nodeCode?.trim() || fallbackCode || `approve_${approveSeq}`
+    const code =
+      stage.nodeCode?.trim() || fallbackCode || `approve_${approveSeq}`
     nodes.push({
       code,
       type: 'APPROVE',
       name: stage.nodeName?.trim() || stage.title || code,
       assigneeType,
       assigneeRef,
-      slaHours: stage.slaHours && stage.slaHours > 0 ? stage.slaHours : undefined,
+      slaHours:
+        stage.slaHours && stage.slaHours > 0 ? stage.slaHours : undefined,
       approveMode: stage.approveMode ?? 'SINGLE',
     })
     connectFromPrev(code)
@@ -145,18 +151,18 @@ export function stagesToDsl(input: {
         if (!branch.assigneeRef?.trim()) {
           throw new Error(`网关分支 ${branch.nodeName || bi + 1} 未配置审批人`)
         }
-      const code = branch.nodeCode?.trim() || `${gwCode}_b${bi + 1}`
-      const branchAssigneeType =
-        branch.assigneeType === 'ROLE' ? 'ROLE' : 'USER'
-      nodes.push({
-        code,
-        type: 'APPROVE',
-        name: branch.nodeName?.trim() || `分支${bi + 1}`,
-        assigneeType: branchAssigneeType,
-        assigneeRef: branch.assigneeRef.trim(),
-        slaHours: 24,
-        approveMode: 'SINGLE',
-      })
+        const code = branch.nodeCode?.trim() || `${gwCode}_b${bi + 1}`
+        const branchAssigneeType =
+          branch.assigneeType === 'ROLE' ? 'ROLE' : 'USER'
+        nodes.push({
+          code,
+          type: 'APPROVE',
+          name: branch.nodeName?.trim() || `分支${bi + 1}`,
+          assigneeType: branchAssigneeType,
+          assigneeRef: branch.assigneeRef.trim(),
+          slaHours: 24,
+          approveMode: 'SINGLE',
+        })
         edges.push({
           from: gwCode,
           to: code,
@@ -178,7 +184,9 @@ export function stagesToDsl(input: {
         throw new Error(`服务节点「${stage.title}」未填写 Webhook 地址`)
       }
       if (!/^https?:\/\//i.test(url)) {
-        throw new Error(`服务节点「${stage.title}」地址须以 http:// 或 https:// 开头`)
+        throw new Error(
+          `服务节点「${stage.title}」地址须以 http:// 或 https:// 开头`
+        )
       }
       const code = stage.nodeCode?.trim() || `service_${i + 1}`
       const timeoutMs =
@@ -201,8 +209,7 @@ export function stagesToDsl(input: {
     }
 
     if (stage.kind === 'cc') {
-      const assigneeType =
-        stage.assigneeType === 'ROLE' ? 'ROLE' : 'USER'
+      const assigneeType = stage.assigneeType === 'ROLE' ? 'ROLE' : 'USER'
       const assigneeRef = stage.assigneeRef?.trim()
       if (!assigneeRef) {
         throw new Error(`抄送节点「${stage.title}」未配置抄送对象`)
@@ -433,7 +440,7 @@ export function dslToStages(dsl: WorkflowDsl): LinearStage[] {
           assigneeType: target?.assigneeType === 'ROLE' ? 'ROLE' : 'USER',
           assigneeRef: target?.assigneeRef ?? '',
           conditionExpr: inclusive
-            ? edge.conditionExpr ?? undefined
+            ? (edge.conditionExpr ?? undefined)
             : undefined,
           defaultEdge: inclusive ? Boolean(edge.defaultEdge) : undefined,
         }
@@ -463,7 +470,9 @@ export function dslToStages(dsl: WorkflowDsl): LinearStage[] {
       const joinCode = uniqueJoin[0]!
       const joinNode = byCode.get(joinCode)
       if (!joinNode || joinNode.type !== 'JOIN') {
-        throw new Error(inclusive ? '包含汇合点不是 JOIN' : '并行汇合点不是 JOIN')
+        throw new Error(
+          inclusive ? '包含汇合点不是 JOIN' : '并行汇合点不是 JOIN'
+        )
       }
       cursor = edges.find((e) => e.from === joinCode)?.to
       continue
@@ -525,9 +534,7 @@ function toServiceStage(node: WorkflowDslNode, index: number): LinearStage {
     title: node.name || `服务回调${index + 1}`,
     nodeCode: node.code,
     nodeName: node.name,
-    body: webhookUrl
-      ? `同步 Webhook: ${webhookUrl}`
-      : '同步 Webhook 服务节点',
+    body: webhookUrl ? `同步 Webhook: ${webhookUrl}` : '同步 Webhook 服务节点',
     kind: 'service',
     assigneeType: 'USER',
     assigneeRef: '',
@@ -536,9 +543,7 @@ function toServiceStage(node: WorkflowDslNode, index: number): LinearStage {
   }
 }
 
-function normalizeApproveMode(
-  value?: string | null
-): 'SINGLE' | 'ALL' | 'ANY' {
+function normalizeApproveMode(value?: string | null): 'SINGLE' | 'ALL' | 'ANY' {
   if (value === 'ALL' || value === 'ANY') return value
   return 'SINGLE'
 }

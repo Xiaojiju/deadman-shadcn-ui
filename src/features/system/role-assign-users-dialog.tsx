@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import type { Role, User } from '@/types/system'
 import { useTranslation } from 'react-i18next'
@@ -26,10 +26,8 @@ import {
 import { DemoMark } from '@/components/business/demo-mark'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
-import {
-  UserIdentity,
-  toUserIdentity,
-} from '@/components/business/user-identity'
+import { UserIdentity } from '@/components/business/user-identity'
+import { toUserIdentity } from '@/components/business/user-identity-data'
 
 function catalogTotal(groups: PermissionGroup[]) {
   return groups.reduce((sum, group) => sum + group.permissions.length, 0)
@@ -89,13 +87,6 @@ export function RoleAssignUsersDialog({
   const [pendingIds, setPendingIds] = useState<string[]>([])
   const [notify, setNotify] = useState(true)
   const [writeAudit, setWriteAudit] = useState(true)
-
-  useEffect(() => {
-    setPendingIds([])
-    setCheckedLeft([])
-    setKeyword('')
-    setDeptFilter('__all__')
-  }, [role.id])
 
   const pool = useMemo(() => {
     const pending = new Set(pendingIds)
@@ -174,9 +165,7 @@ export function RoleAssignUsersDialog({
     profile.data?.username ||
     t('roles.assignOperatorFallback')
   const operatorCode =
-    profile.data?.roleCodes?.[0] ||
-    profile.data?.username ||
-    'ADMIN'
+    profile.data?.roleCodes?.[0] || profile.data?.username || 'ADMIN'
 
   return (
     <div className='fixed inset-0 z-50 flex items-center justify-center bg-on-surface/40 p-space-lg backdrop-blur-sm'>
@@ -190,7 +179,7 @@ export function RoleAssignUsersDialog({
         role='dialog'
         aria-modal='true'
         aria-labelledby='role-assign-title'
-        className='relative flex max-h-[90vh] w-full max-w-[1040px] flex-col overflow-hidden rounded-xl bg-surface-container-lowest shadow-2xl'
+        className='relative flex max-h-[90vh] w-full max-w-260 flex-col overflow-hidden rounded-xl bg-surface-container-lowest shadow-2xl'
       >
         <div className='flex shrink-0 items-start justify-between px-space-lg py-space-md'>
           <div className='flex flex-col gap-space-xs'>
@@ -268,7 +257,7 @@ export function RoleAssignUsersDialog({
             </div>
           </div>
 
-          <div className='grid min-h-[380px] grid-cols-1 items-stretch gap-space-sm lg:grid-cols-[1fr_56px_1fr]'>
+          <div className='grid min-h-95 grid-cols-1 items-stretch gap-space-sm lg:grid-cols-[1fr_56px_1fr]'>
             <div className='flex min-w-0 flex-col gap-space-sm rounded-xl bg-surface-muted-light p-space-md'>
               <div className='flex items-center justify-between'>
                 <div className='flex items-center gap-space-xs'>
@@ -303,7 +292,9 @@ export function RoleAssignUsersDialog({
                   </SelectTrigger>
                   <SelectContent position='popper'>
                     <SelectGroup>
-                      <SelectItem value='__all__'>{t('roles.assignDeptAll')}</SelectItem>
+                      <SelectItem value='__all__'>
+                        {t('roles.assignDeptAll')}
+                      </SelectItem>
                       {(departments.data ?? []).map((dept) => (
                         <SelectItem key={dept.id} value={dept.id}>
                           {dept.name}
@@ -319,7 +310,7 @@ export function RoleAssignUsersDialog({
                   <span>{t('roles.assignDemoUsers')}</span>
                 </div>
               ) : null}
-              <div className='flex max-h-[290px] flex-1 flex-col gap-space-xs overflow-y-auto pr-1'>
+              <div className='flex max-h-72.5 flex-1 flex-col gap-space-xs overflow-y-auto pr-1'>
                 {users.isPending && !usersSeeded.seeded ? (
                   <p className='px-2 py-4 font-body-sm text-foreground-muted-light'>
                     {t('common.loading')}
@@ -404,7 +395,7 @@ export function RoleAssignUsersDialog({
                   <span>{t('roles.assignClear')}</span>
                 </button>
               </div>
-              <div className='flex max-h-[336px] flex-1 flex-col gap-space-xs overflow-y-auto pr-1'>
+              <div className='flex max-h-84 flex-1 flex-col gap-space-xs overflow-y-auto pr-1'>
                 {pendingUsers.length === 0 ? (
                   <EmptyPanel
                     dense
@@ -500,4 +491,3 @@ export function RoleAssignUsersDialog({
     </div>
   )
 }
-

@@ -34,10 +34,7 @@ const LEVEL_PILL: Record<
   },
 }
 
-const EXT_ICON: Record<
-  DemoFile['ext'],
-  { icon: string; className: string }
-> = {
+const EXT_ICON: Record<DemoFile['ext'], { icon: string; className: string }> = {
   pdf: {
     icon: 'picture_as_pdf',
     className: 'bg-red-500/15 text-red-700 dark:text-red-300',
@@ -137,7 +134,7 @@ export function FileDeleteDialog({
           if (!pending) onClose()
         }}
       />
-      <div className='relative z-10 w-full max-w-[540px] overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-2xl'>
+      <div className='relative z-10 w-full max-w-135 overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-2xl'>
         <div className='flex items-start justify-between gap-3 border-b border-border px-6 py-4'>
           <div className='flex items-start gap-3'>
             <div className='flex size-10 shrink-0 items-center justify-center rounded-lg border border-red-500/30 bg-red-500/15 text-red-600 dark:text-red-300'>

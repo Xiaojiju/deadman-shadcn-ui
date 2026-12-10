@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -52,7 +52,7 @@ export function FileCreateDirectoryDialog({
   onCreated: (created: FileDirectory) => void
 }) {
   const { t } = useTranslation()
-  const [parentValue, setParentValue] = useState(ROOT_VALUE)
+  const [parentOverride, setParentValue] = useState<string>()
   const [dirName, setDirName] = useState('')
   const [remark, setRemark] = useState('')
   const [policyMode, setPolicyMode] = useState<PolicyMode>('INHERIT')
@@ -96,28 +96,15 @@ export function FileCreateDirectoryDialog({
     ]
   }, [directories, t])
 
-  const selectedParent = parentOptions.find((item) => item.value === parentValue)
+  const preferredParent = parentOverride ?? defaultParentId
+  const selectedParent =
+    parentOptions.find((item) => item.value === preferredParent) ??
+    parentOptions[0]
+  const parentValue = selectedParent.value
   const inheritLevelLabel = levelDisplay(
     selectedParent?.effectiveLevel || 'L2',
     t
   )
-
-  useEffect(() => {
-    if (!open) return
-    const preferred =
-      defaultParentId &&
-      directories.some((item) => String(item.id) === String(defaultParentId))
-        ? String(defaultParentId)
-        : ROOT_VALUE
-    setParentValue(preferred)
-    setDirName('')
-    setRemark('')
-    setPolicyMode('INHERIT')
-    setAccessLevel('L4')
-    setDepartmentIds([])
-    setRoleIds([])
-    setInheritWatermark(true)
-  }, [open, defaultParentId, directories])
 
   const createMutation = useMutation({
     mutationFn: async () => {
@@ -128,10 +115,18 @@ export function FileCreateDirectoryDialog({
       if (name.length > 64) {
         throw new Error(t('files.createFolderNameMax'))
       }
-      if (policyMode === 'CUSTOM' && accessLevel === 'L3' && departmentIds.length === 0) {
+      if (
+        policyMode === 'CUSTOM' &&
+        accessLevel === 'L3' &&
+        departmentIds.length === 0
+      ) {
         throw new Error(t('files.policyDeptRequired'))
       }
-      if (policyMode === 'CUSTOM' && accessLevel === 'L4' && roleIds.length === 0) {
+      if (
+        policyMode === 'CUSTOM' &&
+        accessLevel === 'L4' &&
+        roleIds.length === 0
+      ) {
         throw new Error(t('files.policyRoleRequired'))
       }
       const payload: CreateFileDirectoryPayload = {
@@ -160,7 +155,7 @@ export function FileCreateDirectoryDialog({
 
   return (
     <div
-      className='fixed inset-0 z-[60] flex items-center justify-center p-4'
+      className='fixed inset-0 z-60 flex items-center justify-center p-4'
       role='dialog'
       aria-modal='true'
       aria-labelledby='new-folder-modal-title'
@@ -174,7 +169,7 @@ export function FileCreateDirectoryDialog({
           if (!createMutation.isPending) onClose()
         }}
       />
-      <div className='relative z-10 w-full max-w-[540px] overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-2xl'>
+      <div className='relative z-10 w-full max-w-135 overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-2xl'>
         <div className='flex items-start justify-between gap-4 border-b border-border px-6 py-4'>
           <div className='flex items-start gap-3'>
             <div className='flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary'>
@@ -312,14 +307,17 @@ export function FileCreateDirectoryDialog({
                       <button
                         key={option.id}
                         type='button'
-                        disabled={policyMode !== 'CUSTOM' || createMutation.isPending}
+                        disabled={
+                          policyMode !== 'CUSTOM' || createMutation.isPending
+                        }
                         onClick={() => setAccessLevel(option.id)}
                         className={cn(
                           'rounded border px-2 py-1.5 text-center text-[11px] font-medium transition-colors',
                           active
                             ? 'border-primary/50 bg-primary/10 font-semibold text-primary'
                             : 'border-border bg-transparent text-muted-foreground hover:bg-muted/50',
-                          policyMode !== 'CUSTOM' && 'cursor-not-allowed opacity-60'
+                          policyMode !== 'CUSTOM' &&
+                            'cursor-not-allowed opacity-60'
                         )}
                       >
                         {t(option.labelKey)}

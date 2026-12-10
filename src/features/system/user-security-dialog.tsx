@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import { useTranslation } from 'react-i18next'
 import type { User } from '@/types/system'
+import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -12,10 +12,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { MaterialIcon } from '@/components/business/material-icon'
-import {
-  UserIdentity,
-  toUserIdentity,
-} from '@/components/business/user-identity'
+import { UserIdentity } from '@/components/business/user-identity'
+import { toUserIdentity } from '@/components/business/user-identity-data'
 
 type ActionMode = 'disable' | 'enable' | 'delete'
 
@@ -52,10 +50,7 @@ export function UserSecurityDialog({
   const [reasonText, setReasonText] = useState('')
   const [transferTo, setTransferTo] = useState('')
   const [challenge, setChallenge] = useState('')
-  const auditId = useMemo(
-    () => `AUDIT-REQ-${String(Date.now()).slice(-6)}`,
-    []
-  )
+  const auditId = useMemo(() => `AUDIT-REQ-${String(Date.now()).slice(-6)}`, [])
 
   const isDelete = mode === 'delete'
   const isEnable = mode === 'enable'
@@ -80,7 +75,7 @@ export function UserSecurityDialog({
         aria-label={t('common.cancel')}
         onClick={onClose}
       />
-      <div className='relative flex max-h-[90vh] w-full max-w-[580px] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl'>
+      <div className='relative flex max-h-[90vh] w-full max-w-145 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl'>
         <div
           className={cn(
             'h-1.5 w-full transition-colors',
@@ -92,7 +87,7 @@ export function UserSecurityDialog({
           )}
         />
 
-        <div className='flex items-start justify-between px-6 pb-2 pt-6'>
+        <div className='flex items-start justify-between px-6 pt-6 pb-2'>
           <div className='flex items-start gap-4'>
             <div
               className={cn(
@@ -171,9 +166,7 @@ export function UserSecurityDialog({
                 <span
                   className={cn(
                     'absolute bottom-0 left-9 h-3.5 w-3.5 rounded-full ring-2 ring-card',
-                    user.enabled
-                      ? 'bg-status-success'
-                      : 'bg-muted-foreground'
+                    user.enabled ? 'bg-status-success' : 'bg-muted-foreground'
                   )}
                 />
               </div>
@@ -317,7 +310,7 @@ export function UserSecurityDialog({
                   <MaterialIcon
                     name='person_search'
                     size={18}
-                    className='absolute left-3 top-2.5 text-muted-foreground'
+                    className='absolute top-2.5 left-3 text-muted-foreground'
                   />
                   <Input
                     className='pl-9'
@@ -385,7 +378,13 @@ export function UserSecurityDialog({
                 onClick={submit}
               >
                 <MaterialIcon
-                  name={isDelete ? 'delete_forever' : isEnable ? 'lock_open' : 'lock'}
+                  name={
+                    isDelete
+                      ? 'delete_forever'
+                      : isEnable
+                        ? 'lock_open'
+                        : 'lock'
+                  }
                   size={18}
                 />
                 {isDelete

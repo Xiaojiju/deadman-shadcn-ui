@@ -18,11 +18,7 @@ export type ProcessFormFieldType =
   | 'system_biz_trigger'
 
 /** 系统控件编码，审批通过后用于触发对应业务事件。 */
-export type ProcessSystemControl =
-  | 'STARTER'
-  | 'DEPT'
-  | 'BIZ_NO'
-  | 'BIZ_TRIGGER'
+export type ProcessSystemControl = 'STARTER' | 'DEPT' | 'BIZ_NO' | 'BIZ_TRIGGER'
 
 export type ProcessFormOption = {
   label: string
@@ -99,4 +95,14 @@ export function parseFormSchema(raw?: string | null): ProcessFormSchema | null {
   } catch {
     return null
   }
+}
+
+/** 是否为只读系统字段类型。 */
+export function isSystemFieldType(type: ProcessFormField['type']) {
+  return (
+    type === 'system_starter' ||
+    type === 'system_dept' ||
+    type === 'system_biz_no' ||
+    type === 'system_biz_trigger'
+  )
 }

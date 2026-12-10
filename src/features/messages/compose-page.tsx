@@ -3,11 +3,15 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type Dispatch,
   type ReactNode,
   type RefObject,
   type SetStateAction,
 } from 'react'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
+import type { Department, Position, User } from '@/types/system'
 import {
   DndContext,
   DragOverlay,
@@ -19,8 +23,6 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core'
-import { useMutation, useQuery } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import * as XLSX from 'xlsx'
@@ -37,10 +39,11 @@ import { departmentsApi, positionsApi, usersApi } from '@/api/system'
 import { SEED_DEPARTMENTS, SEED_POSITIONS, SEED_USERS } from '@/lib/demo-seed'
 import { withSeed } from '@/lib/seeded-list'
 import { cn } from '@/lib/utils'
-import type { Department, Position, User } from '@/types/system'
+import { useTreeExpansion } from '@/hooks/use-tree-expansion'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
@@ -49,12 +52,12 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
-import { Dialog } from '@/components/ui/dialog'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MarkdownBody } from '@/components/business/markdown-body'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { Forbidden, PageStatus } from '@/components/business/page-state'
 import { SurfaceCard } from '@/components/business/surface-card'
+import { createDraftSaveStore } from '@/features/messages/draft-save-store'
 import { UserAssigneePicker } from '@/features/process/assignee-pickers'
 
 type ContentKind = 'text' | 'kv' | 'table' | 'media' | 'alert'
@@ -329,7 +332,8 @@ function countMounted(modules: LargeModule[]) {
 
 function serializeContent(el: ContentElement): string {
   if (el.kind === 'text') return `### ${el.title}\n${el.body}`.trim()
-  if (el.kind === 'alert') return `> [${el.alertTone}] ${el.title}\n> ${el.body}`
+  if (el.kind === 'alert')
+    return `> [${el.alertTone}] ${el.title}\n> ${el.body}`
   if (el.kind === 'kv') {
     return [
       `### ${el.title}`,
@@ -475,39 +479,39 @@ function parseStructured(raw?: string | null): ComposerStructured | null {
 }
 
 export function ComposePage({ draftId: initialDraftId }: { draftId?: string }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { canOpen, isPending: authPending } = useAuthority()
   const allowed = canOpen('/messages/compose')
   const restored = useState(loadDraft)[0]
-  const users = useQuery({
+  const usersQuery = useQuery({
     queryKey: ['users'],
     queryFn: usersApi.list,
     retry: false,
     enabled: allowed,
   })
-  const departments = useQuery({
+  const departmentsQuery = useQuery({
     queryKey: ['departments'],
     queryFn: departmentsApi.list,
     retry: false,
     enabled: allowed,
   })
-  const positions = useQuery({
+  const positionsQuery = useQuery({
     queryKey: ['positions'],
     queryFn: positionsApi.list,
     retry: false,
     enabled: allowed,
   })
-  const usersSeeded = withSeed(users.data, SEED_USERS, {
-    error: users.error,
-    pending: users.isPending,
+  const usersSeeded = withSeed(usersQuery.data, SEED_USERS, {
+    error: usersQuery.error,
+    pending: usersQuery.isPending,
   })
-  const departmentsSeeded = withSeed(departments.data, SEED_DEPARTMENTS, {
-    error: departments.error,
-    pending: departments.isPending,
+  const departmentsSeeded = withSeed(departmentsQuery.data, SEED_DEPARTMENTS, {
+    error: departmentsQuery.error,
+    pending: departmentsQuery.isPending,
   })
-  const positionsSeeded = withSeed(positions.data, SEED_POSITIONS, {
-    error: positions.error,
-    pending: positions.isPending,
+  const positionsSeeded = withSeed(positionsQuery.data, SEED_POSITIONS, {
+    error: positionsQuery.error,
+    pending: positionsQuery.isPending,
   })
 
   const [title, setTitle] = useState(restored?.title ?? '')
@@ -556,7 +560,6 @@ export function ComposePage({ draftId: initialDraftId }: { draftId?: string }) {
   const [showPreview, setShowPreview] = useState(false)
   const [showConfirmSend, setShowConfirmSend] = useState(false)
   const [showTree, setShowTree] = useState(false)
-  const [savedAt, setSavedAt] = useState(() => clock(new Date()))
   const [serverDraftId, setServerDraftId] = useState<string | undefined>(
     initialDraftId
   )
@@ -577,8 +580,8 @@ export function ComposePage({ draftId: initialDraftId }: { draftId?: string }) {
   const mounted = countMounted(modules)
   const content = useMemo(() => serializeModules(modules), [modules])
 
-  useEffect(() => {
-    const payload: ComposerDraft = {
+  const draftSnapshot = useMemo<ComposerDraft>(
+    () => ({
       title,
       category,
       priority,
@@ -590,34 +593,40 @@ export function ComposePage({ draftId: initialDraftId }: { draftId?: string }) {
       selected,
       canvasStyle,
       templateName,
-    }
-    try {
-      sessionStorage.setItem(DRAFT_KEY, JSON.stringify(payload))
-      setSavedAt(clock(new Date()))
-    } catch {
-      /* ignore */
-    }
-  }, [
-    audience,
-    canvasStyle,
-    category,
-    departmentIds,
-    modules,
-    positionIds,
-    priority,
-    selected,
-    templateName,
-    title,
-    userIds,
-  ])
+    }),
+    [
+      audience,
+      canvasStyle,
+      category,
+      departmentIds,
+      modules,
+      positionIds,
+      priority,
+      selected,
+      templateName,
+      title,
+      userIds,
+    ]
+  )
+  const [draftSaveStore] = useState(() =>
+    createDraftSaveStore<ComposerDraft>(
+      (snapshot) => sessionStorage.setItem(DRAFT_KEY, JSON.stringify(snapshot)),
+      () => clock(new Date())
+    )
+  )
+  const savedAt = useSyncExternalStore(
+    draftSaveStore.subscribe,
+    draftSaveStore.getSnapshot,
+    () => null
+  )
 
   useEffect(() => {
-    if (!initialDraftId) {
-      setDraftHydrated(true)
-      return
-    }
+    if (allowed && draftHydrated) draftSaveStore.save(draftSnapshot)
+  }, [allowed, draftHydrated, draftSaveStore, draftSnapshot])
+
+  useEffect(() => {
+    if (!allowed || !initialDraftId) return
     let cancelled = false
-    setDraftHydrated(false)
     void inboxApi
       .getDraft(initialDraftId)
       .then((draft) => {
@@ -643,14 +652,14 @@ export function ComposePage({ draftId: initialDraftId }: { draftId?: string }) {
       .catch((error) => {
         if (cancelled) return
         toast.error(
-          error instanceof Error ? error.message : t('common.error')
+          error instanceof Error ? error.message : i18n.t('common.error')
         )
         setDraftHydrated(true)
       })
     return () => {
       cancelled = true
     }
-  }, [initialDraftId, t])
+  }, [allowed, initialDraftId, i18n])
 
   function buildStructuredContent() {
     const payload: ComposerStructured = {
@@ -722,7 +731,9 @@ export function ComposePage({ draftId: initialDraftId }: { draftId?: string }) {
 
   function addLarge(atEnd = true) {
     if (modules.length >= LIMIT) return
-    const item = emptyLarge(`模块 ${String(modules.length + 1).padStart(2, '0')}：新章节`)
+    const item = emptyLarge(
+      `模块 ${String(modules.length + 1).padStart(2, '0')}：新章节`
+    )
     setModules((current) => (atEnd ? [...current, item] : [item, ...current]))
     setSelected({ type: 'large', id: item.id })
     setPropTab('module')
@@ -741,11 +752,7 @@ export function ComposePage({ draftId: initialDraftId }: { draftId?: string }) {
     setPropTab('module')
   }
 
-  function addContentTo(
-    largeId: string,
-    kind: ContentKind,
-    smallId?: string
-  ) {
+  function addContentTo(largeId: string, kind: ContentKind, smallId?: string) {
     const item = emptyContent(kind)
     setModules((current) =>
       current.map((large) => {
@@ -773,10 +780,9 @@ export function ComposePage({ draftId: initialDraftId }: { draftId?: string }) {
       return
     }
     if (kind === 'small') {
-      const largeId =
-        target?.startsWith('large:')
-          ? target.slice(6)
-          : selection.large?.id ?? modules[modules.length - 1]?.id
+      const largeId = target?.startsWith('large:')
+        ? target.slice(6)
+        : (selection.large?.id ?? modules[modules.length - 1]?.id)
       if (!largeId) {
         toast.message(t('messages.needLargeFirst'))
         return
@@ -784,36 +790,37 @@ export function ComposePage({ draftId: initialDraftId }: { draftId?: string }) {
       addSmallTo(largeId)
       return
     }
-    const largeId =
-      target?.startsWith('large:')
-        ? target.slice(6)
-        : target?.startsWith('small:')
-          ? selection.large?.id ??
-            modules.find((large) =>
-              large.children.some(
-                (child) => isSmall(child) && child.id === target.slice(6)
-              )
-            )?.id
-          : selection.large?.id ?? modules[modules.length - 1]?.id
+    const largeId = target?.startsWith('large:')
+      ? target.slice(6)
+      : target?.startsWith('small:')
+        ? (selection.large?.id ??
+          modules.find((large) =>
+            large.children.some(
+              (child) => isSmall(child) && child.id === target.slice(6)
+            )
+          )?.id)
+        : (selection.large?.id ?? modules[modules.length - 1]?.id)
     if (!largeId) {
       toast.message(t('messages.needLargeFirst'))
       return
     }
-    const smallId =
-      target?.startsWith('small:')
-        ? target.slice(6)
-        : selected?.type === 'small'
-          ? selected.id
-          : selected?.type === 'content'
-            ? selected.smallId
-            : undefined
+    const smallId = target?.startsWith('small:')
+      ? target.slice(6)
+      : selected?.type === 'small'
+        ? selected.id
+        : selected?.type === 'content'
+          ? selected.smallId
+          : undefined
     addContentTo(largeId, kind, smallId)
   }
 
   function removeLarge(id: string) {
     const next = modules.filter((item) => item.id !== id)
     setModules(next)
-    if (selected && (selected.type === 'large' ? selected.id === id : selected.largeId === id)) {
+    if (
+      selected &&
+      (selected.type === 'large' ? selected.id === id : selected.largeId === id)
+    ) {
       setSelected(next[0] ? { type: 'large', id: next[0].id } : null)
     }
   }
@@ -933,8 +940,9 @@ export function ComposePage({ draftId: initialDraftId }: { draftId?: string }) {
 
   function onDragEnd(event: DragEndEvent) {
     setActiveDrag(null)
-    const kind = (event.active.data.current as { kind?: PaletteKind } | undefined)
-      ?.kind
+    const kind = (
+      event.active.data.current as { kind?: PaletteKind } | undefined
+    )?.kind
     if (!kind) return
     const overId = event.over?.id ? String(event.over.id) : 'canvas'
     if (overId === 'canvas' && kind !== 'large') {
@@ -990,9 +998,7 @@ export function ComposePage({ draftId: initialDraftId }: { draftId?: string }) {
       )
       toast.success(t('messages.uploadMediaDone'))
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : t('common.error')
-      )
+      toast.error(error instanceof Error ? error.message : t('common.error'))
     }
   }
 
@@ -1045,10 +1051,12 @@ export function ComposePage({ draftId: initialDraftId }: { draftId?: string }) {
               </p>
             </div>
             <div className='flex flex-wrap items-center gap-space-sm self-start md:self-auto'>
-              <span className='mr-1 inline-flex items-center gap-1.5 rounded-lg bg-surface-muted-light px-3 py-1.5 font-label-sm text-foreground-muted-light'>
-                <span className='h-2 w-2 animate-pulse rounded-full bg-status-success' />
-                {t('messages.draftSaved')} {savedAt}
-              </span>
+              {savedAt !== null ? (
+                <span className='mr-1 inline-flex items-center gap-1.5 rounded-lg bg-surface-muted-light px-3 py-1.5 font-label-sm text-foreground-muted-light'>
+                  <span className='h-2 w-2 animate-pulse rounded-full bg-status-success' />
+                  {t('messages.draftSaved')} {savedAt}
+                </span>
+              ) : null}
               <Link
                 to='/messages/drafts'
                 className='inline-flex items-center gap-1 rounded-lg bg-surface-subtle-light px-3.5 py-1.5 font-label-md text-on-surface transition-colors hover:bg-surface-container'
@@ -1116,8 +1124,8 @@ export function ComposePage({ draftId: initialDraftId }: { draftId?: string }) {
               usersSeeded={usersSeeded}
               departmentsSeeded={departmentsSeeded}
               positionsSeeded={positionsSeeded}
-              departmentsPending={departments.isPending}
-              positionsPending={positions.isPending}
+              departmentsPending={departmentsQuery.isPending}
+              positionsPending={positionsQuery.isPending}
             />
 
             <SurfaceCard className='flex flex-col gap-space-md p-space-md'>
@@ -1343,9 +1351,7 @@ function PalettePanel({
               type='button'
               aria-pressed={showHints}
               aria-label={
-                showHints
-                  ? t('messages.hideHints')
-                  : t('messages.showHints')
+                showHints ? t('messages.hideHints') : t('messages.showHints')
               }
               onClick={() => setShowHints((value) => !value)}
               className={cn(
@@ -1498,7 +1504,7 @@ function PaletteItem({
   return (
     <Tooltip>
       <TooltipTrigger asChild>{item}</TooltipTrigger>
-      <TooltipContent side='right' className='max-w-[220px] text-left'>
+      <TooltipContent side='right' className='max-w-55 text-left'>
         <p className='font-body-md-medium'>{title}</p>
         <p className='mt-0.5 text-background/80'>{hint}</p>
       </TooltipContent>
@@ -1559,7 +1565,9 @@ function LargeModuleCard({
       <div
         className={cn(
           'flex items-center justify-between pb-space-xs',
-          active ? 'border-b border-border-light/70' : 'border-b border-border-light/50'
+          active
+            ? 'border-b border-border-light/70'
+            : 'border-b border-border-light/50'
         )}
       >
         <button
@@ -1750,9 +1758,7 @@ function ContentPreview({
           : element.kind === 'alert'
             ? 'bg-status-warning-bg-light p-3'
             : 'bg-surface-container-low',
-        active &&
-          element.kind !== 'alert' &&
-          'ring-1 ring-secondary/30'
+        active && element.kind !== 'alert' && 'ring-1 ring-secondary/30'
       )}
     >
       <div className='mb-1 flex items-center justify-between gap-2 font-label-sm text-foreground-muted-light'>
@@ -1774,8 +1780,7 @@ function ContentPreview({
           />
           <span
             className={cn(
-              element.kind === 'media' &&
-                'font-body-md-medium text-on-surface'
+              element.kind === 'media' && 'font-body-md-medium text-on-surface'
             )}
           >
             {element.title ||
@@ -1948,18 +1953,22 @@ function PropsPanel({
 }) {
   void fileInputRef
   const panelRef = useRef<HTMLDivElement>(null)
-  const [panelHeight, setPanelHeight] = useState<number>()
 
   useEffect(() => {
     const STICKY_TOP = 80
     const BOTTOM_GAP = 16
+    const panel = panelRef.current
+    if (!panel) return
 
-    function updateHeight() {
-      const el = panelRef.current
-      if (!el) return
-      const top = el.getBoundingClientRect().top
-      const available = window.innerHeight - Math.max(top, STICKY_TOP) - BOTTOM_GAP
-      setPanelHeight(Math.max(280, Math.floor(available)))
+    const updateHeight = () => {
+      const top = panel.getBoundingClientRect().top
+      const available =
+        window.innerHeight - Math.max(top, STICKY_TOP) - BOTTOM_GAP
+      const height = `${Math.max(280, Math.floor(available))}px`
+      if (panel.style.height !== height) {
+        panel.style.height = height
+        panel.style.maxHeight = height
+      }
     }
 
     updateHeight()
@@ -1969,7 +1978,7 @@ function PropsPanel({
       typeof ResizeObserver !== 'undefined'
         ? new ResizeObserver(updateHeight)
         : null
-    if (panelRef.current) ro?.observe(panelRef.current)
+    ro?.observe(panel)
     return () => {
       window.removeEventListener('scroll', updateHeight)
       window.removeEventListener('resize', updateHeight)
@@ -1980,11 +1989,6 @@ function PropsPanel({
   return (
     <SurfaceCard
       ref={panelRef}
-      style={
-        panelHeight != null
-          ? { height: panelHeight, maxHeight: panelHeight }
-          : undefined
-      }
       className='flex flex-col self-start overflow-hidden p-space-md xl:sticky xl:top-20'
     >
       <div className='mb-space-md flex shrink-0 items-center rounded-lg bg-surface-subtle-light p-1'>
@@ -2503,7 +2507,10 @@ function TagGroup<T extends string>({
                   )}
                 />
               ) : (
-                <span className='h-1.5 w-1.5 shrink-0 rounded-full opacity-0' aria-hidden />
+                <span
+                  className='h-1.5 w-1.5 shrink-0 rounded-full opacity-0'
+                  aria-hidden
+                />
               )}
               <span className='truncate'>{item.label}</span>
             </button>
@@ -2523,7 +2530,9 @@ function buildDeptChildrenMap(departments: Department[]) {
     children.set(key, list)
   }
   for (const list of children.values()) {
-    list.sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
+    list.sort(
+      (a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)
+    )
   }
   return children
 }
@@ -2575,19 +2584,8 @@ function AudienceTargeting({
 }) {
   const [deptQuery, setDeptQuery] = useState('')
   const [posQuery, setPosQuery] = useState('')
-  const [userPickerRequest, setUserPickerRequest] = useState(0)
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
-
-  useEffect(() => {
-    if (!departments.length || expanded.size) return
-    const roots = departments
-      .filter((item) => !item.parentId)
-      .map((item) => item.id)
-    const withChildren = departments
-      .filter((item) => departments.some((child) => child.parentId === item.id))
-      .map((item) => item.id)
-    setExpanded(new Set([...roots, ...withChildren].slice(0, 8)))
-  }, [departments, expanded.size])
+  const [userPickerOpen, setUserPickerOpen] = useState(false)
+  const [expanded, setExpanded] = useTreeExpansion(departments)
 
   const childrenMap = useMemo(
     () => buildDeptChildrenMap(departments),
@@ -2603,7 +2601,10 @@ function AudienceTargeting({
   )
   const totalPeople = useMemo(() => {
     const fromUsers = users.length
-    const fromDepts = departments.reduce((sum, item) => sum + (item.members || 0), 0)
+    const fromDepts = departments.reduce(
+      (sum, item) => sum + (item.members || 0),
+      0
+    )
     return Math.max(fromUsers, fromDepts, 1)
   }, [users.length, departments])
 
@@ -2637,7 +2638,7 @@ function AudienceTargeting({
 
   function selectMode(mode: SendAudience) {
     setAudience(mode)
-    if (mode === 'users') setUserPickerRequest((current) => current + 1)
+    setUserPickerOpen(mode === 'users')
   }
 
   function resetCurrent() {
@@ -2725,16 +2726,17 @@ function AudienceTargeting({
   }
 
   const rootDepartments = useMemo(() => {
-    const roots = (childrenMap.get('__root__') ?? []).filter((item) =>
-      filteredDepartments.some((row) => row.id === item.id) ||
-      filteredDepartments.some((row) => {
-        let cur: Department | undefined = row
-        while (cur?.parentId) {
-          if (cur.parentId === item.id) return true
-          cur = deptById.get(cur.parentId)
-        }
-        return false
-      })
+    const roots = (childrenMap.get('__root__') ?? []).filter(
+      (item) =>
+        filteredDepartments.some((row) => row.id === item.id) ||
+        filteredDepartments.some((row) => {
+          let cur: Department | undefined = row
+          while (cur?.parentId) {
+            if (cur.parentId === item.id) return true
+            cur = deptById.get(cur.parentId)
+          }
+          return false
+        })
     )
     if (deptQuery.trim()) {
       return filteredDepartments.filter(
@@ -2743,14 +2745,16 @@ function AudienceTargeting({
           !filteredDepartments.some((row) => row.id === item.parentId)
       )
     }
-    return roots.length ? roots : filteredDepartments.filter((item) => !item.parentId)
+    return roots.length
+      ? roots
+      : filteredDepartments.filter((item) => !item.parentId)
   }, [childrenMap, filteredDepartments, deptQuery, deptById])
 
   return (
     <div className='mt-1 flex flex-col gap-2.5 border-t border-border-light/60 pt-1'>
       <div className='flex flex-wrap items-center justify-between gap-2'>
         <div className='flex items-center gap-1.5'>
-          <span className='font-label-sm font-body-md-medium text-foreground-light'>
+          <span className='font-body-md-medium font-label-sm text-foreground-light'>
             {t('messages.audienceLocateRules')}
           </span>
           <span className='rounded bg-secondary-fixed px-1.5 py-0.5 font-code-sm text-[11px] text-on-secondary-fixed'>
@@ -2815,7 +2819,8 @@ function AudienceTargeting({
           departments={departments}
           value={userIds.join(',')}
           multiple
-          openRequest={userPickerRequest}
+          open={userPickerOpen}
+          onOpenChange={setUserPickerOpen}
           placeholder='选择接收用户'
           onChange={(next) =>
             setUserIds(next ? next.split(',').filter(Boolean) : [])
@@ -2825,7 +2830,7 @@ function AudienceTargeting({
         <div className='flex flex-col gap-3 rounded-xl border border-border-light/70 bg-surface-subtle-light/40 p-3 transition-all'>
           <div className='flex flex-wrap items-center justify-between gap-2'>
             <div className='flex items-center gap-2'>
-              <span className='font-label-sm font-body-md-medium text-foreground-light'>
+              <span className='font-body-md-medium font-label-sm text-foreground-light'>
                 {audience === 'departments'
                   ? t('messages.selectedDepts')
                   : audience === 'positions'
@@ -2914,63 +2919,62 @@ function AudienceTargeting({
               </div>
             )
           ) : null}
-
         </div>
       )}
 
       {audience === 'departments' || audience === 'positions' ? (
-      <div className='rounded-lg border border-border-light/60 bg-surface-container-lowest p-3'>
-        {audience === 'departments' ? (
-          <DepartmentPicker
-            t={t}
-            pending={departmentsPending}
-            query={deptQuery}
-            setQuery={setDeptQuery}
-            expanded={expanded}
-            setExpanded={setExpanded}
-            toggleExpandAll={toggleExpandAll}
-            roots={rootDepartments}
-            childrenMap={childrenMap}
-            selectedIds={departmentIds}
-            onToggle={toggleDepartment}
-            forceFlat={Boolean(deptQuery.trim())}
-            flatItems={filteredDepartments}
-            selectedItems={selectedDepartments}
-            onClear={() => setDepartmentIds([])}
-            onRemove={(id) =>
-              setDepartmentIds((current) =>
-                current.filter((item) => item !== id)
-              )
-            }
-            showSelectedFooter={false}
-          />
-        ) : null}
-        {audience === 'positions' ? (
-          <PositionPicker
-            t={t}
-            pending={positionsPending}
-            query={posQuery}
-            setQuery={setPosQuery}
-            items={filteredPositions}
-            selectedIds={positionIds}
-            onToggle={(id, checked) =>
-              setPositionIds((current) =>
-                checked
-                  ? [...current, id]
-                  : current.filter((item) => item !== id)
-              )
-            }
-            selectedItems={selectedPositions}
-            onClear={() => setPositionIds([])}
-            onRemove={(id) =>
-              setPositionIds((current) =>
-                current.filter((item) => item !== id)
-              )
-            }
-            showSelectedFooter={false}
-          />
-        ) : null}
-      </div>
+        <div className='rounded-lg border border-border-light/60 bg-surface-container-lowest p-3'>
+          {audience === 'departments' ? (
+            <DepartmentPicker
+              t={t}
+              pending={departmentsPending}
+              query={deptQuery}
+              setQuery={setDeptQuery}
+              expanded={expanded}
+              setExpanded={setExpanded}
+              toggleExpandAll={toggleExpandAll}
+              roots={rootDepartments}
+              childrenMap={childrenMap}
+              selectedIds={departmentIds}
+              onToggle={toggleDepartment}
+              forceFlat={Boolean(deptQuery.trim())}
+              flatItems={filteredDepartments}
+              selectedItems={selectedDepartments}
+              onClear={() => setDepartmentIds([])}
+              onRemove={(id) =>
+                setDepartmentIds((current) =>
+                  current.filter((item) => item !== id)
+                )
+              }
+              showSelectedFooter={false}
+            />
+          ) : null}
+          {audience === 'positions' ? (
+            <PositionPicker
+              t={t}
+              pending={positionsPending}
+              query={posQuery}
+              setQuery={setPosQuery}
+              items={filteredPositions}
+              selectedIds={positionIds}
+              onToggle={(id, checked) =>
+                setPositionIds((current) =>
+                  checked
+                    ? [...current, id]
+                    : current.filter((item) => item !== id)
+                )
+              }
+              selectedItems={selectedPositions}
+              onClear={() => setPositionIds([])}
+              onRemove={(id) =>
+                setPositionIds((current) =>
+                  current.filter((item) => item !== id)
+                )
+              }
+              showSelectedFooter={false}
+            />
+          ) : null}
+        </div>
       ) : null}
     </div>
   )
@@ -3028,7 +3032,9 @@ function DepartmentPicker({
     const childIds = collectDescendantIds(item.id, childrenMap).filter(
       (id) => id !== item.id
     )
-    const selectedChildCount = childIds.filter((id) => selectedSet.has(id)).length
+    const selectedChildCount = childIds.filter((id) =>
+      selectedSet.has(id)
+    ).length
     const checked = selectedSet.has(item.id)
     const partial =
       !checked && selectedChildCount > 0 && selectedChildCount < childIds.length
@@ -3066,16 +3072,18 @@ function DepartmentPicker({
                 <MaterialIcon
                   name={isOpen ? 'folder_open' : 'folder'}
                   size={16}
-                  className={checked || partial ? 'text-secondary' : 'text-outline-variant'}
+                  className={
+                    checked || partial
+                      ? 'text-secondary'
+                      : 'text-outline-variant'
+                  }
                 />
               </button>
             ) : (
               <MaterialIcon
                 name={depth > 0 ? 'subdirectory_arrow_right' : 'folder'}
                 size={15}
-                className={
-                  checked ? 'text-secondary' : 'text-outline-variant'
-                }
+                className={checked ? 'text-secondary' : 'text-outline-variant'}
               />
             )}
             <span
@@ -3175,7 +3183,8 @@ function DepartmentPicker({
                   key={item.id}
                   className='inline-flex items-center gap-1 rounded-full bg-secondary-fixed px-2 py-0.5 font-body-sm text-[12px] text-on-secondary-fixed'
                 >
-                  {item.name} ({t('messages.peopleCount', { count: item.members })})
+                  {item.name} (
+                  {t('messages.peopleCount', { count: item.members })})
                   <button
                     type='button'
                     className='hover:text-status-destructive'
@@ -3242,7 +3251,7 @@ function PositionPicker({
   return (
     <div className='flex flex-col gap-2.5'>
       <div className='flex items-center justify-between gap-2'>
-        <div className='relative max-w-[240px] flex-1'>
+        <div className='relative max-w-60 flex-1'>
           <MaterialIcon
             name='search'
             size={15}
@@ -3280,7 +3289,7 @@ function PositionPicker({
                     }
                   />
                   <span className='min-w-0'>
-                    <span className='block truncate font-body-md-medium font-body-sm text-on-surface'>
+                    <span className='block truncate font-body-sm text-on-surface'>
                       {item.name}
                     </span>
                     <span className='block truncate font-code-sm text-[11px] text-foreground-muted-light'>
@@ -3342,16 +3351,10 @@ function PositionPicker({
 const composeFieldControlClass =
   'h-9 rounded-lg border-transparent bg-surface-subtle-light shadow-none outline-none focus-visible:border-transparent focus-visible:bg-surface-container-lowest focus-visible:ring-2 focus-visible:ring-secondary/30'
 
-function Field({
-  label,
-  children,
-}: {
-  label: string
-  children: ReactNode
-}) {
+function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className='flex flex-col gap-2'>
-      <span className='font-label-sm font-body-md-medium text-foreground-light'>
+      <span className='font-body-md-medium font-label-sm text-foreground-light'>
         {label}
       </span>
       {children}
@@ -3372,9 +3375,7 @@ function parseExcelSheet(buffer: ArrayBuffer): {
     { header: 1, defval: '', raw: false }
   ) as (string | number | boolean | null)[][]
   const normalized = matrix
-    .map((row) =>
-      row.map((cell) => (cell == null ? '' : String(cell).trim()))
-    )
+    .map((row) => row.map((cell) => (cell == null ? '' : String(cell).trim())))
     .filter((row) => row.some((cell) => cell.length > 0))
   if (!normalized.length) return { columns: ['列 1'], rows: [] }
   const header = normalized[0]!.map((cell, index) => cell || `列 ${index + 1}`)
@@ -3585,12 +3586,11 @@ function TableVisualEditor({
                   className='flex flex-col gap-1'
                 >
                   <span className='font-label-sm text-foreground-muted-light'>
-                    {columns[colIndex] ||
-                      t('messages.tableColPlaceholder')}
+                    {columns[colIndex] || t('messages.tableColPlaceholder')}
                   </span>
                   <Textarea
                     rows={2}
-                    className='min-h-[56px] resize-y'
+                    className='min-h-14 resize-y'
                     value={row[colIndex] ?? ''}
                     placeholder={t('messages.tableCellPlaceholder')}
                     onChange={(event) =>
@@ -3628,7 +3628,8 @@ function IconBtn({
       }}
       className={cn(
         'rounded p-1 text-foreground-muted-light hover:bg-surface-subtle-light',
-        danger && 'hover:bg-status-destructive-bg-light hover:text-status-destructive'
+        danger &&
+          'hover:bg-status-destructive-bg-light hover:text-status-destructive'
       )}
     >
       <MaterialIcon name={name} size={18} />

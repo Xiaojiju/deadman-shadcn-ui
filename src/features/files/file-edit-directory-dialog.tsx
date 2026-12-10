@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -87,14 +87,24 @@ export function FileEditDirectoryDialog({
   onUpdated: (updated: FileDirectory) => void
 }) {
   const { t } = useTranslation()
-  const [parentValue, setParentValue] = useState(ROOT_VALUE)
-  const [dirName, setDirName] = useState('')
-  const [remark, setRemark] = useState('')
-  const [policyMode, setPolicyMode] = useState<PolicyMode>('INHERIT')
-  const [accessLevel, setAccessLevel] = useState<AccessLevel>('L4')
-  const [departmentIds, setDepartmentIds] = useState<string[]>([])
-  const [roleIds, setRoleIds] = useState<string[]>([])
-  const [inheritWatermark, setInheritWatermark] = useState(true)
+  const [parentOverride, setParentValue] = useState<string>()
+  const [dirName, setDirName] = useState(directory?.dirName || '')
+  const [remark, setRemark] = useState(directory?.remark || '')
+  const [policyMode, setPolicyMode] = useState<PolicyMode>(
+    directory?.policyMode === 'CUSTOM' ? 'CUSTOM' : 'INHERIT'
+  )
+  const [accessLevel, setAccessLevel] = useState(() =>
+    normalizeAccessLevel(directory?.accessLevel)
+  )
+  const [departmentIds, setDepartmentIds] = useState(() =>
+    toIdList(directory?.allowedDepartmentIds)
+  )
+  const [roleIds, setRoleIds] = useState(() =>
+    toIdList(directory?.allowedRoleIds)
+  )
+  const [inheritWatermark, setInheritWatermark] = useState(
+    Boolean(directory?.inheritWatermark)
+  )
 
   const profile = useQuery({
     queryKey: ['profile', 'me'],
@@ -138,31 +148,15 @@ export function FileEditDirectoryDialog({
     ]
   }, [directories, blockedParentIds, t])
 
-  const selectedParent = parentOptions.find((item) => item.value === parentValue)
+  const preferredParent = parentOverride ?? String(directory?.parentId ?? '')
+  const selectedParent =
+    parentOptions.find((item) => item.value === preferredParent) ??
+    parentOptions[0]
+  const parentValue = selectedParent.value
   const inheritLevelLabel = levelDisplay(
     selectedParent?.effectiveLevel || 'L2',
     t
   )
-
-  useEffect(() => {
-    if (!open || !directory) return
-    const preferredParent =
-      directory.parentId != null &&
-      String(directory.parentId) !== '' &&
-      !blockedParentIds.has(String(directory.parentId))
-        ? String(directory.parentId)
-        : ROOT_VALUE
-    setParentValue(preferredParent)
-    setDirName(directory.dirName || '')
-    setRemark(directory.remark || '')
-    const mode =
-      directory.policyMode === 'CUSTOM' ? 'CUSTOM' : ('INHERIT' as PolicyMode)
-    setPolicyMode(mode)
-    setAccessLevel(normalizeAccessLevel(directory.accessLevel))
-    setDepartmentIds(toIdList(directory.allowedDepartmentIds))
-    setRoleIds(toIdList(directory.allowedRoleIds))
-    setInheritWatermark(Boolean(directory.inheritWatermark))
-  }, [open, directory, blockedParentIds])
 
   const updateMutation = useMutation({
     mutationFn: async () => {
@@ -179,10 +173,18 @@ export function FileEditDirectoryDialog({
       if (name.length > 64) {
         throw new Error(t('files.createFolderNameMax'))
       }
-      if (policyMode === 'CUSTOM' && accessLevel === 'L3' && departmentIds.length === 0) {
+      if (
+        policyMode === 'CUSTOM' &&
+        accessLevel === 'L3' &&
+        departmentIds.length === 0
+      ) {
         throw new Error(t('files.policyDeptRequired'))
       }
-      if (policyMode === 'CUSTOM' && accessLevel === 'L4' && roleIds.length === 0) {
+      if (
+        policyMode === 'CUSTOM' &&
+        accessLevel === 'L4' &&
+        roleIds.length === 0
+      ) {
         throw new Error(t('files.policyRoleRequired'))
       }
       const payload: UpdateFileDirectoryPayload = {
@@ -211,7 +213,7 @@ export function FileEditDirectoryDialog({
 
   return (
     <div
-      className='fixed inset-0 z-[60] flex items-center justify-center p-4'
+      className='fixed inset-0 z-60 flex items-center justify-center p-4'
       role='dialog'
       aria-modal='true'
       aria-labelledby='edit-folder-modal-title'
@@ -225,7 +227,7 @@ export function FileEditDirectoryDialog({
           if (!updateMutation.isPending) onClose()
         }}
       />
-      <div className='relative z-10 w-full max-w-[540px] overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-2xl'>
+      <div className='relative z-10 w-full max-w-135 overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-2xl'>
         <div className='flex items-start justify-between gap-4 border-b border-border px-6 py-4'>
           <div className='flex items-start gap-3'>
             <div className='flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary'>
@@ -363,14 +365,17 @@ export function FileEditDirectoryDialog({
                       <button
                         key={option.id}
                         type='button'
-                        disabled={policyMode !== 'CUSTOM' || updateMutation.isPending}
+                        disabled={
+                          policyMode !== 'CUSTOM' || updateMutation.isPending
+                        }
                         onClick={() => setAccessLevel(option.id)}
                         className={cn(
                           'rounded border px-2 py-1.5 text-center text-[11px] font-medium transition-colors',
                           active
                             ? 'border-primary/50 bg-primary/10 font-semibold text-primary'
                             : 'border-border bg-transparent text-muted-foreground hover:bg-muted/50',
-                          policyMode !== 'CUSTOM' && 'cursor-not-allowed opacity-60'
+                          policyMode !== 'CUSTOM' &&
+                            'cursor-not-allowed opacity-60'
                         )}
                       >
                         {t(option.labelKey)}

@@ -176,7 +176,9 @@ type PageQuery = {
   size?: number
 }
 
-function toQuery(params: Record<string, string | number | boolean | undefined>) {
+function toQuery(
+  params: Record<string, string | number | boolean | undefined>
+) {
   const search = new URLSearchParams()
   for (const [key, value] of Object.entries(params)) {
     if (value === undefined || value === '') continue
@@ -187,11 +189,13 @@ function toQuery(params: Record<string, string | number | boolean | undefined>) 
 }
 
 export const definitionsApi = {
-  page: (query: PageQuery & {
-    status?: string
-    keyword?: string
-    defKey?: string
-  } = {}) =>
+  page: (
+    query: PageQuery & {
+      status?: string
+      keyword?: string
+      defKey?: string
+    } = {}
+  ) =>
     request<ProcessPage<FlowDefinitionSummary>>(
       `/api/process/definitions${toQuery({
         current: query.current ?? 1,
@@ -202,7 +206,8 @@ export const definitionsApi = {
       })}`
     ),
   /** 列表页顶部统计：定义状态计数 + 在途实例汇总。 */
-  stats: () => request<ProcessDefinitionStats>('/api/process/definitions/stats'),
+  stats: () =>
+    request<ProcessDefinitionStats>('/api/process/definitions/stats'),
   /** 同定义键下全部版本（含草稿/已发布/已废弃）。 */
   versions: (defKey: string) =>
     request<FlowDefinitionSummary[]>(
@@ -229,9 +234,13 @@ export const definitionsApi = {
       'POST'
     ),
   publish: (id: string) =>
-    request<FlowDefinitionDetail>(`/api/process/definitions/${id}/publish`, 'POST'),
+    request<FlowDefinitionDetail>(
+      `/api/process/definitions/${id}/publish`,
+      'POST'
+    ),
   /** 删除未被实例引用的流程定义版本。 */
-  remove: (id: string) => request<void>(`/api/process/definitions/${id}`, 'DELETE'),
+  remove: (id: string) =>
+    request<void>(`/api/process/definitions/${id}`, 'DELETE'),
   /** 下线前统计该版本运行中实例。 */
   deprecationPreview: (id: string) =>
     request<DeprecationPreview>(`/api/process/definitions/${id}/deprecation`),
@@ -252,11 +261,13 @@ export const definitionsApi = {
 }
 
 export const instancesApi = {
-  page: (query: PageQuery & {
-    status?: string
-    mine?: boolean
-    keyword?: string
-  } = {}) =>
+  page: (
+    query: PageQuery & {
+      status?: string
+      mine?: boolean
+      keyword?: string
+    } = {}
+  ) =>
     request<ProcessPage<FlowInstanceSummary>>(
       `/api/process/instances${toQuery({
         current: query.current ?? 1,
@@ -283,15 +294,27 @@ export const tasksApi = {
       })}`
     ),
   complete: (id: string, input: CompleteTaskInput) =>
-    request<FlowInstanceDetail>(`/api/process/tasks/${id}/complete`, 'POST', input),
+    request<FlowInstanceDetail>(
+      `/api/process/tasks/${id}/complete`,
+      'POST',
+      input
+    ),
   transfer: (id: string, input: TransferTaskInput) =>
-    request<FlowInstanceDetail>(`/api/process/tasks/${id}/transfer`, 'POST', input),
+    request<FlowInstanceDetail>(
+      `/api/process/tasks/${id}/transfer`,
+      'POST',
+      input
+    ),
   cc: (id: string, input: CcTaskInput) =>
     request<FlowInstanceDetail>(`/api/process/tasks/${id}/cc`, 'POST', input),
   read: (id: string) =>
     request<FlowTask>(`/api/process/tasks/${id}/read`, 'POST'),
   addSign: (id: string, input: AddSignTaskInput) =>
-    request<FlowInstanceDetail>(`/api/process/tasks/${id}/add-sign`, 'POST', input),
+    request<FlowInstanceDetail>(
+      `/api/process/tasks/${id}/add-sign`,
+      'POST',
+      input
+    ),
 }
 
 export type ArchiveTimelineItem = {
@@ -418,11 +441,13 @@ export type FlowDefPublishLog = {
 }
 
 export const archivesApi = {
-  page: (query: PageQuery & {
-    status?: string
-    mine?: boolean
-    keyword?: string
-  } = {}) =>
+  page: (
+    query: PageQuery & {
+      status?: string
+      mine?: boolean
+      keyword?: string
+    } = {}
+  ) =>
     request<ProcessPage<FlowArchiveSummary>>(
       `/api/process/archives${toQuery({
         current: query.current ?? 1,
@@ -435,7 +460,9 @@ export const archivesApi = {
   get: (id: string) =>
     request<FlowArchiveDetail>(`/api/process/archives/${id}`),
   getByInstance: (instanceId: string) =>
-    request<FlowArchiveDetail>(`/api/process/archives/by-instance/${instanceId}`),
+    request<FlowArchiveDetail>(
+      `/api/process/archives/by-instance/${instanceId}`
+    ),
   rebuild: (instanceId: string) =>
     request<FlowArchiveDetail>(
       `/api/process/archives/rebuild/${instanceId}`,

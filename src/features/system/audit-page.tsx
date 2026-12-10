@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { useAuthority } from '@/api/authority'
 import { auditApi } from '@/api/audit'
+import { useAuthority } from '@/api/authority'
 import { cn, formatDateTime } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
@@ -123,7 +123,11 @@ export function AuditPage() {
       <SurfaceCard className='overflow-hidden shadow-sm'>
         {query.isPending ? (
           <div className='p-8'>
-            <EmptyPanel dense icon='hourglass_empty' title={t('common.loading')} />
+            <EmptyPanel
+              dense
+              icon='hourglass_empty'
+              title={t('common.loading')}
+            />
           </div>
         ) : records.length === 0 ? (
           <div className='p-8'>

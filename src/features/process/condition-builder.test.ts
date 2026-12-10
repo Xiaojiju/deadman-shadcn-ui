@@ -4,7 +4,7 @@ import {
   buildCompoundConditionExpr,
   parseConditionExpr,
   parseCompoundConditionExpr,
-} from '@/features/process/condition-builder'
+} from '@/features/process/condition-expression'
 
 const ROUND_TRIP = [
   "#form['amount'] > 1000",

@@ -1380,7 +1380,7 @@ function AccessPolicyDialog({
               </span>
             </span>
             <span className='shrink-0 font-code-sm text-[11px] text-foreground-muted-light'>
-              编码: {doc.docCode}　版本: {doc.version}
+              编码: {doc.docCode} 版本: {doc.version}
             </span>
           </div>
 

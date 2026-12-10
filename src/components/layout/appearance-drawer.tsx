@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Sheet } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
 import { MaterialIcon } from '@/components/business/material-icon'
-import { useAppearance } from '@/components/providers/appearance-provider'
+import { useAppearance } from '@/components/providers/appearance-context'
 
 export function AppearanceDrawer({
   open,
@@ -50,7 +50,7 @@ export function AppearanceDrawer({
     <Sheet
       open={open}
       onClose={onClose}
-      className='max-w-[420px]'
+      className='max-w-105'
       footer={
         <div className='space-y-2'>
           <div className='flex gap-2'>
@@ -85,7 +85,9 @@ export function AppearanceDrawer({
             <MaterialIcon name='palette' size={20} />
           </span>
           <div>
-            <h2 className='font-headline-sm text-on-surface'>{t('drawer.title')}</h2>
+            <h2 className='font-headline-sm text-on-surface'>
+              {t('drawer.title')}
+            </h2>
             <p className='font-label-sm text-foreground-muted-light'>
               {t('drawer.subtitle')}
             </p>
@@ -440,7 +442,7 @@ function DrawerPresetButton({
           {selected ? <Check className='h-3 w-3 text-white' /> : null}
         </span>
       )}
-      <span className='min-w-0 flex-1 truncate font-body-sm font-body-md-medium text-on-surface'>
+      <span className='min-w-0 flex-1 truncate font-body-sm text-on-surface'>
         {locale === 'en' ? preset.nameEn : preset.name}
       </span>
       {selected && multiSwatch ? (

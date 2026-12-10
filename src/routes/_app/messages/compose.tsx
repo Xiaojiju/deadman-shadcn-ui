@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { ComposePage } from '@/features/messages/compose-page'
+import { ComposeRoute } from '@/features/messages/compose-route-view'
 
 export const Route = createFileRoute('/_app/messages/compose')({
   validateSearch: (search: Record<string, unknown>): { draftId?: string } => ({
@@ -10,8 +10,3 @@ export const Route = createFileRoute('/_app/messages/compose')({
   }),
   component: ComposeRoute,
 })
-
-function ComposeRoute() {
-  const { draftId } = Route.useSearch()
-  return <ComposePage draftId={draftId} />
-}

@@ -70,7 +70,8 @@ function rowTitle(key: string, items: { label: string }[]) {
 }
 
 function rowIcon(code: string, group: PermissionGroup) {
-  const blob = `${code} ${group.code} ${group.label} ${group.icon ?? ''}`.toLowerCase()
+  const blob =
+    `${code} ${group.code} ${group.label} ${group.icon ?? ''}`.toLowerCase()
   if (/dashboard|overview|概览|看板/.test(blob)) return 'dashboard'
   if (/user|account|用户/.test(blob)) return 'group'
   if (/dept|org|部门|组织/.test(blob)) return 'account_tree'
@@ -168,18 +169,19 @@ export function RolesPage() {
   const dirty = Boolean(current && selected && !sameRole(current, selected))
   const profileDirty = Boolean(
     current &&
-      selected &&
-      (current.name !== selected.name ||
-        current.description !== selected.description ||
-        current.enabled !== selected.enabled)
+    selected &&
+    (current.name !== selected.name ||
+      current.description !== selected.description ||
+      current.enabled !== selected.enabled)
   )
   const permissionDirty = Boolean(
     current &&
-      selected &&
-      JSON.stringify(current.permissions ?? []) !==
-        JSON.stringify(selected.permissions ?? [])
+    selected &&
+    JSON.stringify(current.permissions ?? []) !==
+      JSON.stringify(selected.permissions ?? [])
   )
-  const groups = catalog.data ?? []
+  const { data: catalogGroups } = catalog
+  const groups = useMemo(() => catalogGroups ?? [], [catalogGroups])
   const allCodes = useMemo(() => catalogCodes(groups), [groups])
   const filtered = useMemo(() => {
     const q = keyword.trim().toLowerCase()
@@ -245,7 +247,10 @@ export function RolesPage() {
     <div className='flex flex-col'>
       <div className='mb-space-md flex flex-wrap items-center justify-between gap-space-sm border-b border-border-light/60 pt-space-md pb-space-md'>
         <div className='flex items-center gap-space-xs font-body-sm text-foreground-muted-light'>
-          <Link to='/overview' className='transition-colors hover:text-on-surface'>
+          <Link
+            to='/overview'
+            className='transition-colors hover:text-on-surface'
+          >
             {t('nav.workbench')}
           </Link>
           <span className='font-label-sm text-outline-variant'>/</span>
@@ -297,7 +302,9 @@ export function RolesPage() {
       {rolesSeeded.seeded ? (
         <div className='mb-space-md flex flex-wrap items-center gap-2 font-body-sm text-foreground-muted-light'>
           <DemoMark />
-          <span>当前角色列表来自本地演示种子（接口无数据或不可用时注入）。</span>
+          <span>
+            当前角色列表来自本地演示种子（接口无数据或不可用时注入）。
+          </span>
         </div>
       ) : null}
       <PageStatus
@@ -382,7 +389,11 @@ export function RolesPage() {
                         </span>
                         <Badge
                           tone={
-                            isSuper ? 'brand' : role.enabled ? 'success' : 'default'
+                            isSuper
+                              ? 'brand'
+                              : role.enabled
+                                ? 'success'
+                                : 'default'
                           }
                         >
                           {isSuper
@@ -455,7 +466,9 @@ export function RolesPage() {
                     </Button>
                     <Button
                       className='h-auto px-3.5 py-1.5 font-label-md'
-                      disabled={locked || !profileDirty || !nameOk || save.isPending}
+                      disabled={
+                        locked || !profileDirty || !nameOk || save.isPending
+                      }
                       isLoading={save.isPending && saveIntent === 'profile'}
                       onClick={() => publish('profile')}
                     >
@@ -643,6 +656,7 @@ export function RolesPage() {
       ) : null}
       {assignOpen && current ? (
         <RoleAssignUsersDialog
+          key={current.id}
           role={current}
           onClose={() => setAssignOpen(false)}
           onSaved={async () => {
@@ -696,10 +710,7 @@ function PermissionPicker({
 }) {
   const { t } = useTranslation()
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
-  const total = groups.reduce(
-    (sum, group) => sum + group.permissions.length,
-    0
-  )
+  const total = groups.reduce((sum, group) => sum + group.permissions.length, 0)
   const catalogList = groups.flatMap((group) =>
     group.permissions.map((item) => item.code)
   )
@@ -710,16 +721,13 @@ function PermissionPicker({
   const allOn =
     catalogList.length > 0 &&
     catalogList.every((code) => selected.includes(code))
-  const someOn =
-    !allOn && catalogList.some((code) => selected.includes(code))
+  const someOn = !allOn && catalogList.some((code) => selected.includes(code))
   const allCollapsed =
     groups.length > 0 && groups.every((group) => collapsed[group.code])
 
   function toggleCode(code: string, checked: boolean) {
     onChange(
-      checked
-        ? [...selected, code]
-        : selected.filter((item) => item !== code)
+      checked ? [...selected, code] : selected.filter((item) => item !== code)
     )
   }
 
@@ -740,7 +748,7 @@ function PermissionPicker({
             <h2 className='font-headline-sm text-on-surface'>
               {t('roles.permissions')}
             </h2>
-            <span className='rounded bg-secondary-fixed px-2 py-0.5 font-label-sm font-body-md-medium text-on-secondary-fixed'>
+            <span className='rounded bg-secondary-fixed px-2 py-0.5 font-body-md-medium font-label-sm text-on-secondary-fixed'>
               {t('roles.selected', {
                 selected: grantedCount,
                 total,
@@ -1160,8 +1168,7 @@ function seedQuickGroups(t: (key: string) => string): QuickGroup[] {
 }
 
 const STUDIO_DIALOG = {
-  className:
-    'max-w-[680px] border-0 bg-surface-container-lowest shadow-xl',
+  className: 'max-w-[680px] border-0 bg-surface-container-lowest shadow-xl',
   headerClassName: 'border-b-0 px-6 pt-6 pb-4',
   bodyClassName: 'min-h-0 flex-1 px-6 py-4',
   footerClassName:
@@ -1170,8 +1177,7 @@ const STUDIO_DIALOG = {
 
 const UNSAVED_DIALOG = {
   ...STUDIO_DIALOG,
-  className:
-    'max-w-[480px] border-0 bg-surface-container-lowest shadow-xl',
+  className: 'max-w-[480px] border-0 bg-surface-container-lowest shadow-xl',
 }
 
 function UnsavedRoleDialog({
@@ -1535,7 +1541,9 @@ function CreateRoleDialog({
         </div>
         <div className='flex items-center justify-between gap-3 rounded-lg bg-surface-container-lowest p-3 shadow-xs'>
           <div>
-            <div className='font-body-md-medium'>{t('roles.initialStatus')}</div>
+            <div className='font-body-md-medium'>
+              {t('roles.initialStatus')}
+            </div>
             <p className='font-body-sm text-foreground-muted-light'>
               {t('roles.initialStatusHint')}
             </p>

@@ -1,13 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { Department } from '@/types/system'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useAuthority } from '@/api/authority'
-import {
-  filesApi,
-  type FileDirectory,
-  type FileMetadata,
-} from '@/api/files'
+import { filesApi, type FileDirectory, type FileMetadata } from '@/api/files'
 import { departmentsApi, rolesApi, usersApi } from '@/api/system'
 import { type DemoFile } from '@/lib/demo-seed'
 import { cn, formatDateTime } from '@/lib/utils'
@@ -23,6 +20,7 @@ import {
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { AppPagination } from '@/components/business/app-pagination'
+import { DepartmentMultiPicker } from '@/components/business/department-multi-picker'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
@@ -35,17 +33,15 @@ import {
   TableTd,
   TableTh,
 } from '@/components/business/scroll-table'
-import { DepartmentMultiPicker } from '@/components/business/department-multi-picker'
 import { SurfaceCard } from '@/components/business/surface-card'
 import { FileCreateDirectoryDialog } from '@/features/files/file-create-directory-dialog'
-import { FileEditDirectoryDialog } from '@/features/files/file-edit-directory-dialog'
-import { FileDeleteDirectoryDialog } from '@/features/files/file-delete-directory-dialog'
 import { FileDeleteDialog } from '@/features/files/file-delete-dialog'
+import { FileDeleteDirectoryDialog } from '@/features/files/file-delete-directory-dialog'
 import { FileDirectoryTree } from '@/features/files/file-directory-tree'
+import { FileEditDirectoryDialog } from '@/features/files/file-edit-directory-dialog'
 import { FilePolicyScopePicker } from '@/features/files/file-policy-scope-picker'
-import type { Department } from '@/types/system'
-import { canPreviewFilename } from '@/features/files/file-preview-kind'
 import { FilePreviewDialog } from '@/features/files/file-preview-dialog'
+import { canPreviewFilename } from '@/features/files/file-preview-kind'
 import { FileUploadDialog } from '@/features/files/file-upload-dialog'
 
 type Level = DemoFile['level']
@@ -97,14 +93,19 @@ function formatBytes(value?: number | null) {
   if (value == null || Number.isNaN(value)) return '—'
   if (value < 1024) return `${value} B`
   if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`
-  if (value < 1024 * 1024 * 1024) return `${(value / (1024 * 1024)).toFixed(1)} MB`
+  if (value < 1024 * 1024 * 1024)
+    return `${(value / (1024 * 1024)).toFixed(1)} MB`
   return `${(value / (1024 * 1024 * 1024)).toFixed(1)} GB`
 }
 
 function extOf(name: string, contentType?: string | null): DemoFile['ext'] {
   const lower = name.toLowerCase()
   if (lower.endsWith('.pdf') || contentType?.includes('pdf')) return 'pdf'
-  if (lower.endsWith('.docx') || lower.endsWith('.doc') || contentType?.includes('word')) {
+  if (
+    lower.endsWith('.docx') ||
+    lower.endsWith('.doc') ||
+    contentType?.includes('word')
+  ) {
     return 'docx'
   }
   if (
@@ -554,7 +555,9 @@ export function FilesPage() {
     setDraft({
       level,
       watermark:
-        directory != null ? Boolean(directory.inheritWatermark) : baseline.watermark,
+        directory != null
+          ? Boolean(directory.inheritWatermark)
+          : baseline.watermark,
       departmentIds: [],
       roleIds: [],
     })
@@ -591,14 +594,21 @@ export function FilesPage() {
   })
 
   const savePolicyMutation = useMutation({
-    mutationFn: (payload: { id: string; policy: Policy; bizType?: string | null }) => {
+    mutationFn: (payload: {
+      id: string
+      policy: Policy
+      bizType?: string | null
+    }) => {
       if (
         payload.policy.level === 'L3' &&
         payload.policy.departmentIds.length === 0
       ) {
         throw new Error(t('files.policyDeptRequired'))
       }
-      if (payload.policy.level === 'L4' && payload.policy.roleIds.length === 0) {
+      if (
+        payload.policy.level === 'L4' &&
+        payload.policy.roleIds.length === 0
+      ) {
         throw new Error(t('files.policyRoleRequired'))
       }
       const directory = (directoriesQuery.data ?? []).find(
@@ -707,38 +717,48 @@ export function FilesPage() {
         }}
       />
 
-      <FileCreateDirectoryDialog
-        open={createFolderOpen}
-        directories={directoriesQuery.data ?? []}
-        defaultParentId={selectedDirectoryId}
-        onClose={() => setCreateFolderOpen(false)}
-        onCreated={(created) => {
-          void queryClient.invalidateQueries({ queryKey: ['files'] })
-          setBizType(created.dirCode)
-          setSelectedDirectoryId(String(created.id))
-          setPage(1)
-        }}
-      />
+      {createFolderOpen ? (
+        <FileCreateDirectoryDialog
+          open
+          directories={directoriesQuery.data ?? []}
+          defaultParentId={selectedDirectoryId}
+          onClose={() => setCreateFolderOpen(false)}
+          onCreated={(created) => {
+            void queryClient.invalidateQueries({ queryKey: ['files'] })
+            setBizType(created.dirCode)
+            setSelectedDirectoryId(String(created.id))
+            setPage(1)
+          }}
+        />
+      ) : null}
 
-      <FileEditDirectoryDialog
-        open={Boolean(editFolderTarget)}
-        directory={editFolderTarget}
-        directories={directoriesQuery.data ?? []}
-        onClose={() => setEditFolderTarget(undefined)}
-        onUpdated={(updated) => {
-          void queryClient.invalidateQueries({ queryKey: ['files'] })
-          setBizType(updated.dirCode)
-          setSelectedDirectoryId(String(updated.id))
-        }}
-      />
+      {editFolderTarget ? (
+        <FileEditDirectoryDialog
+          key={editFolderTarget.id}
+          open
+          directory={editFolderTarget}
+          directories={directoriesQuery.data ?? []}
+          onClose={() => setEditFolderTarget(undefined)}
+          onUpdated={(updated) => {
+            void queryClient.invalidateQueries({ queryKey: ['files'] })
+            setBizType(updated.dirCode)
+            setSelectedDirectoryId(String(updated.id))
+          }}
+        />
+      ) : null}
 
       {deleteFolderTarget ? (
         <FileDeleteDirectoryDialog
+          key={JSON.stringify([
+            deleteFolderTarget.id,
+            deleteFolderTarget.dirName,
+          ])}
           directory={deleteFolderTarget}
           directories={directoriesQuery.data ?? []}
           pending={deleteFolderMutation.isPending}
           onClose={() => {
-            if (!deleteFolderMutation.isPending) setDeleteFolderTarget(undefined)
+            if (!deleteFolderMutation.isPending)
+              setDeleteFolderTarget(undefined)
           }}
           onConfirm={() =>
             deleteFolderMutation.mutate(String(deleteFolderTarget.id))
@@ -856,7 +876,9 @@ export function FilesPage() {
             </div>
             <p className='mt-space-sm flex items-center gap-1 font-label-sm text-foreground-muted-light'>
               <MaterialIcon name='shield_lock' size={16} />
-              <span className='font-medium'>{t('files.auditsUnavailable')}</span>
+              <span className='font-medium'>
+                {t('files.auditsUnavailable')}
+              </span>
             </p>
           </div>
         </SurfaceCard>
@@ -865,7 +887,7 @@ export function FilesPage() {
       <SurfaceCard className='flex flex-col gap-space-md border border-border-light/80 p-space-md'>
         <div className='flex flex-col items-stretch justify-between gap-space-md lg:flex-row lg:items-center'>
           <div className='flex flex-1 flex-wrap items-center gap-space-sm'>
-            <div className='relative max-w-md min-w-[220px] flex-1'>
+            <div className='relative max-w-md min-w-55 flex-1'>
               <MaterialIcon
                 name='search'
                 size={18}
@@ -903,22 +925,22 @@ export function FilesPage() {
                 <SelectGroup>
                   {EXT_OPTIONS.map((option) => (
                     <SelectItem key={option.id} value={option.id}>
-                      {option.id === 'all' ? t('files.allFormats') : option.label}
+                      {option.id === 'all'
+                        ? t('files.allFormats')
+                        : option.label}
                     </SelectItem>
                   ))}
                 </SelectGroup>
               </SelectContent>
             </Select>
-            <div className='inline-flex h-9 max-w-[280px] items-center gap-1.5 rounded-lg border border-border-light bg-surface-container-lowest px-3 font-body-sm text-on-surface'>
+            <div className='inline-flex h-9 max-w-70 items-center gap-1.5 rounded-lg border border-border-light bg-surface-container-lowest px-3 font-body-sm text-on-surface'>
               <MaterialIcon
                 name='account_tree'
                 size={16}
                 className='text-foreground-muted-light'
               />
               <span className='truncate'>
-                {bizType
-                  ? `/${bizType}`
-                  : t('files.root')}
+                {bizType ? `/${bizType}` : t('files.root')}
               </span>
             </div>
           </div>
@@ -955,7 +977,9 @@ export function FilesPage() {
               label={t('common.refresh')}
               spinning={refreshSpin || listQuery.isFetching}
               onClick={() => {
-                void refreshAll().then(() => toast.success(t('files.refreshed')))
+                void refreshAll().then(() =>
+                  toast.success(t('files.refreshed'))
+                )
               }}
             />
           </div>
@@ -1120,7 +1144,7 @@ export function FilesPage() {
                             </span>
                           </div>
                         </TableTd>
-                        <TableTd className='hidden max-w-[160px] truncate font-code-sm text-foreground-muted-light md:table-cell'>
+                        <TableTd className='hidden max-w-40 truncate font-code-sm text-foreground-muted-light md:table-cell'>
                           {file.path}
                         </TableTd>
                         <TableTd className='text-right font-code-sm'>
@@ -1211,7 +1235,7 @@ export function FilesPage() {
                                 <MaterialIcon name='delete' size={18} />
                               </button>
                             ) : null}
-                            </div>
+                          </div>
                         </StickyActionTd>
                       </tr>
                     )
@@ -1309,9 +1333,7 @@ export function FilesPage() {
             pageSizeOptions={[10, 20, 50, 100]}
             summary={
               <span className='flex flex-wrap items-center gap-space-sm'>
-                <span>
-                  {t('files.assetCount', { count: totalRecords })}
-                </span>
+                <span>{t('files.assetCount', { count: totalRecords })}</span>
                 <span className='font-medium text-secondary'>
                   {t('files.selectedCount', { count: checked.length })}
                 </span>
@@ -1322,6 +1344,7 @@ export function FilesPage() {
 
         {policyOpen && selected && canPolicyUpdate ? (
           <PolicyPanel
+            key={JSON.stringify([selected.id, selected.policy.level])}
             file={selected}
             draft={draft}
             pending={savePolicyMutation.isPending}
@@ -1370,7 +1393,9 @@ function absolutizePublicUrl(url: string) {
   }
   if (typeof window === 'undefined') return trimmed
   const origin = window.location.origin
-  return trimmed.startsWith('/') ? `${origin}${trimmed}` : `${origin}/${trimmed}`
+  return trimmed.startsWith('/')
+    ? `${origin}${trimmed}`
+    : `${origin}/${trimmed}`
 }
 
 function PolicyPanel({
@@ -1405,10 +1430,6 @@ function PolicyPanel({
   const savedIsL1 = file.policy.level === 'L1'
   const draftIsL1 = draft.level === 'L1'
   const [publicUrl, setPublicUrl] = useState('')
-
-  useEffect(() => {
-    setPublicUrl('')
-  }, [file.id, file.policy.level])
 
   const publicLinkMutation = useMutation({
     mutationFn: async () => {
@@ -1459,12 +1480,14 @@ function PolicyPanel({
   }
 
   return (
-    <SurfaceCard className='flex w-full shrink-0 flex-col overflow-hidden border border-border-light/90 shadow-md xl:sticky xl:top-20 xl:max-h-[calc(100vh-6.5rem)] xl:w-[460px]'>
+    <SurfaceCard className='flex w-full shrink-0 flex-col overflow-hidden border border-border-light/90 shadow-md xl:sticky xl:top-20 xl:max-h-[calc(100vh-6.5rem)] xl:w-115'>
       <div className='flex items-start justify-between border-b border-border-light bg-surface-subtle-light/40 p-space-md'>
         <div>
           <div className='flex items-center gap-space-xs'>
             <span className='size-2 animate-pulse rounded-full bg-status-success' />
-            <h2 className='font-headline-sm text-on-surface'>{t('files.policy')}</h2>
+            <h2 className='font-headline-sm text-on-surface'>
+              {t('files.policy')}
+            </h2>
           </div>
           <p className='mt-0.5 font-label-sm text-foreground-muted-light'>
             {t('files.policyHint')}
@@ -1534,7 +1557,8 @@ function PolicyPanel({
                       : 'cursor-pointer',
                     active
                       ? 'border-2 border-secondary bg-surface-container-low/60'
-                      : !belowFloor && 'border-border-light hover:bg-surface-subtle-light',
+                      : !belowFloor &&
+                          'border-border-light hover:bg-surface-subtle-light',
                     !active && belowFloor && 'border-border-light'
                   )}
                 >
@@ -1552,7 +1576,9 @@ function PolicyPanel({
                         <span
                           className={cn(
                             'font-body-md-medium',
-                            active ? 'font-semibold text-secondary' : 'text-on-surface'
+                            active
+                              ? 'font-semibold text-secondary'
+                              : 'text-on-surface'
                           )}
                         >
                           {item.title}

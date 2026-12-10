@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -181,7 +181,7 @@ export function FileUploadDialog({
   const inputRef = useRef<HTMLInputElement>(null)
   const [queue, setQueue] = useState<QueueItem[]>([])
   const [directory, setDirectory] = useState<string>(DIRECTORY_OPTIONS[0].value)
-  const [level, setLevel] = useState<AccessLevel>('L3')
+  const [requestedLevel, setLevel] = useState<AccessLevel>('L3')
   const [watermark, setWatermark] = useState(true)
   const [virusScan, setVirusScan] = useState(true)
   const [dragging, setDragging] = useState(false)
@@ -213,18 +213,22 @@ export function FileUploadDialog({
     enabled: open,
   })
 
-  const directoryFloor = useMemo(() => {
-    const match = (directoriesQuery.data ?? []).find(
-      (item) => item.dirCode === directory
-    )
+  function getDirectoryFloor(code: string) {
+    const match = directoriesQuery.data?.find((item) => item.dirCode === code)
     return normalizeLevel(match?.effectiveLevel || match?.accessLevel || 'L2')
-  }, [directoriesQuery.data, directory])
+  }
 
-  useEffect(() => {
-    if (levelRank(level) < levelRank(directoryFloor)) {
-      setLevel(directoryFloor)
-    }
-  }, [directoryFloor, level])
+  const directoryFloor = getDirectoryFloor(directory)
+  const level =
+    levelRank(requestedLevel) < levelRank(directoryFloor)
+      ? directoryFloor
+      : requestedLevel
+
+  function changeDirectory(next: string) {
+    const floor = getDirectoryFloor(next)
+    setDirectory(next)
+    setLevel(levelRank(level) < levelRank(floor) ? floor : level)
+  }
 
   const operatorRole = profile.data?.roleCodes?.[0] || 'OPERATOR'
   const totalBytes = useMemo(
@@ -384,7 +388,7 @@ export function FileUploadDialog({
 
   return (
     <div
-      className='fixed inset-0 z-[60] flex items-center justify-center p-4'
+      className='fixed inset-0 z-60 flex items-center justify-center p-4'
       role='dialog'
       aria-modal='true'
       aria-labelledby='upload-modal-title'
@@ -397,7 +401,7 @@ export function FileUploadDialog({
           if (!uploading) resetAndClose()
         }}
       />
-      <div className='relative z-10 flex max-h-[90vh] w-full max-w-[600px] flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-xl'>
+      <div className='relative z-10 flex max-h-[90vh] w-full max-w-150 flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-xl'>
         <div className='flex shrink-0 items-start justify-between border-b border-border px-space-md py-3.5'>
           <div className='flex items-start gap-2.5'>
             <div className='mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary'>
@@ -480,9 +484,7 @@ export function FileUploadDialog({
           {queue.length > 0 ? (
             <div className='flex flex-col gap-2'>
               <div className='flex items-center justify-between font-label-sm text-muted-foreground'>
-                <span>
-                  {t('files.uploadQueue', { count: queue.length })}
-                </span>
+                <span>{t('files.uploadQueue', { count: queue.length })}</span>
                 <span className='font-code-sm text-[11px]'>
                   {t('files.uploadTotalSize', {
                     size: formatBytes(totalBytes),
@@ -585,7 +587,7 @@ export function FileUploadDialog({
             </label>
             <Select
               value={directory}
-              onValueChange={setDirectory}
+              onValueChange={changeDirectory}
               disabled={uploading}
             >
               <SelectTrigger className='h-9 w-full rounded-lg border-input bg-transparent font-body-sm shadow-none'>
@@ -613,7 +615,8 @@ export function FileUploadDialog({
             <div className='grid grid-cols-1 gap-2 sm:grid-cols-2'>
               {ACCESS_OPTIONS.map((option) => {
                 const active = level === option.id
-                const belowFloor = levelRank(option.id) < levelRank(directoryFloor)
+                const belowFloor =
+                  levelRank(option.id) < levelRank(directoryFloor)
                 return (
                   <label
                     key={option.id}
@@ -738,9 +741,7 @@ export function FileUploadDialog({
               size={15}
               className='text-primary'
             />
-            <span>
-              {t('files.uploadAudit', { role: operatorRole })}
-            </span>
+            <span>{t('files.uploadAudit', { role: operatorRole })}</span>
           </div>
           <div className='flex items-center gap-space-sm self-end sm:self-auto'>
             <Button

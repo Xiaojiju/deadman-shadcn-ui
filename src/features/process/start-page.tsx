@@ -1,21 +1,19 @@
 import { useMemo, useState } from 'react'
-import { Link } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { useAuthority } from '@/api/authority'
-import {
-  definitionsApi,
-  type FlowDefinitionSummary,
-} from '@/api/process'
+import { definitionsApi, type FlowDefinitionSummary } from '@/api/process'
 import { cn } from '@/lib/utils'
-import { StartApplyDialog } from '@/features/process/start-apply-dialog'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button-variants'
 import { Input } from '@/components/ui/input'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
 import { Forbidden, PageStatus } from '@/components/business/page-state'
 import { RefreshButton } from '@/components/business/refresh-button'
+import { StartApplyDialog } from '@/features/process/start-apply-dialog'
 
 /** 后端 PageParam 单页上限 100，分页拉齐全部已发布定义。 */
 const PAGE_SIZE = 100
@@ -64,7 +62,8 @@ export function ProcessStartPage() {
     enabled: canOpen('/process/start'),
   })
 
-  const records = listQuery.data ?? []
+  const { data } = listQuery
+  const records = useMemo(() => data ?? [], [data])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -74,7 +73,8 @@ export function ProcessStartPage() {
         if (cat !== category) return false
       }
       if (!q) return true
-      const hay = `${row.title} ${row.defKey} ${row.category ?? ''}`.toLowerCase()
+      const hay =
+        `${row.title} ${row.defKey} ${row.category ?? ''}`.toLowerCase()
       return hay.includes(q)
     })
   }, [records, query, category])
@@ -108,9 +108,7 @@ export function ProcessStartPage() {
   }, [filtered])
 
   function categoryLabel(key: string) {
-    return key === '__uncategorized__'
-      ? t('process.startUncategorized')
-      : key
+    return key === '__uncategorized__' ? t('process.startUncategorized') : key
   }
 
   if (authPending) return <PageStatus loading />
@@ -215,7 +213,7 @@ export function ProcessStartPage() {
                 <h2 className='font-label-md font-semibold text-on-surface'>
                   {categoryLabel(key)}
                 </h2>
-                <span className='rounded-full bg-surface-subtle-light px-1.5 py-0.5 text-[11px] font-label-sm text-foreground-muted-light'>
+                <span className='rounded-full bg-surface-subtle-light px-1.5 py-0.5 font-label-sm text-[11px] text-foreground-muted-light'>
                   {rows.length}
                 </span>
               </div>
@@ -234,11 +232,14 @@ export function ProcessStartPage() {
         </div>
       )}
 
-      <StartApplyDialog
-        open={Boolean(selected)}
-        summary={selected}
-        onClose={() => setSelected(null)}
-      />
+      {selected ? (
+        <StartApplyDialog
+          key={selected.id}
+          open
+          summary={selected}
+          onClose={() => setSelected(null)}
+        />
+      ) : null}
     </div>
   )
 }
@@ -259,14 +260,16 @@ function CategoryTab({
       type='button'
       onClick={onClick}
       className={cn(
-        'whitespace-nowrap rounded-full px-3.5 py-1.5 font-label-md transition-all',
+        'rounded-full px-3.5 py-1.5 font-label-md whitespace-nowrap transition-all',
         active
           ? 'bg-primary text-on-primary'
           : 'text-foreground-muted-light hover:bg-surface-subtle-light hover:text-foreground-light'
       )}
     >
       {label}
-      <span className={cn('ml-1 text-[12px]', active ? 'opacity-80' : 'opacity-70')}>
+      <span
+        className={cn('ml-1 text-[12px]', active ? 'opacity-80' : 'opacity-70')}
+      >
         {count}
       </span>
     </button>
@@ -298,7 +301,7 @@ function ProcessCard({
           >
             <MaterialIcon name={glyph} size={18} />
           </div>
-          <span className='rounded-full bg-status-success-bg-light px-1.5 py-0.5 text-[10px] font-label-sm text-status-success'>
+          <span className='rounded-full bg-status-success-bg-light px-1.5 py-0.5 font-label-sm text-[10px] text-status-success'>
             {t('process.startPublished')}
           </span>
         </div>

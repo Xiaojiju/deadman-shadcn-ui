@@ -45,10 +45,16 @@ export function KnowledgeEditorPage() {
     setNote('本地有未保存修改 · 未写入服务器')
   }
 
-  function apply(mutator: (value: string, start: number, end: number) => {
-    next: string
-    cursor: number
-  }) {
+  function apply(
+    mutator: (
+      value: string,
+      start: number,
+      end: number
+    ) => {
+      next: string
+      cursor: number
+    }
+  ) {
     const el = textareaRef.current
     const start = el?.selectionStart ?? source.length
     const end = el?.selectionEnd ?? source.length
@@ -84,14 +90,21 @@ export function KnowledgeEditorPage() {
             {note}
           </span>
           <DemoMark />
-          <Button variant='outline' size='sm' disabled title={t('common.unsupported')}>
+          <Button
+            variant='outline'
+            size='sm'
+            disabled
+            title={t('common.unsupported')}
+          >
             <MaterialIcon name='history' size={16} />
             历史版本
           </Button>
           <Button
             variant='outline'
             size='sm'
-            onClick={() => setNote(`草稿已保存在本地演示 ${clock()} · 未写入服务器`)}
+            onClick={() =>
+              setNote(`草稿已保存在本地演示 ${clock()} · 未写入服务器`)
+            }
           >
             <MaterialIcon name='save' size={16} />
             存为草稿
@@ -99,7 +112,9 @@ export function KnowledgeEditorPage() {
           <Button
             size='sm'
             onClick={() =>
-              setNote('送审动作仅在本地演示中记录，未调用审批接口，无审核结果。')
+              setNote(
+                '送审动作仅在本地演示中记录，未调用审批接口，无审核结果。'
+              )
             }
           >
             <MaterialIcon name='send' size={16} />
@@ -139,7 +154,9 @@ export function KnowledgeEditorPage() {
               <span className='inline-flex items-center gap-1'>
                 <MaterialIcon name='person' size={15} />
                 维护人：
-                <strong className='font-medium text-on-surface'>张三 · 基础架构组</strong>
+                <strong className='font-medium text-on-surface'>
+                  张三 · 基础架构组
+                </strong>
               </span>
               <span className='inline-flex items-center gap-1'>
                 <MaterialIcon name='description' size={15} />
@@ -226,8 +243,13 @@ export function KnowledgeEditorPage() {
                           ? 'bg-secondary-fixed text-on-secondary-fixed'
                           : 'text-on-surface-variant hover:bg-surface-container-low'
                       )}
-                      style={{ paddingLeft: `${(item.level - 1) * 10 + 8}px`, paddingRight: 8 }}
-                      onClick={() => jumpToLine(textareaRef.current, source, item.line)}
+                      style={{
+                        paddingLeft: `${(item.level - 1) * 10 + 8}px`,
+                        paddingRight: 8,
+                      }}
+                      onClick={() =>
+                        jumpToLine(textareaRef.current, source, item.line)
+                      }
                     >
                       <span className='truncate'>{item.title}</span>
                       <span className='shrink-0 font-code-sm text-[10px] opacity-70'>
@@ -255,7 +277,7 @@ export function KnowledgeEditorPage() {
                 )
               }}
             >
-              <SelectTrigger className='h-8 w-[132px] border-0 bg-transparent shadow-none'>
+              <SelectTrigger className='h-8 w-33 border-0 bg-transparent shadow-none'>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -267,60 +289,82 @@ export function KnowledgeEditorPage() {
             <ToolButton
               name='format_bold'
               label='加粗'
-              onClick={() => apply((value, start, end) => wrap(value, start, end, '**', '**'))}
+              onClick={() =>
+                apply((value, start, end) =>
+                  wrap(value, start, end, '**', '**')
+                )
+              }
             />
             <ToolButton
               name='format_italic'
               label='斜体'
-              onClick={() => apply((value, start, end) => wrap(value, start, end, '*', '*'))}
+              onClick={() =>
+                apply((value, start, end) => wrap(value, start, end, '*', '*'))
+              }
             />
             <ToolButton
               name='link'
               label='链接'
               onClick={() =>
-                apply((value, start, end) => wrap(value, start, end, '[', '](https://)'))
+                apply((value, start, end) =>
+                  wrap(value, start, end, '[', '](https://)')
+                )
               }
             />
             <ToolButton
               name='code'
               label='行内代码'
-              onClick={() => apply((value, start, end) => wrap(value, start, end, '`', '`'))}
+              onClick={() =>
+                apply((value, start, end) => wrap(value, start, end, '`', '`'))
+              }
             />
             <ToolButton
               name='format_list_bulleted'
               label='无序列表'
-              onClick={() => apply((value, start, end) => prefixLines(value, start, end, '- '))}
+              onClick={() =>
+                apply((value, start, end) =>
+                  prefixLines(value, start, end, '- ')
+                )
+              }
             />
             <ToolButton
               name='format_list_numbered'
               label='有序列表'
               onClick={() =>
-                apply((value, start, end) => prefixLines(value, start, end, '1. '))
+                apply((value, start, end) =>
+                  prefixLines(value, start, end, '1. ')
+                )
               }
             />
             <ToolButton
               name='format_quote'
               label='引用'
-              onClick={() => apply((value, start, end) => prefixLines(value, start, end, '> '))}
+              onClick={() =>
+                apply((value, start, end) =>
+                  prefixLines(value, start, end, '> ')
+                )
+              }
             />
             <ToolButton
               name='table_chart'
               label='表格'
-              onClick={() => apply((value, start, end) => insertTable(value, start, end))}
+              onClick={() =>
+                apply((value, start, end) => insertTable(value, start, end))
+              }
             />
             <ToolButton
               name='image'
               label='图片占位'
               onClick={() =>
-                apply((value, start, end) => insertSnippet(value, start, end, '\n![示意图](本地演示)\n'))
+                apply((value, start, end) =>
+                  insertSnippet(value, start, end, '\n![示意图](本地演示)\n')
+                )
               }
             />
             <button
               type='button'
               className='ml-auto inline-flex items-center gap-1 rounded-lg px-2 py-1 font-label-sm text-secondary hover:bg-secondary-fixed/40'
-              onClick={() =>
-                setNote('AI 规范润色只在本地标记，未调用模型。')
-              }
+              onClick={() => setNote('AI 规范润色只在本地标记，未调用模型。')}
             >
               <MaterialIcon name='auto_awesome' size={16} />
               AI 规范润色助手
@@ -350,7 +394,7 @@ export function KnowledgeEditorPage() {
                   value={source}
                   onChange={(event) => write(event.target.value)}
                   onSelect={(event) => syncCursor(event.currentTarget)}
-                  className='min-h-[520px] w-full resize-y bg-transparent p-space-md font-body-sm leading-7 outline-none'
+                  className='min-h-130 w-full resize-y bg-transparent p-space-md font-body-sm leading-7 outline-none'
                 />
               </section>
             )}
@@ -367,10 +411,14 @@ export function KnowledgeEditorPage() {
                   <article
                     className='space-y-3 font-body-sm [&_h1]:font-headline-lg [&_h2]:font-headline-sm [&_h3]:font-body-md-medium [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:leading-relaxed [&_ul]:list-disc [&_ul]:pl-5'
                     onClick={(event) => {
-                      const button = (event.target as HTMLElement).closest('button[data-copy]')
+                      const button = (event.target as HTMLElement).closest(
+                        'button[data-copy]'
+                      )
                       const payload = button?.getAttribute('data-copy')
                       if (!payload) return
-                      void navigator.clipboard?.writeText(decodeURIComponent(payload))
+                      void navigator.clipboard?.writeText(
+                        decodeURIComponent(payload)
+                      )
                       setNote('代码块已复制到剪贴板 · 仍是本地演示文稿')
                     }}
                     dangerouslySetInnerHTML={{ __html: html }}
@@ -445,7 +493,7 @@ function SourcePane({
       <div className='grid grid-cols-[2.75rem_minmax(0,1fr)]'>
         <div
           aria-hidden
-          className='select-none border-r border-border-light/70 bg-surface-subtle-light/50 py-3 pr-2 text-right font-mono text-[13px] leading-6 text-foreground-muted-light'
+          className='border-r border-border-light/70 bg-surface-subtle-light/50 py-3 pr-2 text-right font-mono text-[13px] leading-6 text-foreground-muted-light select-none'
         >
           {lines.map((_, index) => (
             <div key={index}>{String(index + 1).padStart(2, '0')}</div>
@@ -459,7 +507,7 @@ function SourcePane({
           onSelect={(event) => onSelect(event.currentTarget)}
           onKeyUp={(event) => onSelect(event.currentTarget)}
           onClick={(event) => onSelect(event.currentTarget)}
-          className='min-h-[520px] w-full resize-y bg-transparent px-3 py-3 font-mono text-[13px] leading-6 outline-none'
+          className='min-h-130 w-full resize-y bg-transparent px-3 py-3 font-mono text-[13px] leading-6 outline-none'
         />
       </div>
     </section>
@@ -536,11 +584,20 @@ function wrap(
   after: string
 ) {
   const selected = value.slice(start, end) || '文本'
-  const next = value.slice(0, start) + before + selected + after + value.slice(end)
-  return { next, cursor: start + before.length + selected.length + after.length }
+  const next =
+    value.slice(0, start) + before + selected + after + value.slice(end)
+  return {
+    next,
+    cursor: start + before.length + selected.length + after.length,
+  }
 }
 
-function applyHeading(value: string, start: number, end: number, level: number) {
+function applyHeading(
+  value: string,
+  start: number,
+  end: number,
+  level: number
+) {
   const lineStart = value.lastIndexOf('\n', start - 1) + 1
   const lineEndIndex = value.indexOf('\n', end)
   const lineEnd = lineEndIndex === -1 ? value.length : lineEndIndex
@@ -550,7 +607,12 @@ function applyHeading(value: string, start: number, end: number, level: number) 
   return { next, cursor: lineStart + headingText.length }
 }
 
-function prefixLines(value: string, start: number, end: number, prefix: string) {
+function prefixLines(
+  value: string,
+  start: number,
+  end: number,
+  prefix: string
+) {
   const lineStart = value.lastIndexOf('\n', start - 1) + 1
   const block = value.slice(lineStart, end)
   const replaced = block
@@ -570,7 +632,12 @@ function insertTable(value: string, start: number, end: number) {
   )
 }
 
-function insertSnippet(value: string, start: number, end: number, snippet: string) {
+function insertSnippet(
+  value: string,
+  start: number,
+  end: number,
+  snippet: string
+) {
   const next = value.slice(0, start) + snippet + value.slice(end)
   return { next, cursor: start + snippet.length }
 }
@@ -586,7 +653,11 @@ function outlineFrom(source: string) {
   return items
 }
 
-function jumpToLine(el: HTMLTextAreaElement | null, source: string, line: number) {
+function jumpToLine(
+  el: HTMLTextAreaElement | null,
+  source: string,
+  line: number
+) {
   if (!el) return
   const lines = source.split('\n')
   let offset = 0
@@ -706,13 +777,19 @@ function renderTable(rows: string[]) {
   const head = cells(filtered[0])
   const data = filtered.slice(1).map(cells)
   return `<table class="w-full"><thead><tr>${head.map((cell) => `<th class="border border-border-light px-2 py-1">${inline(cell)}</th>`).join('')}</tr></thead><tbody>${data
-    .map((row) => `<tr>${row.map((cell) => `<td class="border border-border-light px-2 py-1">${inline(cell)}</td>`).join('')}</tr>`)
+    .map(
+      (row) =>
+        `<tr>${row.map((cell) => `<td class="border border-border-light px-2 py-1">${inline(cell)}</td>`).join('')}</tr>`
+    )
     .join('')}</tbody></table>`
 }
 
 function inline(value: string) {
   let text = escapeHtml(value)
-  text = text.replace(/`([^`]+)`/g, '<code class="rounded bg-surface-subtle-light px-1 font-code-sm text-secondary">$1</code>')
+  text = text.replace(
+    /`([^`]+)`/g,
+    '<code class="rounded bg-surface-subtle-light px-1 font-code-sm text-secondary">$1</code>'
+  )
   text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
   text = text.replace(/\*([^*]+)\*/g, '<em>$1</em>')
   return text

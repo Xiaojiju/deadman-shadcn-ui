@@ -60,10 +60,10 @@ export function PositionDeleteDialog({
   const [handoverId, setHandoverId] = useState('__none__')
   const members = position.members ?? 0
   const blocked = members > 0
-  const impact = useMemo(() => demoImpact(position.code || position.id), [
-    position.code,
-    position.id,
-  ])
+  const impact = useMemo(
+    () => demoImpact(position.code || position.id),
+    [position.code, position.id]
+  )
   const codeMatched =
     position.code.trim().length > 0 &&
     typed.trim().toUpperCase() === position.code.trim().toUpperCase()
@@ -118,7 +118,7 @@ export function PositionDeleteDialog({
         role='dialog'
         aria-modal='true'
         aria-labelledby='position-dispose-title'
-        className='relative my-auto flex max-h-[90vh] w-full max-w-[640px] flex-col overflow-hidden rounded-xl bg-surface-container-lowest shadow-xl'
+        className='relative my-auto flex max-h-[90vh] w-full max-w-160 flex-col overflow-hidden rounded-xl bg-surface-container-lowest shadow-xl'
       >
         <div className='flex items-start justify-between gap-4 bg-surface-container-lowest p-6 pb-4'>
           <div className='flex min-w-0 items-start gap-4'>

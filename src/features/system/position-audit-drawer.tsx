@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import type { Position } from '@/types/system'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { auditApi, type AdminChange } from '@/api/audit'
-import type { Position } from '@/types/system'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -48,7 +48,10 @@ function mapChange(item: AdminChange): AuditEvent {
   const action = (item.action ?? '').toLowerCase()
   const changes = item.changesJson ?? ''
   let kind: AuditKind = 'secondary'
-  if (action === 'create' || (action.includes('assign') && changes.includes('added'))) {
+  if (
+    action === 'create' ||
+    (action.includes('assign') && changes.includes('added'))
+  ) {
     kind = 'entry'
   } else if (
     action === 'delete' ||
@@ -245,7 +248,7 @@ export function PositionAuditDrawer({
         role='dialog'
         aria-modal='true'
         aria-labelledby='position-audit-title'
-        className='relative z-10 flex h-screen w-full max-w-[710px] animate-in flex-col bg-surface-container-lowest shadow-2xl slide-in-from-right duration-300'
+        className='relative z-10 flex h-screen w-full max-w-177.5 animate-in flex-col bg-surface-container-lowest shadow-2xl duration-300 slide-in-from-right'
       >
         <div className='flex flex-col gap-4 bg-surface-light p-6 shadow-sm'>
           <div className='flex items-start justify-between gap-2'>
@@ -785,9 +788,7 @@ function formatStamp(value: string) {
 
 function downloadCsv(filename: string, rows: string[][]) {
   const body = rows
-    .map((row) =>
-      row.map((cell) => `"${cell.replace(/"/g, '""')}"`).join(',')
-    )
+    .map((row) => row.map((cell) => `"${cell.replace(/"/g, '""')}"`).join(','))
     .join('\n')
   const blob = new Blob([`\uFEFF${body}`], { type: 'text/csv;charset=utf-8' })
   const url = URL.createObjectURL(blob)

@@ -10,8 +10,6 @@ import {
   type FlowInstanceSummary,
   type FlowTask,
 } from '@/api/process'
-import { parseFormSchema } from '@/features/process/form-schema'
-import { FormValuesPanel } from '@/features/process/form-values'
 import { departmentsApi, usersApi } from '@/api/system'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
@@ -26,7 +24,12 @@ import { Forbidden, PageStatus } from '@/components/business/page-state'
 import { RefreshButton } from '@/components/business/refresh-button'
 import { SurfaceCard } from '@/components/business/surface-card'
 import { UserAssigneePicker } from '@/features/process/assignee-pickers'
-import { COMMENT_TEMPLATES, type ProcessTab } from '@/features/process/demo-data'
+import {
+  COMMENT_TEMPLATES,
+  type ProcessTab,
+} from '@/features/process/demo-data'
+import { parseFormSchema } from '@/features/process/form-schema'
+import { FormValuesPanel } from '@/features/process/form-values'
 
 type QueueItem = {
   key: string
@@ -99,19 +102,34 @@ export function ProcessTasksPage() {
   const pendingQuery = useQuery({
     queryKey: ['process-tasks', 'PENDING'],
     queryFn: () =>
-      tasksApi.mine({ status: 'PENDING', kind: 'APPROVE', current: 1, size: 50 }),
+      tasksApi.mine({
+        status: 'PENDING',
+        kind: 'APPROVE',
+        current: 1,
+        size: 50,
+      }),
     enabled: allowed,
   })
   const approvedQuery = useQuery({
     queryKey: ['process-tasks', 'APPROVED'],
     queryFn: () =>
-      tasksApi.mine({ status: 'APPROVED', kind: 'APPROVE', current: 1, size: 50 }),
+      tasksApi.mine({
+        status: 'APPROVED',
+        kind: 'APPROVE',
+        current: 1,
+        size: 50,
+      }),
     enabled: allowed,
   })
   const rejectedQuery = useQuery({
     queryKey: ['process-tasks', 'REJECTED'],
     queryFn: () =>
-      tasksApi.mine({ status: 'REJECTED', kind: 'APPROVE', current: 1, size: 50 }),
+      tasksApi.mine({
+        status: 'REJECTED',
+        kind: 'APPROVE',
+        current: 1,
+        size: 50,
+      }),
     enabled: allowed,
   })
   const transferredQuery = useQuery({
@@ -147,7 +165,8 @@ export function ProcessTasksPage() {
   })
 
   const todoItems = useMemo(
-    () => (pendingQuery.data?.records ?? []).map((task) => mapTask(task, 'todo')),
+    () =>
+      (pendingQuery.data?.records ?? []).map((task) => mapTask(task, 'todo')),
     [pendingQuery.data]
   )
   const doneItems = useMemo(() => {
@@ -226,7 +245,9 @@ export function ProcessTasksPage() {
     },
     onSuccess: (_detail, decision) => {
       setComment('')
-      setLocalNote(decision === 'APPROVED' ? '已同意并写入服务器' : '已驳回并写入服务器')
+      setLocalNote(
+        decision === 'APPROVED' ? '已同意并写入服务器' : '已驳回并写入服务器'
+      )
       queryClient.invalidateQueries({ queryKey: ['process-tasks'] })
       queryClient.invalidateQueries({ queryKey: ['process-instances'] })
       queryClient.invalidateQueries({ queryKey: ['process-instance'] })
@@ -362,7 +383,9 @@ export function ProcessTasksPage() {
               }
               label={t('common.refresh')}
               onClick={() => {
-                void queryClient.invalidateQueries({ queryKey: ['process-tasks'] })
+                void queryClient.invalidateQueries({
+                  queryKey: ['process-tasks'],
+                })
                 void queryClient.invalidateQueries({
                   queryKey: ['process-instances', 'mine'],
                 })
@@ -477,7 +500,9 @@ export function ProcessTasksPage() {
       {localNote ? (
         <p className='font-label-sm text-foreground-muted-light'>{localNote}</p>
       ) : (
-        <p className='font-label-sm text-foreground-muted-light'>{t('process.gap')}</p>
+        <p className='font-label-sm text-foreground-muted-light'>
+          {t('process.gap')}
+        </p>
       )}
 
       <div className='grid grid-cols-1 items-start gap-6 lg:grid-cols-12'>
@@ -764,7 +789,11 @@ function TaskDetailPanel({
           <Badge>{detail?.status || item.status}</Badge>
         </div>
         <div className='grid grid-cols-2 gap-3 rounded-lg border border-border-light/60 bg-surface-container-low p-3.5 md:grid-cols-4'>
-          <Meta label='发起时间' value={detail?.startedAt ?? item.waited ?? '—'} code />
+          <Meta
+            label='发起时间'
+            value={detail?.startedAt ?? item.waited ?? '—'}
+            code
+          />
           <Meta label='定义键' value={detail?.defKey ?? '—'} />
           <Meta label='当前节点' value={detail?.currentNodeCode ?? '—'} code />
           <Meta
@@ -789,7 +818,9 @@ function TaskDetailPanel({
         {loading ? (
           <p className='font-body-sm text-foreground-muted-light'>加载中…</p>
         ) : !detail?.timeline?.length ? (
-          <p className='font-body-sm text-foreground-muted-light'>暂无任务记录</p>
+          <p className='font-body-sm text-foreground-muted-light'>
+            暂无任务记录
+          </p>
         ) : (
           <ol className='flex flex-col'>
             {detail.timeline.map((step, index) => (
@@ -947,14 +978,23 @@ function Metric({
   return (
     <SurfaceCard className='border border-border-light/70 p-4 shadow-xs'>
       <div className='mb-2 flex items-center justify-between'>
-        <span className='font-label-sm font-semibold text-on-surface'>{title}</span>
+        <span className='font-label-sm font-semibold text-on-surface'>
+          {title}
+        </span>
         <MaterialIcon name={glyph} size={20} className={glyphClass} />
       </div>
       <div className='font-headline-lg text-2xl font-bold text-on-surface'>
         {value}{' '}
-        <span className='text-sm font-normal text-foreground-muted-light'>个</span>
+        <span className='text-sm font-normal text-foreground-muted-light'>
+          个
+        </span>
       </div>
-      <span className={cn('mt-1 inline-flex rounded px-2 py-0.5 font-label-sm', chipClass)}>
+      <span
+        className={cn(
+          'mt-1 inline-flex rounded px-2 py-0.5 font-label-sm',
+          chipClass
+        )}
+      >
         {chip}
       </span>
       <div

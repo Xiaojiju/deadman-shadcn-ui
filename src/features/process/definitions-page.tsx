@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { useTranslation } from 'react-i18next'
 import i18n from '@/i18n'
+import type { Role, User } from '@/types/system'
+import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { useAuthority } from '@/api/authority'
 import {
   listEnabledDictOptions,
   PROCESS_FLOW_CATEGORY_CODE,
@@ -18,8 +20,6 @@ import {
   type WorkflowDslMeta,
 } from '@/api/process'
 import { profileApi, rolesApi, usersApi } from '@/api/system'
-import type { Role, User } from '@/types/system'
-import { useAuthority } from '@/api/authority'
 import { cn, formatDateTime } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -33,13 +33,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { ProcessFlowPreview } from '@/features/process/process-flow-preview'
 import { AppPagination } from '@/components/business/app-pagination'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { Forbidden, PageStatus } from '@/components/business/page-state'
 import { RefreshButton } from '@/components/business/refresh-button'
 import { SurfaceCard } from '@/components/business/surface-card'
+import { ProcessFlowPreview } from '@/features/process/process-flow-preview'
 
 type StatusFilter = 'ALL' | 'PUBLISHED' | 'DRAFT' | 'DEPRECATED'
 
@@ -129,12 +129,6 @@ export function DefinitionsPage() {
     return records.filter((item) => (item.category || '') === category)
   }, [definitionsQuery.data, category])
 
-  useEffect(() => {
-    if (selectedId && rows.length > 0 && !rows.some((row) => row.id === selectedId)) {
-      setSelectedId(undefined)
-    }
-  }, [rows, selectedId])
-
   const selected = rows.find((row) => row.id === selectedId)
   const detailQuery = useQuery({
     queryKey: ['process-definition', selected?.id],
@@ -183,7 +177,9 @@ export function DefinitionsPage() {
       setVersionPick(undefined)
       setPage(1)
       void queryClient.invalidateQueries({ queryKey: ['process-definitions'] })
-      void queryClient.invalidateQueries({ queryKey: ['process-definitions-stats'] })
+      void queryClient.invalidateQueries({
+        queryKey: ['process-definitions-stats'],
+      })
       void queryClient.invalidateQueries({
         queryKey: ['process-definition-versions'],
       })
@@ -199,7 +195,8 @@ export function DefinitionsPage() {
         search: { definitionId: detail.id, wizard: 'new' },
       })
     },
-    onError: (error: Error) => toast.error(error.message || t('copy.def.createFailed')),
+    onError: (error: Error) =>
+      toast.error(error.message || t('copy.def.createFailed')),
   })
 
   const publishedCount = Number(statsQuery.data?.published ?? 0)
@@ -226,11 +223,14 @@ export function DefinitionsPage() {
   )
 
   function applyKeyword() {
+    if (page !== 1 || appliedKeyword !== keyword.trim())
+      setSelectedId(undefined)
     setAppliedKeyword(keyword.trim())
     setPage(1)
   }
 
   function resetFilters() {
+    setSelectedId(undefined)
     setKeyword('')
     setAppliedKeyword('')
     setStatus('ALL')
@@ -286,7 +286,9 @@ export function DefinitionsPage() {
       )
       setOfflineTarget(undefined)
       void queryClient.invalidateQueries({ queryKey: ['process-definitions'] })
-      void queryClient.invalidateQueries({ queryKey: ['process-definitions-stats'] })
+      void queryClient.invalidateQueries({
+        queryKey: ['process-definitions-stats'],
+      })
     },
     onError: (error: Error) => toast.error(error.message || t('common.error')),
   })
@@ -298,7 +300,9 @@ export function DefinitionsPage() {
       setDeleteTarget(undefined)
       setSelectedId(undefined)
       void queryClient.invalidateQueries({ queryKey: ['process-definitions'] })
-      void queryClient.invalidateQueries({ queryKey: ['process-definitions-stats'] })
+      void queryClient.invalidateQueries({
+        queryKey: ['process-definitions-stats'],
+      })
     },
     onError: (error: Error) => toast.error(error.message),
   })
@@ -396,8 +400,12 @@ export function DefinitionsPage() {
           footer={
             <span className='inline-flex items-center gap-1.5 text-status-success'>
               <MaterialIcon name='trending_up' size={15} />
-              <span className='font-code-sm font-medium'>{t('copy.def.live')}</span>
-              <span className='text-foreground-muted-light'>{t('copy.def.fromInstances')}</span>
+              <span className='font-code-sm font-medium'>
+                {t('copy.def.live')}
+              </span>
+              <span className='text-foreground-muted-light'>
+                {t('copy.def.fromInstances')}
+              </span>
             </span>
           }
         />
@@ -424,7 +432,9 @@ export function DefinitionsPage() {
             <span className='flex w-full items-center gap-1.5'>
               <span className='h-2 w-2 rounded-full bg-status-success' />
               {t('copy.def.healthy')}
-              <span className='ml-auto font-code-sm text-[11px]'>Zero Panic</span>
+              <span className='ml-auto font-code-sm text-[11px]'>
+                Zero Panic
+              </span>
             </span>
           }
         />
@@ -451,20 +461,28 @@ export function DefinitionsPage() {
           </div>
           <Select
             value={category}
-            onValueChange={(value) => setCategory(value ?? ALL_CATEGORIES)}
+            onValueChange={(value) => {
+              const nextCategory = value ?? ALL_CATEGORIES
+              if (nextCategory !== category) setSelectedId(undefined)
+              setCategory(nextCategory)
+            }}
           >
-            <SelectTrigger className='h-8 w-[200px] border-input bg-transparent shadow-none'>
+            <SelectTrigger className='h-8 w-50 border-input bg-transparent shadow-none'>
               <SelectValue placeholder={t('copy.def.allCategories')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ALL_CATEGORIES}>{t('copy.def.allCategoriesFull')}</SelectItem>
+              <SelectItem value={ALL_CATEGORIES}>
+                {t('copy.def.allCategoriesFull')}
+              </SelectItem>
               {(categoryDictQuery.data ?? []).map((item) => (
                 <SelectItem key={item.value} value={item.value}>
                   {item.label}
                 </SelectItem>
               ))}
               {category !== ALL_CATEGORIES &&
-              !(categoryDictQuery.data ?? []).some((item) => item.value === category) ? (
+              !(categoryDictQuery.data ?? []).some(
+                (item) => item.value === category
+              ) ? (
                 <SelectItem value={category}>{category}</SelectItem>
               ) : null}
             </SelectContent>
@@ -482,6 +500,7 @@ export function DefinitionsPage() {
                 key={value}
                 type='button'
                 onClick={() => {
+                  if (value !== status || page !== 1) setSelectedId(undefined)
                   setStatus(value)
                   setPage(1)
                 }}
@@ -500,11 +519,13 @@ export function DefinitionsPage() {
             value={triggerMode}
             onValueChange={(value) => setTriggerMode(value ?? '全部触发模式')}
           >
-            <SelectTrigger className='h-8 w-[200px] border-input bg-transparent shadow-none'>
+            <SelectTrigger className='h-8 w-50 border-input bg-transparent shadow-none'>
               <SelectValue placeholder={t('copy.def.allTriggers')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value='全部触发模式'>{t('copy.def.allTriggers')}</SelectItem>
+              <SelectItem value='全部触发模式'>
+                {t('copy.def.allTriggers')}
+              </SelectItem>
               <SelectItem value='Manual'>{t('copy.def.manual')}</SelectItem>
               <SelectItem value='Cron'>{t('copy.def.cron')}</SelectItem>
               <SelectItem value='Webhook'>Webhook 事件驱动</SelectItem>
@@ -512,7 +533,12 @@ export function DefinitionsPage() {
           </Select>
         </div>
         <div className='flex items-center gap-2 self-end lg:self-center'>
-          <Button variant='ghost' size='sm' className='h-8' onClick={resetFilters}>
+          <Button
+            variant='ghost'
+            size='sm'
+            className='h-8'
+            onClick={resetFilters}
+          >
             <MaterialIcon name='restart_alt' size={16} />
             重置
           </Button>
@@ -633,7 +659,9 @@ export function DefinitionsPage() {
                     }
                     onDelete={() => setDeleteTarget(row)}
                     onOffline={() => setOfflineTarget(row)}
-                    deleting={deleteMutation.isPending && deleteTarget?.id === row.id}
+                    deleting={
+                      deleteMutation.isPending && deleteTarget?.id === row.id
+                    }
                   />
                 )
               })
@@ -647,8 +675,12 @@ export function DefinitionsPage() {
               pageSize={pageSize}
               total={safeTotal}
               pageSizeOptions={[5, 10, 20, 50]}
-              onPageChange={setPage}
+              onPageChange={(nextPage) => {
+                if (nextPage !== page) setSelectedId(undefined)
+                setPage(nextPage)
+              }}
               onPageSizeChange={(size) => {
+                setSelectedId(undefined)
                 setPageSize(size)
                 setPage(1)
               }}
@@ -661,7 +693,9 @@ export function DefinitionsPage() {
           detail={selectedDetail}
           users={usersQuery.data ?? []}
           roles={rolesQuery.data ?? []}
-          activeCount={selected ? activeByDefKey.get(selected.defKey) ?? 0 : 0}
+          activeCount={
+            selected ? (activeByDefKey.get(selected.defKey) ?? 0) : 0
+          }
           onEnterCanvas={() => {
             if (!selected) return
             if (selected.status === 'DRAFT') openWorkbench(selected.id, 'edit')
@@ -681,6 +715,7 @@ export function DefinitionsPage() {
       </div>
 
       <OfflineDefinitionDialog
+        key={offlineTarget?.id ?? 'closed'}
         row={offlineTarget}
         formTitle={formTitleOf(offlineDetailQuery.data?.formSchemaJson)}
         pending={offlineMutation.isPending}
@@ -695,8 +730,11 @@ export function DefinitionsPage() {
       />
 
       <DeleteDefinitionDialog
+        key={deleteTarget?.id ?? 'closed'}
         row={deleteTarget}
-        activeCount={deleteTarget ? activeByDefKey.get(deleteTarget.defKey) ?? 0 : 0}
+        activeCount={
+          deleteTarget ? (activeByDefKey.get(deleteTarget.defKey) ?? 0) : 0
+        }
         pending={deleteMutation.isPending}
         onClose={() => {
           if (!deleteMutation.isPending) setDeleteTarget(undefined)
@@ -741,7 +779,9 @@ export function DefinitionsPage() {
           仅草稿可发布；发布后将覆盖当前生效版本，历史版本保留为已下线。
         </p>
         {versionsQuery.isPending ? (
-          <p className='font-body-sm text-foreground-muted-light'>{t('copy.def.loading')}</p>
+          <p className='font-body-sm text-foreground-muted-light'>
+            {t('copy.def.loading')}
+          </p>
         ) : (versionsQuery.data?.length ?? 0) === 0 ? (
           <EmptyPanel dense icon='history' title={t('copy.def.noVersions')} />
         ) : (
@@ -804,7 +844,9 @@ function StatCard({
   return (
     <div className='relative flex flex-col justify-between gap-3 overflow-hidden rounded-lg bg-surface-container-lowest p-4 shadow-sm'>
       <div className='flex items-center justify-between'>
-        <span className='font-label-sm text-foreground-muted-light'>{title}</span>
+        <span className='font-label-sm text-foreground-muted-light'>
+          {title}
+        </span>
         <span
           className={cn(
             'flex items-center justify-center rounded-md p-1.5',
@@ -815,10 +857,12 @@ function StatCard({
         </span>
       </div>
       <div className='flex items-baseline gap-2'>
-        <span className='font-headline-lg font-bold font-code-sm text-on-surface'>
+        <span className='font-code-sm font-headline-lg font-bold text-on-surface'>
           {value}
         </span>
-        <span className='font-label-sm text-foreground-muted-light'>{unit}</span>
+        <span className='font-label-sm text-foreground-muted-light'>
+          {unit}
+        </span>
       </div>
       <div className='flex items-center gap-2 border-t border-surface-container pt-1 font-body-sm text-[12px] text-foreground-muted-light'>
         {footer}
@@ -965,7 +1009,11 @@ function DefinitionListCard({
         >
           {deprecated ? (
             <>
-              <ActionLink icon='visibility' label={i18n.t('copy.def.viewHistory')} onClick={onView} />
+              <ActionLink
+                icon='visibility'
+                label={i18n.t('copy.def.viewHistory')}
+                onClick={onView}
+              />
               <ActionLink
                 icon='content_copy'
                 label={i18n.t('copy.def.duplicate')}
@@ -976,17 +1024,33 @@ function DefinitionListCard({
             <>
               <ActionLink
                 icon='design_services'
-                label={draft ? i18n.t('copy.def.continueCanvas') : i18n.t('copy.def.design')}
+                label={
+                  draft
+                    ? i18n.t('copy.def.continueCanvas')
+                    : i18n.t('copy.def.design')
+                }
                 tone='secondary'
                 onClick={onDesign}
                 loading={editing}
               />
               {draft ? (
-                <ActionLink icon='publish' label={i18n.t('copy.def.publishNow')} onClick={onVersions} />
+                <ActionLink
+                  icon='publish'
+                  label={i18n.t('copy.def.publishNow')}
+                  onClick={onVersions}
+                />
               ) : (
-                <ActionLink icon='history' label={i18n.t('copy.def.versions')} onClick={onVersions} />
+                <ActionLink
+                  icon='history'
+                  label={i18n.t('copy.def.versions')}
+                  onClick={onVersions}
+                />
               )}
-              <ActionLink icon='dynamic_form' label={i18n.t('copy.def.form')} onClick={onForm} />
+              <ActionLink
+                icon='dynamic_form'
+                label={i18n.t('copy.def.form')}
+                onClick={onForm}
+              />
             </>
           )}
           {published ? (
@@ -1095,7 +1159,10 @@ function DetailPanel({
           />
           <MetaRow
             label={i18n.t('copy.def.linkedForm')}
-            value={formTitle || (detail?.formSchemaJson ? '已关联自定义表单' : '未编排表单')}
+            value={
+              formTitle ||
+              (detail?.formSchemaJson ? '已关联自定义表单' : '未编排表单')
+            }
             valueClass='cursor-pointer text-secondary hover:underline'
             onValueClick={onForm}
           />
@@ -1108,7 +1175,11 @@ function DetailPanel({
         <div className='flex flex-col gap-2.5'>
           <div className='flex items-center justify-between'>
             <span className='inline-flex items-center gap-1 font-label-sm font-semibold text-on-surface'>
-              <MaterialIcon name='alt_route' size={16} className='text-secondary' />
+              <MaterialIcon
+                name='alt_route'
+                size={16}
+                className='text-secondary'
+              />
               DAG 节点执行拓扑 ({nodes.length} 步链路)
             </span>
             <span className='inline-flex items-center gap-1 rounded-full bg-status-info-bg-light px-2 py-0.5 font-label-sm text-secondary'>
@@ -1141,9 +1212,13 @@ function DetailPanel({
             </div>
             <p className='font-body-sm text-[12px] leading-relaxed text-on-surface-variant'>
               模型下线后将
-              <strong className='text-status-destructive'>阻断一切新发起申请</strong>
+              <strong className='text-status-destructive'>
+                阻断一切新发起申请
+              </strong>
               。正在执行中的{' '}
-              <strong className='font-code-sm text-on-surface'>{activeCount} 笔</strong>{' '}
+              <strong className='font-code-sm text-on-surface'>
+                {activeCount} 笔
+              </strong>{' '}
               存量实例不受影响，将平滑沿用当前版本完整流转直至闭环。
             </p>
             <Button
@@ -1177,7 +1252,11 @@ function DetailPanel({
               />
               {row.status === 'DRAFT' ? '发布版本' : '只读预览'}
             </Button>
-            <Button variant='secondary' className='h-8 text-[12px]' onClick={onForm}>
+            <Button
+              variant='secondary'
+              className='h-8 text-[12px]'
+              onClick={onForm}
+            >
               <MaterialIcon name='dynamic_form' size={15} />
               表单编排
             </Button>
@@ -1220,15 +1299,14 @@ function OfflineDefinitionDialog({
     enabled: Boolean(row?.id),
   })
 
-  useEffect(() => {
-    setStrategy('SMOOTH')
-    setAck(false)
-  }, [row?.id])
-
   const locale = localeI18n.language === 'en' ? 'en' : 'zh-CN'
-  const running = preview.data ? Number(preview.data.runningInstanceCount ?? 0) : null
+  const running = preview.data
+    ? Number(preview.data.runningInstanceCount ?? 0)
+    : null
   const runningLabel =
-    running == null || Number.isNaN(running) ? '…' : running.toLocaleString(locale)
+    running == null || Number.isNaN(running)
+      ? '…'
+      : running.toLocaleString(locale)
   const versionLabel = row ? versionBadge(row) : ''
   const operator = superAdmin
     ? 'SUPER_ADMIN'
@@ -1258,20 +1336,31 @@ function OfflineDefinitionDialog({
         row ? (
           <>
             <div className='flex items-center gap-1.5 text-[11px] text-muted-foreground'>
-              <MaterialIcon name='verified_user' size={15} className='text-muted-foreground' />
+              <MaterialIcon
+                name='verified_user'
+                size={15}
+                className='text-muted-foreground'
+              />
               <span>
                 {t('copy.def.deleteOperator')}{' '}
-                <strong className='font-code-sm text-foreground'>{operator}</strong>
+                <strong className='font-code-sm text-foreground'>
+                  {operator}
+                </strong>
                 {' · '}
                 {t('copy.def.deleteAudit')}
               </span>
             </div>
             <div className='flex items-center justify-end gap-2'>
-              <Button variant='outline' className='h-9' disabled={pending} onClick={onClose}>
+              <Button
+                variant='outline'
+                className='h-9'
+                disabled={pending}
+                onClick={onClose}
+              >
                 {t('common.cancel')}
               </Button>
               <Button
-                className='h-9 bg-amber-600 text-white hover:bg-amber-700 dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-amber-950'
+                className='h-9 bg-amber-600 text-white hover:bg-amber-700 dark:bg-amber-500 dark:text-amber-950 dark:hover:bg-amber-400'
                 disabled={!ack || preview.isPending}
                 isLoading={pending}
                 onClick={() => onConfirm(strategy)}
@@ -1299,13 +1388,17 @@ function OfflineDefinitionDialog({
               </div>
             </div>
             <div className='flex items-center justify-between border-t border-border/60 pt-1 text-[12px]'>
-              <span className='text-muted-foreground'>{t('copy.def.offlineKey')}</span>
+              <span className='text-muted-foreground'>
+                {t('copy.def.offlineKey')}
+              </span>
               <span className='rounded border border-border bg-background px-2 py-0.5 font-code-sm text-[11px] font-medium text-foreground'>
                 {row.defKey}
               </span>
             </div>
             <div className='flex items-center justify-between text-[12px]'>
-              <span className='text-muted-foreground'>{t('copy.def.offlineRunning')}</span>
+              <span className='text-muted-foreground'>
+                {t('copy.def.offlineRunning')}
+              </span>
               <span className='font-body-sm text-foreground'>
                 <strong className='font-code-sm text-emerald-700 dark:text-emerald-300'>
                   {runningLabel}
@@ -1332,7 +1425,11 @@ function OfflineDefinitionDialog({
                     : 'border-border hover:bg-muted/40'
                 )}
               >
-                <RadioGroupItem value='SMOOTH' className='mt-0.5' disabled={pending} />
+                <RadioGroupItem
+                  value='SMOOTH'
+                  className='mt-0.5'
+                  disabled={pending}
+                />
                 <span className='min-w-0'>
                   <span className='flex items-center gap-2 font-body-md-medium text-foreground'>
                     {t('copy.def.offlineSmooth')}
@@ -1356,7 +1453,11 @@ function OfflineDefinitionDialog({
                     : 'border-border hover:bg-muted/40'
                 )}
               >
-                <RadioGroupItem value='MIGRATE' className='mt-0.5' disabled={pending} />
+                <RadioGroupItem
+                  value='MIGRATE'
+                  className='mt-0.5'
+                  disabled={pending}
+                />
                 <span className='min-w-0'>
                   <span className='font-body-md-medium text-foreground'>
                     {t('copy.def.offlineMigrate')}
@@ -1433,11 +1534,6 @@ function DeleteDefinitionDialog({
     enabled: Boolean(row?.defKey),
   })
 
-  useEffect(() => {
-    setConfirmKey('')
-    setAck(false)
-  }, [row?.id])
-
   const locale = localeI18n.language === 'en' ? 'en' : 'zh-CN'
   const historyTotal = history.data ? Number(history.data.total ?? 0) : null
   const historyLabel =
@@ -1460,7 +1556,7 @@ function DeleteDefinitionDialog({
       }}
       title={t('copy.def.deleteTitle')}
       description={t('copy.def.deleteSubtitle')}
-      className='max-w-[540px] shadow-2xl'
+      className='max-w-135 shadow-2xl'
       bodyClassName='flex flex-col gap-4'
       footerClassName='flex-col items-stretch justify-between gap-3 bg-muted/50 sm:flex-row sm:items-center'
       leading={
@@ -1472,16 +1568,27 @@ function DeleteDefinitionDialog({
         row ? (
           <>
             <div className='flex items-center gap-1.5 text-[11px] text-muted-foreground'>
-              <MaterialIcon name='verified_user' size={15} className='text-muted-foreground' />
+              <MaterialIcon
+                name='verified_user'
+                size={15}
+                className='text-muted-foreground'
+              />
               <span>
                 {t('copy.def.deleteOperator')}{' '}
-                <strong className='font-code-sm text-foreground'>{operator}</strong>
+                <strong className='font-code-sm text-foreground'>
+                  {operator}
+                </strong>
                 {' · '}
                 {t('copy.def.deleteAudit')}
               </span>
             </div>
             <div className='flex items-center justify-end gap-2'>
-              <Button variant='outline' className='h-9' disabled={pending} onClick={onClose}>
+              <Button
+                variant='outline'
+                className='h-9'
+                disabled={pending}
+                onClick={onClose}
+              >
                 {t('common.cancel')}
               </Button>
               <Button
@@ -1514,13 +1621,17 @@ function DeleteDefinitionDialog({
               </div>
             </div>
             <div className='flex items-center justify-between border-t border-border/60 pt-1 text-[12px]'>
-              <span className='text-muted-foreground'>{t('copy.def.deleteKey')}</span>
+              <span className='text-muted-foreground'>
+                {t('copy.def.deleteKey')}
+              </span>
               <span className='rounded border border-border bg-background px-2 py-0.5 font-code-sm text-[11px] font-medium text-foreground'>
                 {row.defKey}
               </span>
             </div>
             <div className='flex items-center justify-between text-[12px]'>
-              <span className='text-muted-foreground'>{t('copy.def.deleteHistory')}</span>
+              <span className='text-muted-foreground'>
+                {t('copy.def.deleteHistory')}
+              </span>
               <span className='font-body-sm text-[12px] text-foreground'>
                 <strong className='font-code-sm'>{historyLabel}</strong>{' '}
                 {t('copy.def.deleteHistoryKeep')}
@@ -1536,7 +1647,9 @@ function DeleteDefinitionDialog({
             />
             <div className='flex flex-col gap-1 text-[12px] leading-relaxed text-amber-950 dark:text-amber-100'>
               <div>
-                <strong className='font-semibold'>{t('copy.def.deleteInFlightTitle')}</strong>
+                <strong className='font-semibold'>
+                  {t('copy.def.deleteInFlightTitle')}
+                </strong>
                 {t('copy.def.deleteInFlightBody', {
                   count: activeCount.toLocaleString(locale),
                 })}
@@ -1623,7 +1736,9 @@ function MetaRow({
         disabled={!onValueClick}
         onClick={onValueClick}
         className={cn(
-          mono ? 'font-code-sm font-medium text-on-surface' : 'font-code-sm text-on-surface',
+          mono
+            ? 'font-code-sm font-medium text-on-surface'
+            : 'font-code-sm text-on-surface',
           valueClass,
           !onValueClick && 'cursor-default'
         )}
@@ -1769,8 +1884,10 @@ function statusLabel(status: string) {
 }
 
 function urgencyLabel(urgency?: string | null) {
-  if (urgency === 'IMPORTANT' || urgency === '重要关注') return i18n.t('copy.urgency.important')
-  if (urgency === 'URGENT' || urgency === '紧急阻断') return i18n.t('copy.urgency.urgent')
+  if (urgency === 'IMPORTANT' || urgency === '重要关注')
+    return i18n.t('copy.urgency.important')
+  if (urgency === 'URGENT' || urgency === '紧急阻断')
+    return i18n.t('copy.urgency.urgent')
   return i18n.t('copy.urgency.normal')
 }
 

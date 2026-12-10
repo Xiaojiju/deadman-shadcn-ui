@@ -10,9 +10,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
-import { RefreshButton } from '@/components/business/refresh-button'
 import { Forbidden, PageStatus } from '@/components/business/page-state'
-import { useAppearance } from '@/components/providers/appearance-provider'
+import { RefreshButton } from '@/components/business/refresh-button'
+import { useAppearance } from '@/components/providers/appearance-context'
 
 const accept = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
 const maxBytes = 10 * 1024 * 1024
@@ -98,16 +98,16 @@ export function AccountPage() {
             </span>
           </h1>
           <div className='flex flex-wrap items-center gap-2'>
-          <RefreshButton
-            spinning={profile.isFetching}
-            label={t('common.refresh')}
-            onClick={() => void profile.refetch()}
-          />
-          <span className='rounded-full bg-surface-container px-2 py-0.5 font-label-sm text-on-surface-variant'>
-            {profile.isPending
-              ? t('common.loading')
-              : t('settings.readonlySecureMode')}
-          </span>
+            <RefreshButton
+              spinning={profile.isFetching}
+              label={t('common.refresh')}
+              onClick={() => void profile.refetch()}
+            />
+            <span className='rounded-full bg-surface-container px-2 py-0.5 font-label-sm text-on-surface-variant'>
+              {profile.isPending
+                ? t('common.loading')
+                : t('settings.readonlySecureMode')}
+            </span>
           </div>
         </div>
         <p className='font-body-md text-foreground-muted-light'>
@@ -119,7 +119,11 @@ export function AccountPage() {
       {profile.error ? (
         <div className='flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 px-4 py-3 font-body-sm text-amber-900'>
           <span>{t('common.error')}</span>
-          <Button size='sm' variant='outline' onClick={() => void profile.refetch()}>
+          <Button
+            size='sm'
+            variant='outline'
+            onClick={() => void profile.refetch()}
+          >
             {t('common.retry')}
           </Button>
         </div>
@@ -157,7 +161,7 @@ export function AccountPage() {
           </div>
           <div className='flex flex-wrap items-center gap-space-md font-code-sm text-foreground-muted-light'>
             <span className='inline-flex items-center gap-1'>
-              <span className='font-sans font-label-sm font-normal text-on-surface-variant'>
+              <span className='font-label-sm font-sans font-normal text-on-surface-variant'>
                 {t('settings.identityCode')}:
               </span>
               <span className='text-on-surface'>
@@ -166,7 +170,7 @@ export function AccountPage() {
             </span>
             <span className='size-1 rounded-full bg-outline-variant' />
             <span className='inline-flex items-center gap-1'>
-              <span className='font-sans font-label-sm font-normal text-on-surface-variant'>
+              <span className='font-label-sm font-sans font-normal text-on-surface-variant'>
                 {t('settings.identityUsername')}:
               </span>
               <span className='font-sans text-on-surface'>
@@ -188,7 +192,10 @@ export function AccountPage() {
         </div>
 
         <div className='flex flex-col gap-2'>
-          <label className='block font-label-md text-on-surface' htmlFor='nickname'>
+          <label
+            className='block font-label-md text-on-surface'
+            htmlFor='nickname'
+          >
             {t('settings.nickname')}{' '}
             <span className='text-status-destructive'>*</span>
           </label>
@@ -212,11 +219,17 @@ export function AccountPage() {
         </div>
 
         <div className='space-y-2'>
-          <div className='font-label-md text-on-surface'>{t('settings.avatar')}</div>
+          <div className='font-label-md text-on-surface'>
+            {t('settings.avatar')}
+          </div>
           <div className='flex flex-col items-start gap-space-lg rounded-xl bg-surface-container-low p-space-md sm:flex-row sm:items-center'>
             <div className='relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-container-high shadow-sm'>
               {avatar ? (
-                <img src={avatar} alt='' className='h-full w-full object-cover' />
+                <img
+                  src={avatar}
+                  alt=''
+                  className='h-full w-full object-cover'
+                />
               ) : (
                 <span className='font-headline-md font-semibold text-on-secondary-fixed'>
                   {displayName.slice(0, 2)}
@@ -246,7 +259,12 @@ export function AccountPage() {
                   size='sm'
                   variant='secondary'
                   onClick={() => {
-                    setForm({ source, nickname, avatar: undefined, dirty: true })
+                    setForm({
+                      source,
+                      nickname,
+                      avatar: undefined,
+                      dirty: true,
+                    })
                     setPendingUpload(false)
                   }}
                 >
@@ -324,7 +342,9 @@ export function AccountPage() {
             onCopy={
               profile.data?.userCode
                 ? () => {
-                    void navigator.clipboard.writeText(profile.data?.userCode ?? '')
+                    void navigator.clipboard.writeText(
+                      profile.data?.userCode ?? ''
+                    )
                     toast.success(t('common.copied'))
                   }
                 : undefined
@@ -369,7 +389,9 @@ export function AccountPage() {
           </p>
         </div>
         {profile.isPending ? (
-          <p className='font-body-sm text-muted-foreground'>{t('common.loading')}</p>
+          <p className='font-body-sm text-muted-foreground'>
+            {t('common.loading')}
+          </p>
         ) : accounts.length === 0 ? (
           <EmptyPanel
             dense
@@ -411,7 +433,9 @@ export function AccountPage() {
 
       <section className='space-y-space-sm'>
         <div>
-          <h2 className='font-headline-sm text-on-surface'>{t('settings.roles')}</h2>
+          <h2 className='font-headline-sm text-on-surface'>
+            {t('settings.roles')}
+          </h2>
           <p className='font-body-sm text-foreground-muted-light'>
             {t('settings.rolesHint')}
           </p>

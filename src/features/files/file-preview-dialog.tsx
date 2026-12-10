@@ -36,7 +36,8 @@ const LEVEL_PILL: Record<
 const EXT_ICON: Record<DemoFile['ext'], { icon: string; className: string }> = {
   pdf: {
     icon: 'picture_as_pdf',
-    className: 'border border-red-500/30 bg-red-500/15 text-red-700 dark:text-red-300',
+    className:
+      'border border-red-500/30 bg-red-500/15 text-red-700 dark:text-red-300',
   },
   docx: {
     icon: 'description',
@@ -169,7 +170,7 @@ export function FilePreviewDialog({
       <div
         className={cn(
           'relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-2xl',
-          fullscreen ? 'max-w-[1100px]' : 'max-w-5xl'
+          fullscreen ? 'max-w-275' : 'max-w-5xl'
         )}
       >
         <div className='flex shrink-0 items-center justify-between gap-4 border-b border-border px-6 py-4'>
@@ -241,7 +242,7 @@ export function FilePreviewDialog({
               />
 
               {previewable ? (
-                <div className='relative z-30 sticky bottom-2 mt-4 inline-flex items-center gap-3 rounded-full bg-foreground/85 px-4 py-1.5 text-[12px] text-background shadow-lg backdrop-blur-sm'>
+                <div className='sticky bottom-2 z-30 mt-4 inline-flex items-center gap-3 rounded-full bg-foreground/85 px-4 py-1.5 text-[12px] text-background shadow-lg backdrop-blur-sm'>
                   <div className='flex items-center gap-1.5'>
                     <button
                       type='button'
@@ -383,15 +384,13 @@ function PreviewPaneWatermark({ text }: { text: string }) {
       aria-hidden
       className='pointer-events-none absolute inset-0 z-20 overflow-hidden select-none'
     >
-      <div className='absolute top-1/2 left-1/2 flex w-[220%] -translate-x-1/2 -translate-y-1/2 -rotate-[28deg] flex-wrap content-center justify-center gap-x-12 gap-y-16'>
+      <div className='absolute top-1/2 left-1/2 flex w-[220%] -translate-x-1/2 -translate-y-1/2 rotate-[-28deg] flex-wrap content-center justify-center gap-x-12 gap-y-16'>
         {tiles.map((index) => (
           <span
             key={index}
             className={cn(
-              'whitespace-nowrap font-label-sm text-[12px] font-semibold tracking-wider',
-              index % 2 === 0
-                ? 'text-foreground/20'
-                : 'text-foreground/10'
+              'font-label-sm text-[12px] font-semibold tracking-wider whitespace-nowrap',
+              index % 2 === 0 ? 'text-foreground/20' : 'text-foreground/10'
             )}
           >
             {text}

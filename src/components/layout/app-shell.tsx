@@ -11,7 +11,7 @@ import { useAuthority } from '@/api/authority'
 import { profileApi } from '@/api/system'
 import { cn } from '@/lib/utils'
 import { useInboxAlerts } from '@/hooks/use-inbox-alerts'
-import { initials } from '@/components/business/avatar-uploader'
+import { initials } from '@/components/business/user-identity-data'
 import { BrandMark } from '@/components/business/brand-mark'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { GlobalCopilotPanel } from '@/components/copilot/global-copilot-panel'
@@ -21,7 +21,7 @@ import { Breadcrumbs } from '@/components/layout/breadcrumbs'
 import { GlobalSearchPalette } from '@/components/layout/global-search'
 import { GridBackdrop } from '@/components/layout/grid-backdrop'
 import { crumbsFor, navGroups, settingsEntry } from '@/components/layout/nav'
-import { useAppearance } from '@/components/providers/appearance-provider'
+import { useAppearance } from '@/components/providers/appearance-context'
 
 export function AppShell() {
   const { t } = useTranslation()
@@ -42,7 +42,10 @@ export function AppShell() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') {
+      if (
+        !(event.metaKey || event.ctrlKey) ||
+        event.key.toLowerCase() !== 'k'
+      ) {
         return
       }
       event.preventDefault()
@@ -198,7 +201,7 @@ export function AppShell() {
   return (
     <div className='relative min-h-screen bg-surface'>
       {appearance.gridBackground ? (
-        <GridBackdrop className='fixed inset-0 z-[1]' />
+        <GridBackdrop className='fixed inset-0 z-1' />
       ) : null}
       <div
         className={cn(
@@ -219,7 +222,7 @@ export function AppShell() {
         </div>
       ) : null}
       <div
-        className={cn('relative z-[2] flex min-h-screen flex-col', contentPad)}
+        className={cn('relative z-2 flex min-h-screen flex-col', contentPad)}
       >
         <header
           className={cn(
@@ -255,7 +258,7 @@ export function AppShell() {
               onClick={() => setSearchOpen(true)}
             >
               <MaterialIcon name='search' size={16} />
-              <span className='max-w-[160px] truncate lg:max-w-[220px]'>
+              <span className='max-w-40 truncate lg:max-w-55'>
                 {t('header.search')}
               </span>
               <kbd className='rounded border border-border-light bg-surface-container-lowest px-1 font-code-sm'>
@@ -371,10 +374,9 @@ export function AppShell() {
         open={appearanceOpen}
         onClose={() => setAppearanceOpen(false)}
       />
-      <GlobalSearchPalette
-        open={searchOpen}
-        onClose={() => setSearchOpen(false)}
-      />
+      {searchOpen ? (
+        <GlobalSearchPalette onClose={() => setSearchOpen(false)} />
+      ) : null}
       <GlobalCopilotPanel
         open={agentOpen}
         onClose={() => setAgentOpen(false)}

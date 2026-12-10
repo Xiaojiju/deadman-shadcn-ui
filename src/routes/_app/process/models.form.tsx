@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { ProcessFormDesignerPage } from '@/features/process/form-designer-page'
+import { FormRoute } from '@/features/process/form-designer-route-view'
 
 type FormSearch = {
   /** 要编排表单的流程定义 ID。 */
@@ -18,8 +18,3 @@ export const Route = createFileRoute('/_app/process/models/form')({
   }),
   component: FormRoute,
 })
-
-function FormRoute() {
-  const { definitionId } = Route.useSearch()
-  return <ProcessFormDesignerPage key={definitionId ?? 'none'} />
-}

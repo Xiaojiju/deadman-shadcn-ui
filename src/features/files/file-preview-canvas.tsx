@@ -79,14 +79,13 @@ export function FilePreviewCanvas({
       const workbook = XLSX.read(buffer, { type: 'array' })
       return workbook.SheetNames.map((name) => {
         const sheet = workbook.Sheets[name]
-        const rows = XLSX.utils.sheet_to_json<(string | number | boolean | null)[]>(
-          sheet,
-          {
-            header: 1,
-            defval: '',
-            raw: false,
-          }
-        ) as (string | number | boolean | null)[][]
+        const rows = XLSX.utils.sheet_to_json<
+          (string | number | boolean | null)[]
+        >(sheet, {
+          header: 1,
+          defval: '',
+          raw: false,
+        }) as (string | number | boolean | null)[][]
         return {
           name,
           rows: rows
@@ -108,9 +107,7 @@ export function FilePreviewCanvas({
   }
 
   if (blobQuery.isPending) {
-    return (
-      <LoadingPane label={t('files.previewLoading')} />
-    )
+    return <LoadingPane label={t('files.previewLoading')} />
   }
 
   if (blobQuery.isError || !blobQuery.data || !objectUrl) {
@@ -136,7 +133,7 @@ export function FilePreviewCanvas({
     <div className='relative w-full'>
       {kind === 'pdf' ? (
         <div
-          className='relative mx-auto w-full max-w-[760px] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-md'
+          className='relative mx-auto w-full max-w-190 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-md'
           style={scaleStyle}
         >
           <WatermarkLayer show={watermark} text={watermarkText} />
@@ -150,7 +147,7 @@ export function FilePreviewCanvas({
 
       {kind === 'image' ? (
         <div
-          className='relative mx-auto w-full max-w-[760px] overflow-hidden rounded-lg border border-slate-200 bg-white p-4 shadow-md'
+          className='relative mx-auto w-full max-w-190 overflow-hidden rounded-lg border border-slate-200 bg-white p-4 shadow-md'
           style={scaleStyle}
         >
           <WatermarkLayer show={watermark} text={watermarkText} />
@@ -165,7 +162,7 @@ export function FilePreviewCanvas({
 
       {kind === 'docx' ? (
         <div
-          className='relative mx-auto w-full max-w-[760px] overflow-hidden rounded-lg border border-slate-200 bg-white p-8 shadow-md'
+          className='relative mx-auto w-full max-w-190 overflow-hidden rounded-lg border border-slate-200 bg-white p-8 shadow-md'
           style={scaleStyle}
         >
           <WatermarkLayer show={watermark} text={watermarkText} />
@@ -265,7 +262,7 @@ function SpreadsheetPane({
 
   return (
     <div
-      className='relative mx-auto w-full max-w-[900px] overflow-hidden rounded-lg border border-border bg-card text-card-foreground shadow-md'
+      className='relative mx-auto w-full max-w-225 overflow-hidden rounded-lg border border-border bg-card text-card-foreground shadow-md'
       style={{
         transform: `scale(${zoom / 100})`,
         transformOrigin: 'top center',
@@ -305,7 +302,7 @@ function SpreadsheetPane({
                 {row.map((cell, cellIndex) => (
                   <td
                     key={`c-${rowIndex}-${cellIndex}`}
-                    className='max-w-[240px] truncate border-r border-border/60 px-3 py-2 text-foreground last:border-r-0'
+                    className='max-w-60 truncate border-r border-border/60 px-3 py-2 text-foreground last:border-r-0'
                     title={cell}
                   >
                     {cell || ' '}
@@ -338,15 +335,13 @@ function WatermarkLayer({ show, text }: { show: boolean; text: string }) {
       aria-hidden
       className='pointer-events-none absolute inset-0 z-20 overflow-hidden select-none'
     >
-      <div className='absolute top-1/2 left-1/2 flex w-[180%] -translate-x-1/2 -translate-y-1/2 -rotate-[28deg] flex-wrap content-center justify-center gap-x-10 gap-y-14'>
+      <div className='absolute top-1/2 left-1/2 flex w-[180%] -translate-x-1/2 -translate-y-1/2 rotate-[-28deg] flex-wrap content-center justify-center gap-x-10 gap-y-14'>
         {tiles.map((index) => (
           <span
             key={index}
             className={cn(
-              'whitespace-nowrap font-label-sm text-[13px] font-semibold tracking-wider',
-              index % 2 === 0
-                ? 'text-foreground/25'
-                : 'text-foreground/12'
+              'font-label-sm text-[13px] font-semibold tracking-wider whitespace-nowrap',
+              index % 2 === 0 ? 'text-foreground/25' : 'text-foreground/12'
             )}
           >
             {text}
@@ -357,21 +352,19 @@ function WatermarkLayer({ show, text }: { show: boolean; text: string }) {
   )
 }
 
-function LoadingPane({
-  label,
-  compact,
-}: {
-  label: string
-  compact?: boolean
-}) {
+function LoadingPane({ label, compact }: { label: string; compact?: boolean }) {
   return (
     <div
       className={cn(
         'flex flex-col items-center justify-center gap-2 text-muted-foreground',
-        compact ? 'py-10' : 'min-h-[320px]'
+        compact ? 'py-10' : 'min-h-80'
       )}
     >
-      <MaterialIcon name='progress_activity' size={28} className='animate-spin' />
+      <MaterialIcon
+        name='progress_activity'
+        size={28}
+        className='animate-spin'
+      />
       <span className='font-body-sm'>{label}</span>
     </div>
   )
@@ -387,7 +380,7 @@ function UnsupportedPane({
   description: string
 }) {
   return (
-    <div className='mx-auto w-full max-w-[520px] rounded-lg border border-border bg-card p-6 text-card-foreground shadow-md'>
+    <div className='mx-auto w-full max-w-130 rounded-lg border border-border bg-card p-6 text-card-foreground shadow-md'>
       <EmptyPanel icon={icon} title={title} description={description} />
     </div>
   )

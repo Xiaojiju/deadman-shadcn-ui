@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useTranslation } from 'react-i18next'
 import { Check } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { useAuthority } from '@/api/authority'
 import { rolesApi, type PermissionGroup } from '@/api/system'
 import { withSeed } from '@/lib/seeded-list'
 import { cn } from '@/lib/utils'
@@ -12,13 +13,12 @@ import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import { useAuthority } from '@/api/authority'
 import { DemoMark } from '@/components/business/demo-mark'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
-import { RefreshButton } from '@/components/business/refresh-button'
 import { Forbidden, PageStatus } from '@/components/business/page-state'
+import { RefreshButton } from '@/components/business/refresh-button'
 import { SurfaceCard } from '@/components/business/surface-card'
 
 type IconCategory = 'user' | 'security' | 'system' | 'storage'
@@ -182,7 +182,7 @@ function GroupEditorDialog({
       onClose={onClose}
       title={t('permissions.editorTitle')}
       description={t('permissions.editorSubtitle')}
-      className='max-w-[800px] rounded-2xl border-0 bg-surface-container-lowest shadow-xl'
+      className='max-w-200 rounded-2xl border-0 bg-surface-container-lowest shadow-xl'
       headerClassName='items-center border-b-0 bg-surface-subtle-light/60 px-6 py-4'
       bodyClassName='px-6 py-6'
       footerClassName='gap-3 border-t-0 bg-surface-subtle-light/60 px-6 py-4'
@@ -330,9 +330,7 @@ function GroupEditorDialog({
               variant='outline'
               size='sm'
               className='bg-surface-container-lowest px-3 text-foreground-muted-light shadow-sm hover:text-foreground-light'
-              onClick={() =>
-                onChange({ ...editor, icon: editor.initialIcon })
-              }
+              onClick={() => onChange({ ...editor, icon: editor.initialIcon })}
             >
               {t('permissions.restoreDefault')}
             </Button>
@@ -476,15 +474,15 @@ export function PermissionsPage() {
         description={t('permissions.subtitle')}
         actions={
           <>
-          <RefreshButton
-            spinning={catalog.isFetching}
-            label={t('common.refresh')}
-            onClick={() => void catalog.refetch()}
-          />
-          <Button onClick={() => openGroupEditor()}>
-            <MaterialIcon name='add_circle' size={18} />
-            {t('permissions.createGroup')}
-          </Button>
+            <RefreshButton
+              spinning={catalog.isFetching}
+              label={t('common.refresh')}
+              onClick={() => void catalog.refetch()}
+            />
+            <Button onClick={() => openGroupEditor()}>
+              <MaterialIcon name='add_circle' size={18} />
+              {t('permissions.createGroup')}
+            </Button>
           </>
         }
       />

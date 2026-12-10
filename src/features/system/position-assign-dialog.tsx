@@ -3,7 +3,12 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import type { Position, User } from '@/types/system'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { profileApi, departmentsApi, positionsApi, usersApi } from '@/api/system'
+import {
+  profileApi,
+  departmentsApi,
+  positionsApi,
+  usersApi,
+} from '@/api/system'
 import { SEED_USERS } from '@/lib/demo-seed'
 import { withSeed } from '@/lib/seeded-list'
 import { cn } from '@/lib/utils'
@@ -21,10 +26,8 @@ import {
 import { DemoMark } from '@/components/business/demo-mark'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
-import {
-  UserIdentity,
-  toUserIdentity,
-} from '@/components/business/user-identity'
+import { UserIdentity } from '@/components/business/user-identity'
+import { toUserIdentity } from '@/components/business/user-identity-data'
 
 type DutyType = 'PRIMARY' | 'SECONDARY'
 
@@ -150,13 +153,15 @@ export function PositionAssignDialog({
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
-  const capacity = position.capacity && position.capacity > 0 ? position.capacity : null
+  const capacity =
+    position.capacity && position.capacity > 0 ? position.capacity : null
   const selectedCount = rows.length
   const ratio =
     capacity != null && capacity > 0
       ? Math.min(100, (selectedCount / capacity) * 100)
       : 0
-  const remaining = capacity != null ? Math.max(0, capacity - selectedCount) : null
+  const remaining =
+    capacity != null ? Math.max(0, capacity - selectedCount) : null
   const quotaOk = capacity == null || selectedCount <= capacity
   const addedCount = rows.filter((row) => !originalIds.has(row.userId)).length
   const originalCount = rows.filter((row) => originalIds.has(row.userId)).length
@@ -304,7 +309,7 @@ export function PositionAssignDialog({
         role='dialog'
         aria-modal='true'
         aria-labelledby='position-assign-title'
-        className='relative z-10 my-auto flex max-h-[942px] w-full max-w-[960px] flex-col overflow-hidden rounded-xl bg-surface-container-lowest shadow-xl'
+        className='relative z-10 my-auto flex max-h-235.5 w-full max-w-240 flex-col overflow-hidden rounded-xl bg-surface-container-lowest shadow-xl'
       >
         <div className='flex items-start justify-between px-space-lg py-space-md'>
           <div className='min-w-0 space-y-0.5'>
@@ -328,7 +333,9 @@ export function PositionAssignDialog({
                 {position.name}
               </span>
               {' - '}
-              <span className='font-code-sm text-secondary'>{position.code}</span>
+              <span className='font-code-sm text-secondary'>
+                {position.code}
+              </span>
               {t('positions.assignSubtitleAfter')}
             </p>
           </div>
@@ -347,9 +354,11 @@ export function PositionAssignDialog({
             <div className='flex items-center gap-1.5 font-label-sm text-foreground-muted-light'>
               <MaterialIcon name='domain' size={16} />
               <span>{t('positions.assignDept')}</span>
-              <span className='font-body-md-medium text-on-surface'>{deptPath}</span>
+              <span className='font-body-md-medium text-on-surface'>
+                {deptPath}
+              </span>
               {position.scope === 'global' ? (
-                <span className='rounded bg-secondary-fixed px-1.5 py-0.5 text-[11px] font-label-sm font-semibold text-on-secondary-fixed'>
+                <span className='rounded bg-secondary-fixed px-1.5 py-0.5 font-label-sm text-[11px] font-semibold text-on-secondary-fixed'>
                   {t('positions.assignGlobalTag')}
                 </span>
               ) : null}
@@ -363,7 +372,7 @@ export function PositionAssignDialog({
               </span>
             </div>
           </div>
-          <div className='flex min-w-[240px] items-center gap-3'>
+          <div className='flex min-w-60 items-center gap-3'>
             <div className='flex-1 space-y-1'>
               <div className='flex items-center justify-between font-label-sm'>
                 <span className='text-foreground-muted-light'>
@@ -379,7 +388,9 @@ export function PositionAssignDialog({
                         selected: selectedCount,
                         capacity,
                       })
-                    : t('positions.assignQuotaSelected', { count: selectedCount })}
+                    : t('positions.assignQuotaSelected', {
+                        count: selectedCount,
+                      })}
                 </span>
               </div>
               <div className='h-1.5 w-full overflow-hidden rounded-full bg-surface-variant'>
@@ -388,12 +399,14 @@ export function PositionAssignDialog({
                     'h-full rounded-full transition-all duration-300',
                     quotaOk ? 'bg-secondary' : 'bg-status-destructive'
                   )}
-                  style={{ width: `${capacity != null ? Math.min(100, ratio) : 0}%` }}
+                  style={{
+                    width: `${capacity != null ? Math.min(100, ratio) : 0}%`,
+                  }}
                 />
               </div>
             </div>
             {remaining != null ? (
-              <span className='whitespace-nowrap rounded bg-status-warning-bg-light px-2 py-0.5 font-label-sm font-semibold text-status-warning dark:bg-status-warning-bg-dark'>
+              <span className='rounded bg-status-warning-bg-light px-2 py-0.5 font-label-sm font-semibold whitespace-nowrap text-status-warning dark:bg-status-warning-bg-dark'>
                 {t('positions.assignRemaining', { count: remaining })}
               </span>
             ) : null}
@@ -416,7 +429,7 @@ export function PositionAssignDialog({
                   {available.length}
                 </span>
               </div>
-              <label className='flex cursor-pointer select-none items-center gap-1.5 font-label-sm text-foreground-muted-light hover:text-on-surface'>
+              <label className='flex cursor-pointer items-center gap-1.5 font-label-sm text-foreground-muted-light select-none hover:text-on-surface'>
                 <Checkbox
                   checked={allFilteredChecked}
                   onCheckedChange={(value) => {
@@ -454,7 +467,9 @@ export function PositionAssignDialog({
                   </SelectTrigger>
                   <SelectContent position='popper'>
                     <SelectGroup>
-                      <SelectItem value='__all__'>{t('positions.assignDeptAll')}</SelectItem>
+                      <SelectItem value='__all__'>
+                        {t('positions.assignDeptAll')}
+                      </SelectItem>
                       {(departments.data ?? []).map((dept) => (
                         <SelectItem key={dept.id} value={dept.id}>
                           {dept.name}
@@ -766,13 +781,16 @@ export function PositionAssignDialog({
         </div>
 
         <div className='mx-space-lg mb-space-sm flex flex-wrap items-center justify-between gap-space-sm rounded-lg bg-surface-subtle-light/40 p-space-sm'>
-          <label className='flex cursor-pointer select-none items-center gap-2'>
-            <Checkbox checked={notify} onCheckedChange={(v) => setNotify(v === true)} />
+          <label className='flex cursor-pointer items-center gap-2 select-none'>
+            <Checkbox
+              checked={notify}
+              onCheckedChange={(v) => setNotify(v === true)}
+            />
             <span className='font-body-sm text-on-surface'>
               {t('positions.assignNotify')}
             </span>
           </label>
-          <label className='flex cursor-pointer select-none items-center gap-2'>
+          <label className='flex cursor-pointer items-center gap-2 select-none'>
             <Checkbox
               checked={writeAudit}
               onCheckedChange={(v) => setWriteAudit(v === true)}

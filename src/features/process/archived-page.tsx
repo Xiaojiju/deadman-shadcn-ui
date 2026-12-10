@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useTranslation } from 'react-i18next'
 import i18n from '@/i18n'
+import { useTranslation } from 'react-i18next'
 import { useAuthority } from '@/api/authority'
 import {
   archivesApi,
@@ -40,9 +40,11 @@ export function ProcessArchivedPage() {
     enabled: allowed,
   })
 
-  const records = listQuery.data?.records ?? []
-  const selected =
-    records.find((item) => item.id === selectedId) ?? records[0]
+  const records = useMemo(
+    () => listQuery.data?.records ?? [],
+    [listQuery.data?.records]
+  )
+  const selected = records.find((item) => item.id === selectedId) ?? records[0]
 
   const detailQuery = useQuery({
     queryKey: ['process-archive', selected?.id],
@@ -123,7 +125,7 @@ export function ProcessArchivedPage() {
 
       <SurfaceCard className='p-4'>
         <div className='flex flex-wrap items-end gap-3'>
-          <div className='w-full max-w-md min-w-[220px] flex-1'>
+          <div className='w-full max-w-md min-w-55 flex-1'>
             <div className='mb-1 font-label-sm text-foreground-muted-light'>
               关键词
             </div>
@@ -174,11 +176,17 @@ export function ProcessArchivedPage() {
             <span className='font-label-sm font-semibold tracking-wider text-foreground-muted-light uppercase'>
               归档队列（{records.length} 条）
             </span>
-            <span className='font-code-sm text-foreground-muted-light'>只读快照</span>
+            <span className='font-code-sm text-foreground-muted-light'>
+              只读快照
+            </span>
           </div>
           {listQuery.isLoading ? (
             <SurfaceCard>
-              <EmptyPanel dense icon='hourglass_empty' title={t('copy.arc.loading')} />
+              <EmptyPanel
+                dense
+                icon='hourglass_empty'
+                title={t('copy.arc.loading')}
+              />
             </SurfaceCard>
           ) : records.length === 0 ? (
             <SurfaceCard>
@@ -278,7 +286,10 @@ function ArchiveDetail({
             '—'
           }
         />
-        <Field label='归档时间' value={detail?.archivedAt || summary.archivedAt || '—'} />
+        <Field
+          label='归档时间'
+          value={detail?.archivedAt || summary.archivedAt || '—'}
+        />
       </div>
       <div className='rounded-lg border border-border-light/60 bg-surface-subtle-light p-3'>
         <FormValuesPanel
@@ -302,7 +313,9 @@ function ArchiveDetail({
                   [{item.scope}
                   {item.nodeCode ? `:${item.nodeCode}` : ''}]
                 </span>{' '}
-                <span className='font-semibold text-on-surface'>{item.key}</span>
+                <span className='font-semibold text-on-surface'>
+                  {item.key}
+                </span>
                 {' = '}
                 <span className='break-all whitespace-pre-wrap'>
                   {item.value ?? 'null'}
@@ -314,12 +327,19 @@ function ArchiveDetail({
       ) : null}
       <ol className='flex flex-col'>
         {loading ? (
-          <li className='font-body-sm text-foreground-muted-light'>加载时间轴…</li>
+          <li className='font-body-sm text-foreground-muted-light'>
+            加载时间轴…
+          </li>
         ) : timeline.length === 0 ? (
-          <li className='font-body-sm text-foreground-muted-light'>快照无时间轴</li>
+          <li className='font-body-sm text-foreground-muted-light'>
+            快照无时间轴
+          </li>
         ) : (
           timeline.map((step, index) => (
-            <li key={step.taskId || `${step.nodeCode}-${index}`} className='flex gap-3'>
+            <li
+              key={step.taskId || `${step.nodeCode}-${index}`}
+              className='flex gap-3'
+            >
               <div className='relative flex w-5 shrink-0 flex-col items-center'>
                 {index < timeline.length - 1 ? (
                   <span
@@ -428,12 +448,16 @@ function ArchiveStat({
   return (
     <SurfaceCard className='border border-border-light/70 p-4 shadow-xs'>
       <div className='mb-2 flex items-center justify-between'>
-        <span className='font-label-sm font-semibold text-on-surface'>{title}</span>
+        <span className='font-label-sm font-semibold text-on-surface'>
+          {title}
+        </span>
         <MaterialIcon name={glyph} size={20} className={glyphClass} />
       </div>
       <div className='font-headline-lg text-2xl font-bold text-on-surface'>
         {value}{' '}
-        <span className='text-sm font-normal text-foreground-muted-light'>个</span>
+        <span className='text-sm font-normal text-foreground-muted-light'>
+          个
+        </span>
       </div>
       <p className='mt-1 font-label-sm text-foreground-muted-light'>{meta}</p>
       <div className='mt-2.5 h-1.5 overflow-hidden rounded-full bg-surface-container-low'>

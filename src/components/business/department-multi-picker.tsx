@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Department } from '@/types/system'
 import { cn } from '@/lib/utils'
+import { useTreeExpansion } from '@/hooks/use-tree-expansion'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { EmptyPanel } from '@/components/business/empty-panel'
@@ -63,7 +64,7 @@ export function DepartmentMultiPicker({
 }) {
   const { t } = useTranslation()
   const [query, setQuery] = useState('')
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
+  const [expanded, setExpanded] = useTreeExpansion(departments)
 
   const childrenMap = useMemo(
     () => buildDeptChildrenMap(departments),
@@ -73,17 +74,6 @@ export function DepartmentMultiPicker({
     () => new Map(departments.map((item) => [item.id, item])),
     [departments]
   )
-
-  useEffect(() => {
-    if (!departments.length || expanded.size) return
-    const roots = departments
-      .filter((item) => !item.parentId)
-      .map((item) => item.id)
-    const withChildren = departments
-      .filter((item) => departments.some((child) => child.parentId === item.id))
-      .map((item) => item.id)
-    setExpanded(new Set([...roots, ...withChildren].slice(0, 8)))
-  }, [departments, expanded.size])
 
   const filteredDepartments = useMemo(() => {
     const keyword = query.trim().toLowerCase()

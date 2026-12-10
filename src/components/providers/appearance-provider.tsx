@@ -1,7 +1,5 @@
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useState,
@@ -20,32 +18,12 @@ import {
   writeAppearance,
   writeNotificationPrefs,
   type AppearanceConfig,
-  type AppLocale,
-  type ColorMode,
-  type CornerRadius,
-  type Density,
-  type NotificationPrefs,
-  type ThemePresetId,
 } from '@/lib/appearance'
+import {
+  AppearanceContext,
+  type AppearanceContextValue,
+} from '@/components/providers/appearance-context'
 import { HappyModeEffects } from '@/components/providers/happy-mode-effects'
-
-interface AppearanceContextValue {
-  appearance: AppearanceConfig
-  prefs: NotificationPrefs
-  setMode: (mode: ColorMode) => void
-  setPreset: (preset: ThemePresetId) => void
-  setBrandColor: (color: string) => void
-  setLocale: (locale: AppLocale) => void
-  setDensity: (density: Density) => void
-  setCornerRadius: (radius: CornerRadius) => void
-  setGridBackground: (enabled: boolean) => void
-  setHappyMode: (enabled: boolean) => void
-  resetAppearance: () => void
-  setPrefs: (prefs: NotificationPrefs) => void
-  resetPrefs: () => void
-}
-
-const AppearanceContext = createContext<AppearanceContextValue | null>(null)
 
 export function AppearanceProvider({ children }: { children: ReactNode }) {
   const { i18n } = useTranslation()
@@ -109,10 +87,4 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
       {children}
     </AppearanceContext.Provider>
   )
-}
-
-export function useAppearance() {
-  const value = useContext(AppearanceContext)
-  if (!value) throw new Error('AppearanceProvider is required')
-  return value
 }

@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
-import { useTranslation } from 'react-i18next'
+import { useMemo, useState } from 'react'
 import type { Department, Role, User } from '@/types/system'
+import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -11,16 +11,12 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
-import {
-  DepartmentOrgTree,
-  collectDepartmentDescendantIds,
-} from '@/components/business/department-org-tree'
+import { DepartmentOrgTree } from '@/components/business/department-org-tree'
+import { collectDepartmentDescendantIds } from '@/components/business/department-tree-data'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
-import {
-  UserIdentity,
-  toUserIdentity,
-} from '@/components/business/user-identity'
+import { UserIdentity } from '@/components/business/user-identity'
+import { toUserIdentity } from '@/components/business/user-identity-data'
 
 function parseIds(value: string | undefined) {
   if (!value?.trim()) return [] as string[]
@@ -51,7 +47,8 @@ export function UserAssigneePicker({
   multiple = false,
   disabled,
   placeholder,
-  openRequest = 0,
+  open: controlledOpen,
+  onOpenChange,
   onChange,
 }: {
   users: User[]
@@ -61,18 +58,20 @@ export function UserAssigneePicker({
   multiple?: boolean
   disabled?: boolean
   placeholder?: string
-  /** 递增时打开选择框，供外部在切换到「特定用户」时直接弹出 */
-  openRequest?: number
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
   onChange: (nextValue: string) => void
 }) {
   const { t } = useTranslation()
   const prompt = placeholder ?? t('copy.pick.singleTitle')
-  const [open, setOpen] = useState(false)
+  const [localOpen, setLocalOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [deptId, setDeptId] = useState('')
-  const [draftIds, setDraftIds] = useState<string[]>([])
+  const [draft, setDraft] = useState<{ value: string; ids: string[] }>()
 
+  const open = controlledOpen ?? localOpen
   const selectedIds = useMemo(() => parseIds(value), [value])
+  const draftIds = draft?.value === value ? draft.ids : selectedIds
   const selectedUsers = useMemo(
     () =>
       selectedIds
@@ -81,17 +80,13 @@ export function UserAssigneePicker({
     [selectedIds, users]
   )
 
-  useEffect(() => {
-    if (!openRequest) return
-    setOpen(true)
-  }, [openRequest])
-
-  useEffect(() => {
-    if (!open) return
-    setDraftIds(parseIds(value))
+  function changeOpen(nextOpen: boolean) {
+    setDraft(undefined)
     setQuery('')
     setDeptId('')
-  }, [open, value])
+    if (controlledOpen === undefined) setLocalOpen(nextOpen)
+    onOpenChange?.(nextOpen)
+  }
 
   const filteredUsers = useMemo(() => {
     const keyword = query.trim().toLowerCase()
@@ -113,22 +108,17 @@ export function UserAssigneePicker({
   }, [users, departments, deptId, query])
 
   function toggleDraft(id: string, checked: boolean) {
-    if (multiple) {
-      setDraftIds((current) =>
-        checked
-          ? current.includes(id)
-            ? current
-            : [...current, id]
-          : current.filter((item) => item !== id)
-      )
-      return
-    }
-    setDraftIds(checked ? [id] : [])
+    setDraft((current) => {
+      const ids = current?.value === value ? current.ids : selectedIds
+      if (!multiple) return { value, ids: checked ? [id] : [] }
+      if (!checked) return { value, ids: ids.filter((item) => item !== id) }
+      return { value, ids: ids.includes(id) ? ids : [...ids, id] }
+    })
   }
 
   function confirm() {
     onChange([...new Set(draftIds)].join(','))
-    setOpen(false)
+    changeOpen(false)
   }
 
   const draftUsers = draftIds
@@ -154,9 +144,7 @@ export function UserAssigneePicker({
                 disabled={disabled}
                 className='shrink-0 text-foreground-muted-light hover:text-status-destructive'
                 onClick={() =>
-                  onChange(
-                    selectedIds.filter((id) => id !== user.id).join(',')
-                  )
+                  onChange(selectedIds.filter((id) => id !== user.id).join(','))
                 }
               >
                 <MaterialIcon name='close' size={14} />
@@ -171,7 +159,7 @@ export function UserAssigneePicker({
         variant='outline'
         disabled={disabled}
         className='h-9 w-full justify-between font-body-sm'
-        onClick={() => setOpen(true)}
+        onClick={() => changeOpen(true)}
       >
         <span className='truncate text-foreground-muted-light'>
           {selectedUsers.length
@@ -185,8 +173,10 @@ export function UserAssigneePicker({
 
       <Dialog
         open={open}
-        onClose={() => setOpen(false)}
-        title={multiple ? t('copy.pick.multiTitle') : t('copy.pick.singleTitle')}
+        onClose={() => changeOpen(false)}
+        title={
+          multiple ? t('copy.pick.multiTitle') : t('copy.pick.singleTitle')
+        }
         description={t('copy.pick.description')}
         className='max-w-3xl'
         bodyClassName='p-0'
@@ -196,7 +186,7 @@ export function UserAssigneePicker({
               {t('copy.pick.selected', { count: draftIds.length })}
             </span>
             <div className='flex gap-2'>
-              <Button variant='outline' onClick={() => setOpen(false)}>
+              <Button variant='outline' onClick={() => changeOpen(false)}>
                 取消
               </Button>
               <Button
@@ -209,14 +199,14 @@ export function UserAssigneePicker({
           </div>
         }
       >
-        <div className='grid min-h-[420px] grid-cols-1 md:grid-cols-[240px_1fr]'>
+        <div className='grid min-h-105 grid-cols-1 md:grid-cols-[240px_1fr]'>
           <aside className='border-b border-border-light p-3 md:border-r md:border-b-0'>
             <DepartmentOrgTree
               departments={departments}
               selectedId={deptId}
               onSelect={setDeptId}
               dense
-              className='h-[380px]'
+              className='h-95'
             />
           </aside>
           <div className='flex min-h-0 flex-col gap-2 p-3'>
@@ -240,7 +230,9 @@ export function UserAssigneePicker({
                     key={user.id}
                     className='inline-flex max-w-full items-center gap-1 rounded-full bg-secondary-fixed/50 px-2 py-0.5 font-label-sm text-secondary'
                   >
-                    <span className='truncate'>{user.name || user.username}</span>
+                    <span className='truncate'>
+                      {user.name || user.username}
+                    </span>
                     <button
                       type='button'
                       onClick={() => toggleDraft(user.id, false)}
@@ -384,10 +376,7 @@ export function RoleAssigneePicker({
             <MaterialIcon name='expand_more' size={16} />
           </Button>
         </PopoverTrigger>
-        <PopoverContent
-          align='start'
-          className='w-[min(100vw-2rem,320px)] p-2'
-        >
+        <PopoverContent align='start' className='w-[min(100vw-2rem,320px)] p-2'>
           <div className='relative mb-2'>
             <MaterialIcon
               name='search'

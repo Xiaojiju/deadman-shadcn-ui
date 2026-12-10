@@ -7,7 +7,7 @@ import { useAuthority } from '@/api/authority'
 import { signOut } from '@/api/auth'
 import { profileApi } from '@/api/system'
 import { cn } from '@/lib/utils'
-import { initials } from '@/components/business/avatar-uploader'
+import { initials } from '@/components/business/user-identity-data'
 
 export function AccountMenu({
   open,

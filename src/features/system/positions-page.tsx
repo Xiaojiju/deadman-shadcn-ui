@@ -9,7 +9,8 @@ import { SEED_DEPARTMENTS, SEED_POSITIONS } from '@/lib/demo-seed'
 import { withSeed } from '@/lib/seeded-list'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button-variants'
 import { Checkbox } from '@/components/ui/checkbox'
 import {
   DropdownMenu,
@@ -31,15 +32,12 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
-import { DemoMark } from '@/components/business/demo-mark'
-import { PositionAssignDialog } from '@/features/system/position-assign-dialog'
-import { PositionAuditDrawer } from '@/features/system/position-audit-drawer'
-import { PositionDeleteDialog } from '@/features/system/position-delete-dialog'
 import { AppPagination } from '@/components/business/app-pagination'
+import { DemoMark } from '@/components/business/demo-mark'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
-import { RefreshButton } from '@/components/business/refresh-button'
 import { Forbidden, PageStatus } from '@/components/business/page-state'
+import { RefreshButton } from '@/components/business/refresh-button'
 import {
   ScrollTable,
   StickyActionTd,
@@ -47,18 +45,15 @@ import {
   TableTd,
   TableTh,
 } from '@/components/business/scroll-table'
+import { PositionAssignDialog } from '@/features/system/position-assign-dialog'
+import { PositionAuditDrawer } from '@/features/system/position-audit-drawer'
+import { PositionDeleteDialog } from '@/features/system/position-delete-dialog'
 
 type ScopeFilter = 'all' | 'global' | 'department'
 type StatusFilter = 'all' | 'enabled' | 'disabled'
 type BatchKind = 'enable' | 'disable' | 'delete'
 type TableColumn =
-  | 'code'
-  | 'department'
-  | 'members'
-  | 'grade'
-  | 'sort'
-  | 'status'
-  | 'created'
+  'code' | 'department' | 'members' | 'grade' | 'sort' | 'status' | 'created'
 
 const TABLE_COLUMNS: TableColumn[] = [
   'code',
@@ -156,10 +151,7 @@ export function PositionsPage() {
   ).size
   const pageCount = Math.max(1, Math.ceil(visible.length / pageSize) || 1)
   const safePage = Math.min(page, pageCount)
-  const pageRows = visible.slice(
-    (safePage - 1) * pageSize,
-    safePage * pageSize
-  )
+  const pageRows = visible.slice((safePage - 1) * pageSize, safePage * pageSize)
   const pageIds = pageRows.map((item) => item.id)
   const allPageSelected =
     pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id))
@@ -230,7 +222,8 @@ export function PositionsPage() {
     onError: (error: Error) => toast.error(error.message || t('common.error')),
   })
   const batchRemove = useMutation({
-    mutationFn: () => Promise.all(selectedReal.map((id) => positionsApi.remove(id))),
+    mutationFn: () =>
+      Promise.all(selectedReal.map((id) => positionsApi.remove(id))),
     onSuccess: () => {
       setBatchKind(null)
       setSelectedIds([])
@@ -458,7 +451,7 @@ export function PositionsPage() {
           </div>
         </div>
         <div className='flex flex-wrap items-end gap-2'>
-          <div className='flex w-[200px] shrink-0 flex-col gap-1.5'>
+          <div className='flex w-50 shrink-0 flex-col gap-1.5'>
             <Label className='font-label-sm text-foreground-muted-light'>
               {t('positions.searchLabel')}
             </Label>
@@ -479,7 +472,7 @@ export function PositionsPage() {
               />
             </div>
           </div>
-          <div className='flex w-[200px] shrink-0 flex-col gap-1.5'>
+          <div className='flex w-50 shrink-0 flex-col gap-1.5'>
             <Label className='font-label-sm text-foreground-muted-light'>
               {t('positions.filterDeptLabel')}
             </Label>
@@ -509,7 +502,7 @@ export function PositionsPage() {
               </SelectContent>
             </Select>
           </div>
-          <div className='flex w-[200px] shrink-0 flex-col gap-1.5'>
+          <div className='flex w-50 shrink-0 flex-col gap-1.5'>
             <Label className='font-label-sm text-foreground-muted-light'>
               {t('positions.statusLabel')}
             </Label>
@@ -584,282 +577,280 @@ export function PositionsPage() {
             </div>
           </div>
           <ScrollTable minWidth={1280} className='rounded-none border-0'>
-              <thead>
-                <tr>
-                  <TableTh className='w-12 text-center'>
-                    <Checkbox
-                      checked={
-                        allPageSelected
-                          ? true
-                          : somePageSelected
-                            ? 'indeterminate'
-                            : false
-                      }
-                      disabled={pageIds.length === 0}
-                      onCheckedChange={(value) => togglePage(value === true)}
-                    />
-                  </TableTh>
-                  <TableTh>{t('positions.colName')}</TableTh>
-                  {shownColumns.includes('code') ? (
-                    <TableTh>{t('positions.colCode')}</TableTh>
-                  ) : null}
-                  {shownColumns.includes('department') ? (
-                    <TableTh>{t('positions.colDept')}</TableTh>
-                  ) : null}
-                  {shownColumns.includes('members') ? (
-                    <TableTh className='text-center'>
-                      {t('positions.colMembers')}
-                    </TableTh>
-                  ) : null}
-                  {shownColumns.includes('grade') ? (
-                    <TableTh>{t('positions.colGrade')}</TableTh>
-                  ) : null}
-                  {shownColumns.includes('sort') ? (
-                    <TableTh className='text-center'>
-                      {t('positions.colSort')}
-                    </TableTh>
-                  ) : null}
-                  {shownColumns.includes('status') ? (
-                    <TableTh>{t('positions.colStatus')}</TableTh>
-                  ) : null}
-                  {shownColumns.includes('created') ? (
-                    <TableTh>{t('positions.colCreated')}</TableTh>
-                  ) : null}
-                  <StickyActionTh className='pr-6 text-right'>
-                    {t('positions.colActions')}
-                  </StickyActionTh>
-                </tr>
-              </thead>
-              <tbody className='font-body-sm text-on-surface'>
-                {pageRows.length === 0 ? (
-                  <tr>
-                    <td colSpan={3 + shownColumns.length}>
-                      <EmptyPanel
-                        dense
-                        title={t('common.empty')}
-                        description={t('common.noResult')}
-                      />
-                    </td>
-                  </tr>
+            <thead>
+              <tr>
+                <TableTh className='w-12 text-center'>
+                  <Checkbox
+                    checked={
+                      allPageSelected
+                        ? true
+                        : somePageSelected
+                          ? 'indeterminate'
+                          : false
+                    }
+                    disabled={pageIds.length === 0}
+                    onCheckedChange={(value) => togglePage(value === true)}
+                  />
+                </TableTh>
+                <TableTh>{t('positions.colName')}</TableTh>
+                {shownColumns.includes('code') ? (
+                  <TableTh>{t('positions.colCode')}</TableTh>
                 ) : null}
-                {pageRows.map((item) => {
-                  const global = item.scope === 'global'
-                  return (
-                    <tr
-                      key={item.id}
-                      className={cn(
-                        'group border-b border-surface-container-low transition-colors last:border-0 hover:bg-surface-container-low/40',
-                        !item.enabled && 'opacity-85'
-                      )}
-                    >
-                      <TableTd className='text-center'>
-                        <Checkbox
-                          checked={selectedIds.includes(item.id)}
-                          onCheckedChange={(value) => {
-                            const checked = value === true
-                            setSelectedIds((current) =>
-                              checked
-                                ? [...current, item.id]
-                                : current.filter((id) => id !== item.id)
-                            )
-                          }}
-                        />
-                      </TableTd>
+                {shownColumns.includes('department') ? (
+                  <TableTh>{t('positions.colDept')}</TableTh>
+                ) : null}
+                {shownColumns.includes('members') ? (
+                  <TableTh className='text-center'>
+                    {t('positions.colMembers')}
+                  </TableTh>
+                ) : null}
+                {shownColumns.includes('grade') ? (
+                  <TableTh>{t('positions.colGrade')}</TableTh>
+                ) : null}
+                {shownColumns.includes('sort') ? (
+                  <TableTh className='text-center'>
+                    {t('positions.colSort')}
+                  </TableTh>
+                ) : null}
+                {shownColumns.includes('status') ? (
+                  <TableTh>{t('positions.colStatus')}</TableTh>
+                ) : null}
+                {shownColumns.includes('created') ? (
+                  <TableTh>{t('positions.colCreated')}</TableTh>
+                ) : null}
+                <StickyActionTh className='pr-6 text-right'>
+                  {t('positions.colActions')}
+                </StickyActionTh>
+              </tr>
+            </thead>
+            <tbody className='font-body-sm text-on-surface'>
+              {pageRows.length === 0 ? (
+                <tr>
+                  <td colSpan={3 + shownColumns.length}>
+                    <EmptyPanel
+                      dense
+                      title={t('common.empty')}
+                      description={t('common.noResult')}
+                    />
+                  </td>
+                </tr>
+              ) : null}
+              {pageRows.map((item) => {
+                const global = item.scope === 'global'
+                return (
+                  <tr
+                    key={item.id}
+                    className={cn(
+                      'group border-b border-surface-container-low transition-colors last:border-0 hover:bg-surface-container-low/40',
+                      !item.enabled && 'opacity-85'
+                    )}
+                  >
+                    <TableTd className='text-center'>
+                      <Checkbox
+                        checked={selectedIds.includes(item.id)}
+                        onCheckedChange={(value) => {
+                          const checked = value === true
+                          setSelectedIds((current) =>
+                            checked
+                              ? [...current, item.id]
+                              : current.filter((id) => id !== item.id)
+                          )
+                        }}
+                      />
+                    </TableTd>
+                    <TableTd className={cellY}>
+                      <div className='flex flex-wrap items-center gap-2'>
+                        <span
+                          className={cn(
+                            'font-body-md-medium text-on-surface',
+                            !item.enabled &&
+                              'text-foreground-muted-light line-through'
+                          )}
+                        >
+                          {item.name}
+                        </span>
+                        <Badge
+                          className={cn(
+                            'gap-0.5 rounded-full font-label-sm font-normal',
+                            global
+                              ? 'bg-secondary-fixed text-on-secondary-fixed'
+                              : 'bg-surface-container text-foreground-muted-light'
+                          )}
+                        >
+                          <MaterialIcon
+                            name={global ? 'public' : 'domain'}
+                            size={13}
+                          />
+                          {global
+                            ? t('positions.scopeGlobalBadge')
+                            : t('positions.scopeDeptBadge')}
+                        </Badge>
+                      </div>
+                    </TableTd>
+                    {shownColumns.includes('code') ? (
                       <TableTd className={cellY}>
-                        <div className='flex flex-wrap items-center gap-2'>
-                          <span
-                            className={cn(
-                              'font-body-md-medium text-on-surface',
-                              !item.enabled &&
-                                'text-foreground-muted-light line-through'
-                            )}
+                        <div className='flex items-center gap-1.5 font-code-sm text-foreground-muted-light group-hover:text-on-surface'>
+                          <span>{item.code}</span>
+                          <button
+                            type='button'
+                            className='opacity-0 transition-opacity group-hover:opacity-100 hover:text-secondary'
+                            title={t('positions.copyCode')}
+                            aria-label={t('positions.copyCode')}
+                            onClick={() => void copyCode(item.code)}
                           >
-                            {item.name}
-                          </span>
-                          <Badge
-                            className={cn(
-                              'gap-0.5 rounded-full font-label-sm font-normal',
-                              global
-                                ? 'bg-secondary-fixed text-on-secondary-fixed'
-                                : 'bg-surface-container text-foreground-muted-light'
-                            )}
-                          >
-                            <MaterialIcon
-                              name={global ? 'public' : 'domain'}
-                              size={13}
-                            />
-                            {global
-                              ? t('positions.scopeGlobalBadge')
-                              : t('positions.scopeDeptBadge')}
-                          </Badge>
+                            <MaterialIcon name='content_copy' size={15} />
+                          </button>
                         </div>
                       </TableTd>
-                      {shownColumns.includes('code') ? (
-                        <TableTd className={cellY}>
-                          <div className='flex items-center gap-1.5 font-code-sm text-foreground-muted-light group-hover:text-on-surface'>
-                            <span>{item.code}</span>
-                            <button
-                              type='button'
-                              className='opacity-0 transition-opacity group-hover:opacity-100 hover:text-secondary'
-                              title={t('positions.copyCode')}
-                              aria-label={t('positions.copyCode')}
-                              onClick={() => void copyCode(item.code)}
-                            >
-                              <MaterialIcon name='content_copy' size={15} />
-                            </button>
-                          </div>
-                        </TableTd>
-                      ) : null}
-                      {shownColumns.includes('department') ? (
-                        <TableTd className={cellY}>
-                          {global ? (
-                            <span className='inline-flex rounded bg-surface-container px-2 py-0.5 font-label-sm text-foreground-muted-light'>
-                              {t('positions.deptUnlimited')}
-                            </span>
-                          ) : (
-                            <span
-                              className={cn(
-                                'font-body-sm',
-                                item.enabled
-                                  ? 'text-on-surface'
-                                  : 'text-foreground-muted-light'
-                              )}
-                            >
-                              {departmentLabel(
-                                item,
-                                departmentsSeeded.items
-                              ) || t('common.dash')}
-                            </span>
-                          )}
-                        </TableTd>
-                      ) : null}
-                      {shownColumns.includes('members') ? (
-                        <TableTd className={cn('text-center', cellY)}>
-                          {item.members > 0 ? (
-                            <button
-                              type='button'
-                              className='inline-flex items-center gap-1 font-body-md-medium text-secondary hover:underline'
-                              onClick={() => setAssigning(item)}
-                            >
-                              {t('positions.memberCount', {
-                                count: item.members,
-                              })}
-                              <MaterialIcon name='arrow_outward' size={14} />
-                            </button>
-                          ) : (
-                            <span className='font-body-md-medium text-foreground-muted-light'>
-                              {t('positions.memberCount', { count: 0 })}
-                            </span>
-                          )}
-                        </TableTd>
-                      ) : null}
-                      {shownColumns.includes('grade') ? (
-                        <TableTd
-                          className={cn(
-                            'font-body-sm text-foreground-muted-light',
-                            cellY
-                          )}
-                        >
-                          {gradeText(item.grade, t)}
-                        </TableTd>
-                      ) : null}
-                      {shownColumns.includes('sort') ? (
-                        <TableTd
-                          className={cn(
-                            'text-center font-code-sm text-foreground-muted-light',
-                            cellY
-                          )}
-                        >
-                          {item.sortOrder}
-                        </TableTd>
-                      ) : null}
-                      {shownColumns.includes('status') ? (
-                        <TableTd className={cellY}>
+                    ) : null}
+                    {shownColumns.includes('department') ? (
+                      <TableTd className={cellY}>
+                        {global ? (
+                          <span className='inline-flex rounded bg-surface-container px-2 py-0.5 font-label-sm text-foreground-muted-light'>
+                            {t('positions.deptUnlimited')}
+                          </span>
+                        ) : (
                           <span
                             className={cn(
-                              'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 font-label-sm',
+                              'font-body-sm',
                               item.enabled
-                                ? 'bg-status-success-bg-light text-status-success'
-                                : 'bg-surface-container text-foreground-muted-light'
+                                ? 'text-on-surface'
+                                : 'text-foreground-muted-light'
                             )}
                           >
-                            <span
-                              className={cn(
-                                'size-1.5 rounded-full',
-                                item.enabled
-                                  ? 'bg-status-success'
-                                  : 'bg-foreground-muted-light'
-                              )}
-                            />
-                            {item.enabled
-                              ? t('positions.statusEnabled')
-                              : t('positions.statusDisabled')}
+                            {departmentLabel(item, departmentsSeeded.items) ||
+                              t('common.dash')}
                           </span>
-                        </TableTd>
-                      ) : null}
-                      {shownColumns.includes('created') ? (
-                        <TableTd
+                        )}
+                      </TableTd>
+                    ) : null}
+                    {shownColumns.includes('members') ? (
+                      <TableTd className={cn('text-center', cellY)}>
+                        {item.members > 0 ? (
+                          <button
+                            type='button'
+                            className='inline-flex items-center gap-1 font-body-md-medium text-secondary hover:underline'
+                            onClick={() => setAssigning(item)}
+                          >
+                            {t('positions.memberCount', {
+                              count: item.members,
+                            })}
+                            <MaterialIcon name='arrow_outward' size={14} />
+                          </button>
+                        ) : (
+                          <span className='font-body-md-medium text-foreground-muted-light'>
+                            {t('positions.memberCount', { count: 0 })}
+                          </span>
+                        )}
+                      </TableTd>
+                    ) : null}
+                    {shownColumns.includes('grade') ? (
+                      <TableTd
+                        className={cn(
+                          'font-body-sm text-foreground-muted-light',
+                          cellY
+                        )}
+                      >
+                        {gradeText(item.grade, t)}
+                      </TableTd>
+                    ) : null}
+                    {shownColumns.includes('sort') ? (
+                      <TableTd
+                        className={cn(
+                          'text-center font-code-sm text-foreground-muted-light',
+                          cellY
+                        )}
+                      >
+                        {item.sortOrder}
+                      </TableTd>
+                    ) : null}
+                    {shownColumns.includes('status') ? (
+                      <TableTd className={cellY}>
+                        <span
                           className={cn(
-                            'font-code-sm text-foreground-muted-light',
-                            cellY
+                            'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 font-label-sm',
+                            item.enabled
+                              ? 'bg-status-success-bg-light text-status-success'
+                              : 'bg-surface-container text-foreground-muted-light'
                           )}
                         >
-                          {formatStamp(item.createdAt)}
-                        </TableTd>
-                      ) : null}
-                      <StickyActionTd className={cn('pr-6 text-right', cellY)}>
-                        <div className='inline-flex flex-wrap items-center justify-end gap-x-2 gap-y-1'>
+                          <span
+                            className={cn(
+                              'size-1.5 rounded-full',
+                              item.enabled
+                                ? 'bg-status-success'
+                                : 'bg-foreground-muted-light'
+                            )}
+                          />
+                          {item.enabled
+                            ? t('positions.statusEnabled')
+                            : t('positions.statusDisabled')}
+                        </span>
+                      </TableTd>
+                    ) : null}
+                    {shownColumns.includes('created') ? (
+                      <TableTd
+                        className={cn(
+                          'font-code-sm text-foreground-muted-light',
+                          cellY
+                        )}
+                      >
+                        {formatStamp(item.createdAt)}
+                      </TableTd>
+                    ) : null}
+                    <StickyActionTd className={cn('pr-6 text-right', cellY)}>
+                      <div className='inline-flex flex-wrap items-center justify-end gap-x-2 gap-y-1'>
+                        <Button
+                          variant='link'
+                          size='sm'
+                          className='h-auto px-0 font-body-md-medium'
+                          onClick={() => setEditing(item)}
+                        >
+                          {t('common.edit')}
+                        </Button>
+                        {item.enabled ? (
                           <Button
                             variant='link'
                             size='sm'
                             className='h-auto px-0 font-body-md-medium'
-                            onClick={() => setEditing(item)}
+                            onClick={() => setAssigning(item)}
                           >
-                            {t('common.edit')}
+                            {t('positions.assignUsers')}
                           </Button>
-                          {item.enabled ? (
-                            <Button
-                              variant='link'
-                              size='sm'
-                              className='h-auto px-0 font-body-md-medium'
-                              onClick={() => setAssigning(item)}
-                            >
-                              {t('positions.assignUsers')}
-                            </Button>
-                          ) : (
-                            <Button
-                              variant='link'
-                              size='sm'
-                              className='h-auto px-0 font-body-md-medium text-status-success'
-                              onClick={() =>
-                                toggle.mutate({ id: item.id, enabled: true })
-                              }
-                            >
-                              {t('positions.enable')}
-                            </Button>
-                          )}
+                        ) : (
                           <Button
                             variant='link'
                             size='sm'
-                            className='h-auto px-0 font-body-md-medium'
-                            onClick={() => setAuditing(item)}
+                            className='h-auto px-0 font-body-md-medium text-status-success'
+                            onClick={() =>
+                              toggle.mutate({ id: item.id, enabled: true })
+                            }
                           >
-                            {t('positions.audit.open')}
+                            {t('positions.enable')}
                           </Button>
-                          <Button
-                            variant='link'
-                            size='sm'
-                            className='h-auto px-0 font-body-md-medium text-status-destructive'
-                            onClick={() => setRemoving(item)}
-                          >
-                            {t('common.delete')}
-                          </Button>
-                        </div>
-                      </StickyActionTd>
-                    </tr>
-                  )
-                })}
-              </tbody>
+                        )}
+                        <Button
+                          variant='link'
+                          size='sm'
+                          className='h-auto px-0 font-body-md-medium'
+                          onClick={() => setAuditing(item)}
+                        >
+                          {t('positions.audit.open')}
+                        </Button>
+                        <Button
+                          variant='link'
+                          size='sm'
+                          className='h-auto px-0 font-body-md-medium text-status-destructive'
+                          onClick={() => setRemoving(item)}
+                        >
+                          {t('common.delete')}
+                        </Button>
+                      </div>
+                    </StickyActionTd>
+                  </tr>
+                )
+              })}
+            </tbody>
           </ScrollTable>
           <AppPagination
             page={safePage}
@@ -1410,9 +1401,7 @@ function PositionForm({
               <span
                 className={cn(
                   'font-label-sm',
-                  global
-                    ? 'text-secondary'
-                    : 'text-foreground-muted-light'
+                  global ? 'text-secondary' : 'text-foreground-muted-light'
                 )}
               >
                 {global
@@ -1647,4 +1636,3 @@ function PositionForm({
     </div>
   )
 }
-

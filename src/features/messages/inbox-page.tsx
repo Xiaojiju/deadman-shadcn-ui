@@ -8,19 +8,16 @@ import { inboxApi, type InboxMessage } from '@/api/notifications'
 import { DEMO_INBOX, type DemoInbox } from '@/lib/demo-seed'
 import { cn, formatDateTime } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
-import { RefreshButton } from '@/components/business/refresh-button'
-import { ConfirmDialog } from '@/components/business/confirm-dialog'
 import { AppPagination } from '@/components/business/app-pagination'
+import { ConfirmDialog } from '@/components/business/confirm-dialog'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MarkdownBody } from '@/components/business/markdown-body'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { Forbidden, PageStatus } from '@/components/business/page-state'
+import { RefreshButton } from '@/components/business/refresh-button'
 import { SurfaceCard } from '@/components/business/surface-card'
-import {
-  UserIdentity,
-  userDisplayName,
-  type UserIdentityData,
-} from '@/components/business/user-identity'
+import { UserIdentity } from '@/components/business/user-identity'
+import { userDisplayName, type UserIdentityData } from '@/components/business/user-identity-data'
 
 type Filter = 'all' | 'unread' | 'notice' | 'todo'
 type MailCategory = 'notice' | 'todo' | 'system'
@@ -230,8 +227,8 @@ function senderIdentity(
   if (mail.sender) {
     const hasName = Boolean(
       mail.sender.name?.trim() ||
-        mail.sender.username?.trim() ||
-        mail.sender.code?.trim()
+      mail.sender.username?.trim() ||
+      mail.sender.code?.trim()
     )
     if (hasName) return mail.sender
   }
@@ -440,7 +437,7 @@ export function InboxPage() {
       </SurfaceCard>
 
       <div className='grid grid-cols-1 items-start gap-space-md lg:grid-cols-12'>
-        <SurfaceCard className='flex h-[640px] flex-col overflow-hidden shadow-sm lg:col-span-4 lg:h-[740px]'>
+        <SurfaceCard className='flex h-160 flex-col overflow-hidden shadow-sm lg:col-span-4 lg:h-185'>
           <div className='bg-surface-container-low/50 p-space-sm'>
             <div className='grid grid-cols-4 gap-1 rounded-lg bg-surface-subtle-light p-1 text-center'>
               {FILTERS.map((item) => {
@@ -631,7 +628,7 @@ export function InboxPage() {
           />
         </SurfaceCard>
 
-        <SurfaceCard className='flex h-[640px] flex-col overflow-hidden p-space-lg shadow-sm lg:col-span-8 lg:h-[740px]'>
+        <SurfaceCard className='flex h-160 flex-col overflow-hidden p-space-lg shadow-sm lg:col-span-8 lg:h-185'>
           {query.isPending ? (
             <EmptyPanel
               className='flex-1'

@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { inboxApi, type InboxMessage } from '@/api/notifications'
-import { useAppearance } from '@/components/providers/appearance-provider'
+import { useAppearance } from '@/components/providers/appearance-context'
 
 function channelAllowed(
   message: InboxMessage,

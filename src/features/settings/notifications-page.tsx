@@ -1,11 +1,11 @@
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { useInboxAlerts } from '@/hooks/use-inbox-alerts'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { MaterialIcon } from '@/components/business/material-icon'
-import { useAppearance } from '@/components/providers/appearance-provider'
-import { useInboxAlerts } from '@/hooks/use-inbox-alerts'
+import { useAppearance } from '@/components/providers/appearance-context'
 
 export function NotificationsSettingsPage() {
   const { t } = useTranslation()
@@ -61,7 +61,9 @@ export function NotificationsSettingsPage() {
                 {t('settings.unreadCount', { count: rawUnread })}
               </span>
               <span className='font-label-sm text-foreground-muted-light'>
-                {t('settings.inboxTotal', { count: Math.max(rawUnread, unread) })}
+                {t('settings.inboxTotal', {
+                  count: Math.max(rawUnread, unread),
+                })}
               </span>
             </div>
             <h2 className='font-headline-md text-on-surface'>
@@ -229,7 +231,10 @@ export function NotificationsSettingsPage() {
         <ol className='space-y-3'>
           {(
             [
-              ['settings.notifyBoundaryClient', 'settings.notifyBoundary1Design'],
+              [
+                'settings.notifyBoundaryClient',
+                'settings.notifyBoundary1Design',
+              ],
               [
                 'settings.notifyBoundaryLifecycle',
                 'settings.notifyBoundary2Design',
@@ -240,7 +245,10 @@ export function NotificationsSettingsPage() {
               ],
             ] as const
           ).map(([title, body], index) => (
-            <li key={title} className='flex gap-3 font-body-sm text-on-surface-variant'>
+            <li
+              key={title}
+              className='flex gap-3 font-body-sm text-on-surface-variant'
+            >
               <span className='flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-secondary-fixed font-label-sm text-on-secondary-fixed'>
                 {index + 1}
               </span>
@@ -260,11 +268,7 @@ export function NotificationsSettingsPage() {
           <MaterialIcon name='check_circle' size={16} />
           {t('settings.notifySavedHint')}
         </p>
-        <Button
-          variant='outline'
-          onClick={resetPrefs}
-          className='gap-1.5'
-        >
+        <Button variant='outline' onClick={resetPrefs} className='gap-1.5'>
           <MaterialIcon name='restart_alt' size={16} />
           {t('settings.notifyRestore')}
         </Button>

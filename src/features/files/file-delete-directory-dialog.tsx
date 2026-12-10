@@ -11,29 +11,27 @@ import { MaterialIcon } from '@/components/business/material-icon'
 
 type AccessLevel = 'L1' | 'L2' | 'L3' | 'L4'
 
-const LEVEL_PILL: Record<
-  AccessLevel,
-  { labelKey: string; className: string }
-> = {
-  L1: {
-    labelKey: 'files.createFolderLevelL1',
-    className: 'border-border bg-muted text-muted-foreground',
-  },
-  L2: {
-    labelKey: 'files.createFolderLevelL2',
-    className:
-      'border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
-  },
-  L3: {
-    labelKey: 'files.createFolderLevelL3',
-    className: 'border-primary/30 bg-primary/10 text-primary',
-  },
-  L4: {
-    labelKey: 'files.createFolderLevelL4',
-    className:
-      'border-amber-500/30 bg-amber-500/15 text-amber-800 dark:text-amber-200',
-  },
-}
+const LEVEL_PILL: Record<AccessLevel, { labelKey: string; className: string }> =
+  {
+    L1: {
+      labelKey: 'files.createFolderLevelL1',
+      className: 'border-border bg-muted text-muted-foreground',
+    },
+    L2: {
+      labelKey: 'files.createFolderLevelL2',
+      className:
+        'border-emerald-500/30 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+    },
+    L3: {
+      labelKey: 'files.createFolderLevelL3',
+      className: 'border-primary/30 bg-primary/10 text-primary',
+    },
+    L4: {
+      labelKey: 'files.createFolderLevelL4',
+      className:
+        'border-amber-500/30 bg-amber-500/15 text-amber-800 dark:text-amber-200',
+    },
+  }
 
 function formatBytes(value: number) {
   if (!Number.isFinite(value) || value <= 0) return '0 B'
@@ -121,17 +119,14 @@ export function FileDeleteDirectoryDialog({
     return { fileCount, totalSizeBytes, childDirectoryCount }
   }, [directory, directories])
 
-  const level = normalizeLevel(directory.effectiveLevel || directory.accessLevel)
+  const level = normalizeLevel(
+    directory.effectiveLevel || directory.accessLevel
+  )
   const pill = LEVEL_PILL[level]
   const pathText = (directory.pathLabel || `/ ${directory.dirName}`).replace(
     /\s+/g,
     ''
   )
-
-  useEffect(() => {
-    setTyped(directory.dirName)
-    setAcknowledged(true)
-  }, [directory.id, directory.dirName])
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -152,7 +147,7 @@ export function FileDeleteDirectoryDialog({
 
   return (
     <div
-      className='fixed inset-0 z-[60] flex items-center justify-center p-4'
+      className='fixed inset-0 z-60 flex items-center justify-center p-4'
       role='dialog'
       aria-modal='true'
       aria-labelledby='delete-folder-modal-title'

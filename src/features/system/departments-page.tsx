@@ -24,8 +24,8 @@ import {
 import { DemoMark } from '@/components/business/demo-mark'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
-import { RefreshButton } from '@/components/business/refresh-button'
 import { Forbidden, PageStatus } from '@/components/business/page-state'
+import { RefreshButton } from '@/components/business/refresh-button'
 import {
   ScrollTable,
   StickyActionTd,
@@ -34,11 +34,11 @@ import {
   TableTh,
 } from '@/components/business/scroll-table'
 import { SurfaceCard } from '@/components/business/surface-card'
+import { UserIdentity } from '@/components/business/user-identity'
 import {
-  UserIdentity,
   toUserIdentity,
   userDisplayName,
-} from '@/components/business/user-identity'
+} from '@/components/business/user-identity-data'
 
 type DeptNode = Department & { children: DeptNode[] }
 
@@ -266,9 +266,7 @@ export function DepartmentsPage() {
     const expand = allCollapsed
     setCollapsed(expand ? new Set() : new Set(branchIds))
     toast.success(
-      expand
-        ? t('departments.expandedToast')
-        : t('departments.collapsedToast')
+      expand ? t('departments.expandedToast') : t('departments.collapsedToast')
     )
   }
 
@@ -389,7 +387,7 @@ export function DepartmentsPage() {
                 ) : null}
               </div>
             </div>
-            <div className='max-h-[640px] overflow-y-auto p-2'>
+            <div className='max-h-160 overflow-y-auto p-2'>
               {visibleRoots.length === 0 ? (
                 <EmptyPanel
                   dense
@@ -461,7 +459,9 @@ export function DepartmentsPage() {
                       </div>
                       <div className='mt-1.5 flex flex-wrap items-center gap-3'>
                         <div className='flex min-w-0 items-center gap-2 font-body-sm text-foreground-muted-light'>
-                          <span className='shrink-0'>{t('departments.leader')}：</span>
+                          <span className='shrink-0'>
+                            {t('departments.leader')}：
+                          </span>
                           {managerUser || selected.manager ? (
                             <UserIdentity
                               size='sm'
@@ -755,153 +755,152 @@ export function DepartmentsPage() {
                     minWidth={960}
                     className='rounded-lg border-0 bg-surface-muted-light/40'
                   >
-                      <thead>
-                        <tr>
-                          <TableTh>{t('departments.colName')}</TableTh>
-                          <TableTh>{t('departments.colCode')}</TableTh>
-                          <TableTh>{t('departments.colManager')}</TableTh>
-                          <TableTh>{t('departments.colHeadcount')}</TableTh>
-                          <TableTh className='text-center'>
-                            {t('departments.sort')}
-                          </TableTh>
-                          <TableTh>{t('common.status')}</TableTh>
-                          <StickyActionTh className='text-right'>
-                            {t('common.actions')}
-                          </StickyActionTh>
-                        </tr>
-                      </thead>
-                      <tbody className='font-body-sm'>
-                        {visibleChildren.map((item) => {
-                          const ownerUser = item.managerUserId
-                            ? userById.get(item.managerUserId)
-                            : undefined
-                          return (
-                            <tr
-                              key={item.id}
-                              className='h-12 hover:bg-surface-subtle-light'
-                            >
-                              <TableTd>
+                    <thead>
+                      <tr>
+                        <TableTh>{t('departments.colName')}</TableTh>
+                        <TableTh>{t('departments.colCode')}</TableTh>
+                        <TableTh>{t('departments.colManager')}</TableTh>
+                        <TableTh>{t('departments.colHeadcount')}</TableTh>
+                        <TableTh className='text-center'>
+                          {t('departments.sort')}
+                        </TableTh>
+                        <TableTh>{t('common.status')}</TableTh>
+                        <StickyActionTh className='text-right'>
+                          {t('common.actions')}
+                        </StickyActionTh>
+                      </tr>
+                    </thead>
+                    <tbody className='font-body-sm'>
+                      {visibleChildren.map((item) => {
+                        const ownerUser = item.managerUserId
+                          ? userById.get(item.managerUserId)
+                          : undefined
+                        return (
+                          <tr
+                            key={item.id}
+                            className='h-12 hover:bg-surface-subtle-light'
+                          >
+                            <TableTd>
+                              <button
+                                type='button'
+                                className='flex items-center gap-1.5 text-left'
+                                onClick={() => selectDepartment(item.id)}
+                              >
+                                <MaterialIcon
+                                  name='subdirectory_arrow_right'
+                                  size={18}
+                                  className='text-secondary'
+                                />
+                                <span className='font-medium'>{item.name}</span>
+                                <span className='rounded bg-surface-container px-1.5 py-0.5 font-code-sm text-[11px] text-foreground-muted-light'>
+                                  {t('departments.levelTag', {
+                                    level: deptDepth(item.id, flat) + 1,
+                                  })}
+                                </span>
+                              </button>
+                            </TableTd>
+                            <TableTd className='font-code-sm text-on-surface-variant'>
+                              {item.code}
+                            </TableTd>
+                            <TableTd>
+                              {ownerUser || item.manager ? (
+                                <UserIdentity
+                                  size='sm'
+                                  user={
+                                    ownerUser
+                                      ? toUserIdentity(ownerUser)
+                                      : {
+                                          name: item.manager?.name,
+                                          code: item.manager?.code,
+                                        }
+                                  }
+                                  showDepartment={Boolean(ownerUser)}
+                                  showPosition={Boolean(ownerUser)}
+                                />
+                              ) : (
+                                t('common.dash')
+                              )}
+                            </TableTd>
+                            <TableTd>
+                              {t('departments.headcountCell', {
+                                people: item.members,
+                                positions: positionCounts.get(item.id) ?? 0,
+                              })}
+                            </TableTd>
+                            <TableTd className='text-center font-code-sm'>
+                              {item.sortOrder}
+                            </TableTd>
+                            <TableTd>
+                              <Badge
+                                tone={item.enabled ? 'success' : 'destructive'}
+                                className='gap-1 rounded-full'
+                              >
+                                <span
+                                  className={cn(
+                                    'size-1.5 rounded-full',
+                                    item.enabled
+                                      ? 'bg-status-success'
+                                      : 'bg-status-destructive'
+                                  )}
+                                />
+                                {item.enabled
+                                  ? t('departments.statusNormal')
+                                  : t('departments.statusInactive')}
+                              </Badge>
+                            </TableTd>
+                            <StickyActionTd className='text-right'>
+                              <div className='inline-flex items-center gap-1'>
                                 <button
                                   type='button'
-                                  className='flex items-center gap-1.5 text-left'
-                                  onClick={() => selectDepartment(item.id)}
+                                  title={t('departments.editTitle')}
+                                  className='inline-flex size-7 items-center justify-center rounded text-secondary hover:bg-surface-container'
+                                  onClick={() => setEditing(item)}
+                                >
+                                  <MaterialIcon name='edit' size={16} />
+                                </button>
+                                <button
+                                  type='button'
+                                  title={t('departments.addDescendant')}
+                                  className='inline-flex size-7 items-center justify-center rounded text-foreground-muted-light hover:bg-surface-container hover:text-foreground'
+                                  onClick={() =>
+                                    setEditing({ parentId: item.id })
+                                  }
                                 >
                                   <MaterialIcon
-                                    name='subdirectory_arrow_right'
-                                    size={18}
-                                    className='text-secondary'
+                                    name='arrows_output'
+                                    size={16}
                                   />
-                                  <span className='font-medium'>{item.name}</span>
-                                  <span className='rounded bg-surface-container px-1.5 py-0.5 font-code-sm text-[11px] text-foreground-muted-light'>
-                                    {t('departments.levelTag', {
-                                      level: deptDepth(item.id, flat) + 1,
-                                    })}
-                                  </span>
                                 </button>
-                              </TableTd>
-                              <TableTd className='font-code-sm text-on-surface-variant'>
-                                {item.code}
-                              </TableTd>
-                              <TableTd>
-                                {ownerUser || item.manager ? (
-                                  <UserIdentity
-                                    size='sm'
-                                    user={
-                                      ownerUser
-                                        ? toUserIdentity(ownerUser)
-                                        : {
-                                            name: item.manager?.name,
-                                            code: item.manager?.code,
-                                          }
-                                    }
-                                    showDepartment={Boolean(ownerUser)}
-                                    showPosition={Boolean(ownerUser)}
-                                  />
-                                ) : (
-                                  t('common.dash')
-                                )}
-                              </TableTd>
-                              <TableTd>
-                                {t('departments.headcountCell', {
-                                  people: item.members,
-                                  positions:
-                                    positionCounts.get(item.id) ?? 0,
-                                })}
-                              </TableTd>
-                              <TableTd className='text-center font-code-sm'>
-                                {item.sortOrder}
-                              </TableTd>
-                              <TableTd>
-                                <Badge
-                                  tone={item.enabled ? 'success' : 'destructive'}
-                                  className='gap-1 rounded-full'
+                                <button
+                                  type='button'
+                                  title={t('departments.moveTitle')}
+                                  className='inline-flex size-7 items-center justify-center rounded text-foreground-muted-light hover:bg-surface-container hover:text-foreground'
+                                  onClick={() => setEditing(item)}
                                 >
-                                  <span
-                                    className={cn(
-                                      'size-1.5 rounded-full',
-                                      item.enabled
-                                        ? 'bg-status-success'
-                                        : 'bg-status-destructive'
-                                    )}
+                                  <MaterialIcon
+                                    name='drive_file_move'
+                                    size={16}
                                   />
-                                  {item.enabled
-                                    ? t('departments.statusNormal')
-                                    : t('departments.statusInactive')}
-                                </Badge>
-                              </TableTd>
-                              <StickyActionTd className='text-right'>
-                                <div className='inline-flex items-center gap-1'>
-                                  <button
-                                    type='button'
-                                    title={t('departments.editTitle')}
-                                    className='inline-flex size-7 items-center justify-center rounded text-secondary hover:bg-surface-container'
-                                    onClick={() => setEditing(item)}
-                                  >
-                                    <MaterialIcon name='edit' size={16} />
-                                  </button>
-                                  <button
-                                    type='button'
-                                    title={t('departments.addDescendant')}
-                                    className='inline-flex size-7 items-center justify-center rounded text-foreground-muted-light hover:bg-surface-container hover:text-foreground'
-                                    onClick={() =>
-                                      setEditing({ parentId: item.id })
-                                    }
-                                  >
-                                    <MaterialIcon
-                                      name='arrows_output'
-                                      size={16}
-                                    />
-                                  </button>
-                                  <button
-                                    type='button'
-                                    title={t('departments.moveTitle')}
-                                    className='inline-flex size-7 items-center justify-center rounded text-foreground-muted-light hover:bg-surface-container hover:text-foreground'
-                                    onClick={() => setEditing(item)}
-                                  >
-                                    <MaterialIcon
-                                      name='drive_file_move'
-                                      size={16}
-                                    />
-                                  </button>
-                                  <button
-                                    type='button'
-                                    title={t('departments.deleteTitle')}
-                                    className='inline-flex size-7 items-center justify-center rounded text-foreground-muted-light hover:bg-status-destructive-bg-light hover:text-status-destructive'
-                                    onClick={() =>
-                                      setCascade({
-                                        department: item,
-                                        mode: 'delete',
-                                      })
-                                    }
-                                  >
-                                    <MaterialIcon name='delete' size={16} />
-                                  </button>
-                                </div>
-                              </StickyActionTd>
-                            </tr>
-                          )
-                        })}
-                      </tbody>
+                                </button>
+                                <button
+                                  type='button'
+                                  title={t('departments.deleteTitle')}
+                                  className='inline-flex size-7 items-center justify-center rounded text-foreground-muted-light hover:bg-status-destructive-bg-light hover:text-status-destructive'
+                                  onClick={() =>
+                                    setCascade({
+                                      department: item,
+                                      mode: 'delete',
+                                    })
+                                  }
+                                >
+                                  <MaterialIcon name='delete' size={16} />
+                                </button>
+                              </div>
+                            </StickyActionTd>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
                   </ScrollTable>
                 )}
                 <div className='flex flex-wrap items-center justify-between gap-2 pt-1 font-body-sm text-foreground-muted-light'>
@@ -1076,7 +1075,10 @@ function DeptTree({
                     </Badge>
                   ) : null}
                   {!node.enabled ? (
-                    <Badge tone='destructive' className='px-1.5 py-0 text-[11px]'>
+                    <Badge
+                      tone='destructive'
+                      className='px-1.5 py-0 text-[11px]'
+                    >
                       {t('departments.disabledTag')}
                     </Badge>
                   ) : null}
@@ -1214,11 +1216,7 @@ function formatUser(user: User) {
 
 function downloadCsv(filename: string, rows: string[][]) {
   const body = rows
-    .map((row) =>
-      row
-        .map((cell) => `"${cell.replace(/"/g, '""')}"`)
-        .join(',')
-    )
+    .map((row) => row.map((cell) => `"${cell.replace(/"/g, '""')}"`).join(','))
     .join('\n')
   const blob = new Blob([`\uFEFF${body}`], {
     type: 'text/csv;charset=utf-8',
@@ -1386,7 +1384,7 @@ function DepartmentForm({
         role='dialog'
         aria-modal='true'
         aria-labelledby='dept-form-title'
-        className='relative z-10 my-auto flex max-h-[90vh] w-full max-w-[640px] flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-xl'
+        className='relative z-10 my-auto flex max-h-[90vh] w-full max-w-160 flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-xl'
       >
         <div className='flex items-start justify-between gap-3 border-b border-border px-6 pt-6 pb-4'>
           <div className='flex min-w-0 items-center gap-3'>
@@ -1395,7 +1393,10 @@ function DepartmentForm({
             </div>
             <div className='min-w-0'>
               <div className='flex flex-wrap items-center gap-2'>
-                <h2 id='dept-form-title' className='font-headline-sm text-foreground'>
+                <h2
+                  id='dept-form-title'
+                  className='font-headline-sm text-foreground'
+                >
                   {existing
                     ? t('departments.formTitleEdit')
                     : t('departments.formTitleCreate')}
@@ -1558,9 +1559,7 @@ function DepartmentForm({
                     type='button'
                     className={cn(
                       'flex items-center justify-between rounded px-2 py-1.5 text-left',
-                      !draft.parentId
-                        ? 'bg-primary/10'
-                        : 'hover:bg-muted/60'
+                      !draft.parentId ? 'bg-primary/10' : 'hover:bg-muted/60'
                     )}
                     onClick={() =>
                       setDraft({ ...draft, parentId: undefined, parent: '' })
@@ -1609,14 +1608,9 @@ function DepartmentForm({
                         disabled={locked}
                         className={cn(
                           'flex items-center justify-between gap-2 rounded py-1.5 pr-2 text-left',
-                          locked &&
-                            'cursor-not-allowed bg-muted/40 opacity-40',
-                          !locked &&
-                            selected &&
-                            'bg-primary/10',
-                          !locked &&
-                            !selected &&
-                            'hover:bg-muted/60'
+                          locked && 'cursor-not-allowed bg-muted/40 opacity-40',
+                          !locked && selected && 'bg-primary/10',
+                          !locked && !selected && 'hover:bg-muted/60'
                         )}
                         style={{ paddingLeft: 8 + depth * 16 }}
                         onClick={() =>
@@ -1653,8 +1647,7 @@ function DepartmentForm({
                           <span
                             className={cn(
                               'truncate font-body-sm text-foreground',
-                              locked &&
-                                'text-muted-foreground line-through',
+                              locked && 'text-muted-foreground line-through',
                               selected && !locked && 'font-medium text-primary'
                             )}
                           >
@@ -1772,9 +1765,7 @@ function DepartmentForm({
                   <span
                     className={cn(
                       'size-2 rounded-full',
-                      selectedUser.enabled
-                        ? 'bg-emerald-500'
-                        : 'bg-red-500'
+                      selectedUser.enabled ? 'bg-emerald-500' : 'bg-red-500'
                     )}
                   />
                   <span className='font-label-sm text-muted-foreground'>
@@ -1983,7 +1974,7 @@ function DepartmentCascadeDialog({
         role='dialog'
         aria-modal='true'
         aria-labelledby='dept-cascade-title'
-        className='relative z-10 my-auto flex max-h-[90vh] w-full max-w-[650px] flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-xl'
+        className='relative z-10 my-auto flex max-h-[90vh] w-full max-w-162.5 flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-xl'
       >
         <div className='flex items-start justify-between gap-3 border-b border-border bg-muted/40 p-6'>
           <div className='flex min-w-0 items-start gap-3'>

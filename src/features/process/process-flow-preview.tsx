@@ -1,110 +1,17 @@
-import { useTranslation } from 'react-i18next'
-import type { WorkflowDsl, WorkflowDslNode } from '@/api/process'
 import type { Role, User } from '@/types/system'
+import { useTranslation } from 'react-i18next'
+import type { WorkflowDsl } from '@/api/process'
 import { cn } from '@/lib/utils'
 import { MaterialIcon } from '@/components/business/material-icon'
+import { UserIdentity } from '@/components/business/user-identity'
 import {
-  UserIdentity,
   toUserIdentity,
   type UserIdentityData,
-} from '@/components/business/user-identity'
-
-export type FlowPreviewItem =
-  | {
-      kind: 'node'
-      code: string
-      name: string
-      type: string
-      approveMode?: string | null
-      assigneeType?: string | null
-      assigneeRef?: string | null
-      /** @deprecated 兼容旧调用；优先用 assigneeType + assigneeRef */
-      assigneeHint?: string
-    }
-  | {
-      kind: 'condition'
-      expr: string
-      /** 条件边指向的分支名 */
-      branchName?: string
-      defaultEdge?: boolean
-    }
-
-/**
- * 从 DSL 展开审批路径预览：网关/包含网关的每条条件边都会插入条件标记。
- */
-export function buildFlowPreviewItems(dsl?: WorkflowDsl | null): FlowPreviewItem[] {
-  if (!dsl?.nodes?.length) return []
-  const byCode = new Map(dsl.nodes.map((node) => [node.code, node]))
-  const start = dsl.nodes.find((node) => node.type === 'START') ?? dsl.nodes[0]
-  const visited = new Set<string>()
-  const result: FlowPreviewItem[] = []
-  let current: WorkflowDslNode | undefined = start
-
-  while (current && !visited.has(current.code)) {
-    visited.add(current.code)
-    result.push(nodePreviewItem(current))
-
-    const outs = dsl.edges?.filter((edge) => edge.from === current!.code) ?? []
-    const isGateway =
-      current.type === 'GATEWAY' || current.type === 'INCLUSIVE'
-
-    if (isGateway && outs.length > 0) {
-      for (const edge of outs) {
-        const target = byCode.get(edge.to)
-        if (edge.conditionExpr?.trim()) {
-          result.push({
-            kind: 'condition',
-            expr: edge.conditionExpr.trim(),
-            branchName: target?.name || edge.to,
-            defaultEdge: Boolean(edge.defaultEdge),
-          })
-        } else if (edge.defaultEdge) {
-          result.push({
-            kind: 'condition',
-            expr: '默认边',
-            branchName: target?.name || edge.to,
-            defaultEdge: true,
-          })
-        }
-      }
-      // 线性主路径：优先默认边，否则首条出边
-      const nextEdge =
-        outs.find((edge) => edge.defaultEdge) ?? outs[0]
-      current = nextEdge ? byCode.get(nextEdge.to) : undefined
-      continue
-    }
-
-    const conditioned = outs.find((edge) => edge.conditionExpr?.trim())
-    if (conditioned?.conditionExpr) {
-      result.push({
-        kind: 'condition',
-        expr: conditioned.conditionExpr,
-        branchName: byCode.get(conditioned.to)?.name,
-      })
-    }
-    const nextEdge =
-      outs.find((edge) => edge.defaultEdge) ?? conditioned ?? outs[0]
-    current = nextEdge ? byCode.get(nextEdge.to) : undefined
-  }
-
-  for (const node of dsl.nodes) {
-    if (visited.has(node.code)) continue
-    result.push(nodePreviewItem(node))
-  }
-  return result
-}
-
-function nodePreviewItem(node: WorkflowDslNode): FlowPreviewItem {
-  return {
-    kind: 'node',
-    code: node.code,
-    name: node.name || node.code,
-    type: node.type,
-    approveMode: node.approveMode,
-    assigneeType: node.assigneeType,
-    assigneeRef: node.assigneeRef,
-  }
-}
+} from '@/components/business/user-identity-data'
+import {
+  buildFlowPreviewItems,
+  type FlowPreviewItem,
+} from '@/features/process/process-flow-preview-data'
 
 function nodeGlyph(type: string, approveMode?: string | null) {
   if (type === 'START') return 'person'
@@ -184,13 +91,13 @@ export function ProcessFlowPreview({
               />
             ) : null}
             {item.kind === 'condition' ? (
-              <span className='relative z-[1] flex size-6 items-center justify-center rounded-full bg-secondary-fixed text-secondary ring-4 ring-surface-muted-light/40'>
+              <span className='relative z-1 flex size-6 items-center justify-center rounded-full bg-secondary-fixed text-secondary ring-4 ring-surface-muted-light/40'>
                 <MaterialIcon name='call_split' size={14} />
               </span>
             ) : (
               <span
                 className={cn(
-                  'relative z-[1] flex size-6 items-center justify-center rounded-full ring-4 ring-surface-muted-light/40',
+                  'relative z-1 flex size-6 items-center justify-center rounded-full ring-4 ring-surface-muted-light/40',
                   item.type === 'START'
                     ? 'bg-primary text-on-primary'
                     : item.type === 'GATEWAY' || item.type === 'INCLUSIVE'
@@ -213,7 +120,10 @@ export function ProcessFlowPreview({
 
         if (item.kind === 'condition') {
           return (
-            <div key={`cond-${index}-${item.expr}`} className='relative flex gap-3'>
+            <div
+              key={`cond-${index}-${item.expr}`}
+              className='relative flex gap-3'
+            >
               {rail}
               <div className='min-w-0 flex-1 rounded-lg border border-secondary/20 bg-status-info-bg-light p-3'>
                 <div className='mb-1 flex flex-wrap items-center justify-between gap-2'>
@@ -228,7 +138,7 @@ export function ProcessFlowPreview({
                     </span>
                   ) : null}
                 </div>
-                <span className='inline-flex max-w-full break-all rounded bg-secondary px-2 py-0.5 font-code-sm text-on-secondary'>
+                <span className='inline-flex max-w-full rounded bg-secondary px-2 py-0.5 font-code-sm break-all text-on-secondary'>
                   {item.expr}
                 </span>
               </div>
@@ -251,7 +161,7 @@ export function ProcessFlowPreview({
                     {t('process.startNodeCc')}
                   </span>
                 ) : item.approveMode === 'ALL' ? (
-                  <span className='shrink-0 rounded bg-status-warning-bg-light px-1.5 py-0.5 text-[11px] font-label-sm text-status-warning'>
+                  <span className='shrink-0 rounded bg-status-warning-bg-light px-1.5 py-0.5 font-label-sm text-[11px] text-status-warning'>
                     {t('process.startNodeCountersign')}
                   </span>
                 ) : item.type === 'END' ? (
@@ -259,7 +169,7 @@ export function ProcessFlowPreview({
                     End
                   </span>
                 ) : item.type === 'GATEWAY' || item.type === 'INCLUSIVE' ? (
-                  <span className='shrink-0 rounded bg-status-info-bg-light px-1.5 py-0.5 text-[11px] font-label-sm text-secondary'>
+                  <span className='shrink-0 rounded bg-status-info-bg-light px-1.5 py-0.5 font-label-sm text-[11px] text-secondary'>
                     {item.type === 'INCLUSIVE' ? '包含' : '互斥'}
                   </span>
                 ) : (
@@ -354,13 +264,15 @@ function NodeAssigneeMeta({
 
   if (assigneeRef) {
     const refs = parseAssigneeIds(assigneeRef)
-    const resolved = refs
-      .map((ref) => {
-        const user = findUser(users, ref)
-        return user
-          ? { key: ref, user: toUserIdentity(user) }
-          : { key: ref, user: { name: ref, code: ref } satisfies UserIdentityData }
-      })
+    const resolved = refs.map((ref) => {
+      const user = findUser(users, ref)
+      return user
+        ? { key: ref, user: toUserIdentity(user) }
+        : {
+            key: ref,
+            user: { name: ref, code: ref } satisfies UserIdentityData,
+          }
+    })
     if (resolved.length > 0) {
       return (
         <div className='mt-1.5 flex flex-col gap-1.5'>
@@ -387,7 +299,11 @@ function NodeAssigneeMeta({
     )
   }
 
-  if (item.type === 'END' || item.type === 'GATEWAY' || item.type === 'INCLUSIVE') {
+  if (
+    item.type === 'END' ||
+    item.type === 'GATEWAY' ||
+    item.type === 'INCLUSIVE'
+  ) {
     return null
   }
 

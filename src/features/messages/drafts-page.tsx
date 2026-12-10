@@ -4,22 +4,19 @@ import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useAuthority } from '@/api/authority'
-import {
-  inboxApi,
-  type NotificationDraft,
-} from '@/api/notifications'
+import { inboxApi, type NotificationDraft } from '@/api/notifications'
 import { cn, formatDateTime } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Dialog } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MarkdownBody } from '@/components/business/markdown-body'
+import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
 import { Forbidden, PageStatus } from '@/components/business/page-state'
 import { RefreshButton } from '@/components/business/refresh-button'
 import { SurfaceCard } from '@/components/business/surface-card'
-import { MaterialIcon } from '@/components/business/material-icon'
 
 function audienceLabel(
   targetType: number | undefined,
@@ -72,9 +69,7 @@ export function DraftsPage() {
     const q = keyword.trim().toLowerCase()
     const rows = query.data ?? []
     return rows.filter(
-      (item) =>
-        !q ||
-        `${item.title} ${item.content}`.toLowerCase().includes(q)
+      (item) => !q || `${item.title} ${item.content}`.toLowerCase().includes(q)
     )
   }, [keyword, query.data])
 
@@ -176,7 +171,7 @@ export function DraftsPage() {
           </div>
         </SurfaceCard>
 
-        <SurfaceCard className='min-h-[420px] lg:col-span-8'>
+        <SurfaceCard className='min-h-105 lg:col-span-8'>
           {!active ? (
             <EmptyPanel
               title={t('messages.draftsEmpty')}

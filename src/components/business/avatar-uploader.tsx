@@ -3,15 +3,10 @@ import { Camera, UserRound } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import { initials } from '@/components/business/user-identity-data'
 
 const accept = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
 const maxBytes = 10 * 1024 * 1024
-
-export function initials(name?: string) {
-  const text = (name ?? '').trim()
-  if (!text) return ''
-  return text.slice(0, 2)
-}
 
 export function AvatarUploader({
   value,

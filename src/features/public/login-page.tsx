@@ -5,7 +5,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { BrandMark } from '@/components/business/brand-mark'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { GridBackdrop } from '@/components/layout/grid-backdrop'
-import { useAppearance } from '@/components/providers/appearance-provider'
+import { useAppearance } from '@/components/providers/appearance-context'
 
 export function LoginPage() {
   const { t } = useTranslation()
@@ -117,7 +117,7 @@ export function LoginPage() {
         </div>
       </header>
 
-      <main className='relative z-10 mx-auto flex w-full max-w-[1200px] flex-1 items-center justify-center px-6 py-8'>
+      <main className='relative z-10 mx-auto flex w-full max-w-300 flex-1 items-center justify-center px-6 py-8'>
         <div className='grid w-full grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-16'>
           <section className='space-y-8 lg:col-span-7'>
             <div>
@@ -128,7 +128,7 @@ export function LoginPage() {
               <h1 className='text-4xl leading-tight font-extrabold tracking-tight text-foreground lg:text-5xl'>
                 {t('login.headline')}
                 <br />
-                <span className='bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent'>
+                <span className='bg-linear-to-r from-primary to-primary/70 bg-clip-text text-transparent'>
                   {t('login.headlineAccent')}
                 </span>
               </h1>
@@ -192,7 +192,7 @@ export function LoginPage() {
             </div>
           </section>
 
-          <section className='mx-auto w-full max-w-[450px] lg:col-span-5 lg:ml-auto'>
+          <section className='mx-auto w-full max-w-112.5 lg:col-span-5 lg:ml-auto'>
             <form
               onSubmit={onSubmit}
               className='relative rounded-2xl border border-border bg-card p-8 text-card-foreground shadow-xl shadow-black/5 dark:shadow-black/40 sm:p-9'
@@ -362,7 +362,7 @@ export function LoginPage() {
       </main>
 
       <footer className='relative z-10 border-t border-border/60 bg-card/50 px-8 py-5 backdrop-blur-xs lg:px-16'>
-        <div className='mx-auto flex max-w-[1200px] flex-col items-center justify-between gap-3 text-xs text-muted-foreground sm:flex-row'>
+        <div className='mx-auto flex max-w-300 flex-col items-center justify-between gap-3 text-xs text-muted-foreground sm:flex-row'>
           <div>
             <span>
               © 2026 {t('login.headline')} · {t('login.rights')}

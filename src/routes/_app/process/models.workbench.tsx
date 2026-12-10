@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { ProcessModelsPage } from '@/features/process/models-page'
+import { WorkbenchRoute } from '@/features/process/models-workbench-route-view'
 
 type WorkbenchSearch = {
   /** 要打开的流程定义 ID；缺省表示新建。 */
@@ -22,15 +22,3 @@ export const Route = createFileRoute('/_app/process/models/workbench')({
   }),
   component: WorkbenchRoute,
 })
-
-/** 编排工作台：把路由 search 注入画布（详情只读 / 编辑读写）。 */
-function WorkbenchRoute() {
-  const { definitionId, mode } = Route.useSearch()
-  return (
-    <ProcessModelsPage
-      key={[definitionId ?? 'new', mode ?? 'edit'].join(':')}
-      initialDefinitionId={definitionId}
-      mode={mode ?? 'edit'}
-    />
-  )
-}

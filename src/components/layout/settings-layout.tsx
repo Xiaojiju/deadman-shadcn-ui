@@ -58,7 +58,7 @@ export function SettingsLayout({ children }: { children: ReactNode }) {
   )
 
   return (
-    <div className='mx-auto flex w-full max-w-[1280px] flex-col gap-space-lg'>
+    <div className='mx-auto flex w-full max-w-7xl flex-col gap-space-lg'>
       <div className='flex flex-wrap items-start justify-between gap-3'>
         <div className='space-y-1'>
           <div className='flex items-center gap-1.5 font-body-sm text-foreground-muted-light'>
@@ -162,7 +162,7 @@ export function SettingsLayout({ children }: { children: ReactNode }) {
           </div>
         </aside>
 
-        <section className='min-w-0 w-full flex-1'>{children}</section>
+        <section className='w-full min-w-0 flex-1'>{children}</section>
       </div>
     </div>
   )

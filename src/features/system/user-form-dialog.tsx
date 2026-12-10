@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
+import type { User } from '@/types/system'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import type { User } from '@/types/system'
 import { usersApi } from '@/api/system'
 import { isPasswordAcceptable } from '@/lib/password'
 import { cn } from '@/lib/utils'
@@ -74,8 +74,7 @@ export function UserFormDialog({
   const save = useMutation({
     mutationFn: () => usersApi.save(draft, existing, password || undefined),
     onSuccess: onSaved,
-    onError: (error: Error) =>
-      toast.error(error.message || t('common.error')),
+    onError: (error: Error) => toast.error(error.message || t('common.error')),
   })
   const positionOptions = positionsForDepartment(positions, draft.departmentId)
   const username = draft.username.trim()
@@ -110,8 +109,8 @@ export function UserFormDialog({
         aria-label={t('common.cancel')}
         onClick={onClose}
       />
-      <div className='relative flex max-h-[90vh] w-full max-w-[580px] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl'>
-        <div className='flex items-start justify-between px-6 pb-4 pt-6'>
+      <div className='relative flex max-h-[90vh] w-full max-w-145 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl'>
+        <div className='flex items-start justify-between px-6 pt-6 pb-4'>
           <div className='flex flex-col gap-1 pr-4'>
             <div className='flex items-center gap-2'>
               <span className='h-2.5 w-2.5 rounded-full bg-secondary' />
@@ -183,7 +182,7 @@ export function UserFormDialog({
                   }))
                 }
               />
-              <span className='pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-xs text-muted-foreground'>
+              <span className='pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 font-mono text-xs text-muted-foreground'>
                 {t('users.uniqueId')}
               </span>
             </div>
@@ -259,7 +258,9 @@ export function UserFormDialog({
                 onChange={(event) =>
                   setDraft((current) => ({
                     ...current,
-                    phone: event.target.value.replace(/[^\d]/g, '').slice(0, 11),
+                    phone: event.target.value
+                      .replace(/[^\d]/g, '')
+                      .slice(0, 11),
                   }))
                 }
               />

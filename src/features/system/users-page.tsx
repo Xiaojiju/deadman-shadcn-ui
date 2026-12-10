@@ -33,11 +33,13 @@ import {
 } from '@/components/ui/select'
 import { AppPagination } from '@/components/business/app-pagination'
 import { DemoMark } from '@/components/business/demo-mark'
+import { DepartmentOrgTree } from '@/components/business/department-org-tree'
+import { collectDepartmentDescendantIds } from '@/components/business/department-tree-data'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
-import { RefreshButton } from '@/components/business/refresh-button'
 import { Forbidden, PageStatus } from '@/components/business/page-state'
+import { RefreshButton } from '@/components/business/refresh-button'
 import {
   ScrollTable,
   StickyActionTd,
@@ -46,14 +48,8 @@ import {
   TableTh,
 } from '@/components/business/scroll-table'
 import { SurfaceCard } from '@/components/business/surface-card'
-import {
-  collectDepartmentDescendantIds,
-  DepartmentOrgTree,
-} from '@/components/business/department-org-tree'
-import {
-  UserIdentity,
-  toUserIdentity,
-} from '@/components/business/user-identity'
+import { UserIdentity } from '@/components/business/user-identity'
+import { toUserIdentity } from '@/components/business/user-identity-data'
 import { UserFormDialog } from '@/features/system/user-form-dialog'
 import { UserSecurityDialog } from '@/features/system/user-security-dialog'
 
@@ -138,7 +134,8 @@ export function UsersPage() {
       ? collectDepartmentDescendantIds(departmentId, departmentsSeeded.items)
       : null
     return usersSeeded.items.filter((user) => {
-      if (status === 'enabled' && (!user.enabled || user.protected)) return false
+      if (status === 'enabled' && (!user.enabled || user.protected))
+        return false
       if (status === 'disabled' && user.enabled) return false
       if (status === 'protected' && !user.protected) return false
       if (deptScope) {
@@ -277,7 +274,7 @@ export function UsersPage() {
 
       <SurfaceCard className='space-y-3 p-4'>
         <div className='flex flex-wrap items-center gap-2'>
-          <div className='relative w-[200px] shrink-0'>
+          <div className='relative w-50 shrink-0'>
             <MaterialIcon
               name='search'
               size={16}
@@ -300,7 +297,7 @@ export function UsersPage() {
               setPage(1)
             }}
           >
-            <SelectTrigger className='w-[200px]'>
+            <SelectTrigger className='w-50'>
               <SelectValue placeholder={t('common.status')} />
             </SelectTrigger>
             <SelectContent>
@@ -330,7 +327,9 @@ export function UsersPage() {
         </div>
         <div className='flex flex-wrap items-center justify-between gap-2'>
           <p className='font-body-sm text-muted-foreground'>
-            {t('users.filterResult', { count: filtered.length.toLocaleString() })}
+            {t('users.filterResult', {
+              count: filtered.length.toLocaleString(),
+            })}
           </p>
           <div className='flex items-center gap-1'>
             <RefreshButton
@@ -399,219 +398,217 @@ export function UsersPage() {
               dense
             />
           </SurfaceCard>
-        <div className='overflow-hidden rounded-xl border border-border bg-card'>
-          <ScrollTable minWidth={1280} className='rounded-none border-0'>
-            <thead>
-              <tr>
-                <TableTh className='w-10'>
-                  <Checkbox
-                    checked={allPageSelected}
-                    onCheckedChange={(value) => {
-                      const checked = value === true
-                      setSelectedIds((current) => {
-                        if (checked) {
-                          return [...new Set([...current, ...pageIds])]
-                        }
-                        return current.filter((id) => !pageIds.includes(id))
-                      })
-                    }}
-                  />
-                </TableTh>
-                <TableTh>{t('users.userNick')}</TableTh>
-                <TableTh>{t('users.username')}</TableTh>
-                <TableTh>{t('users.code')}</TableTh>
-                <TableTh>{t('users.phone')}</TableTh>
-                <TableTh>{t('users.department')}</TableTh>
-                <TableTh>{t('users.roles')}</TableTh>
-                <TableTh>{t('users.accountStatus')}</TableTh>
-                <TableTh>{t('users.lastLogin')}</TableTh>
-                <StickyActionTh>{t('common.actions')}</StickyActionTh>
-              </tr>
-            </thead>
-            <tbody>
-              {pageRows.length === 0 ? (
+          <div className='overflow-hidden rounded-xl border border-border bg-card'>
+            <ScrollTable minWidth={1280} className='rounded-none border-0'>
+              <thead>
                 <tr>
-                  <td colSpan={10} className='px-4 py-3'>
-                    <EmptyPanel
-                      dense
-                      title={t('common.empty')}
-                      description={t('common.noResult')}
+                  <TableTh className='w-10'>
+                    <Checkbox
+                      checked={allPageSelected}
+                      onCheckedChange={(value) => {
+                        const checked = value === true
+                        setSelectedIds((current) => {
+                          if (checked) {
+                            return [...new Set([...current, ...pageIds])]
+                          }
+                          return current.filter((id) => !pageIds.includes(id))
+                        })
+                      }}
                     />
-                  </td>
+                  </TableTh>
+                  <TableTh>{t('users.userNick')}</TableTh>
+                  <TableTh>{t('users.username')}</TableTh>
+                  <TableTh>{t('users.code')}</TableTh>
+                  <TableTh>{t('users.phone')}</TableTh>
+                  <TableTh>{t('users.department')}</TableTh>
+                  <TableTh>{t('users.roles')}</TableTh>
+                  <TableTh>{t('users.accountStatus')}</TableTh>
+                  <TableTh>{t('users.lastLogin')}</TableTh>
+                  <StickyActionTh>{t('common.actions')}</StickyActionTh>
                 </tr>
-              ) : null}
-              {pageRows.map((user) => {
-                const roleCodes =
-                  user.roleCodes?.length > 0
-                    ? user.roleCodes
-                    : (user.roleNames ?? [])
-                const checked = selectedIds.includes(user.id)
-                return (
-                  <tr key={user.id} className='hover:bg-muted/40'>
-                    <TableTd>
-                      <Checkbox
-                        checked={checked}
-                        onCheckedChange={(value) => {
-                          const next = value === true
-                          setSelectedIds((current) =>
-                            next
-                              ? [...current, user.id]
-                              : current.filter((id) => id !== user.id)
-                          )
-                        }}
+              </thead>
+              <tbody>
+                {pageRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={10} className='px-4 py-3'>
+                      <EmptyPanel
+                        dense
+                        title={t('common.empty')}
+                        description={t('common.noResult')}
                       />
-                    </TableTd>
-                    <TableTd>
-                      <UserIdentity
-                        user={toUserIdentity(user)}
-                        emptyMeta={
-                          user.jobTitle
-                            ? undefined
-                            : t('users.noPositions')
-                        }
-                        trailing={
-                          user.protected ? (
-                            <MaterialIcon
-                              name='verified_user'
-                              size={14}
-                              className='text-secondary'
-                            />
-                          ) : null
-                        }
-                      />
-                    </TableTd>
-                    <TableTd className='font-mono text-sm'>
-                      {user.username || user.code}
-                    </TableTd>
-                    <TableTd className='font-code-sm'>{user.code}</TableTd>
-                    <TableTd className='font-body-sm'>
-                      {maskPhone(user.phone)}
-                    </TableTd>
-                    <TableTd>
-                      {user.department || t('users.noDepartment')}
-                    </TableTd>
-                    <TableTd>
-                      <div className='flex flex-wrap gap-1'>
-                        {roleCodes.length
-                          ? roleCodes.map((code) => (
-                              <span
-                                key={code}
-                                className={cn(
-                                  'inline-flex items-center gap-0.5 rounded border border-border px-1.5 py-0.5 font-mono text-[11px]',
-                                  code === 'SUPER_ADMIN'
-                                    ? 'border-amber-300 bg-amber-50 text-amber-900'
-                                    : 'bg-surface-subtle-light text-on-surface'
-                                )}
-                              >
-                                {code === 'SUPER_ADMIN' ? (
-                                  <MaterialIcon name='lock' size={11} />
-                                ) : null}
-                                {code}
-                              </span>
-                            ))
-                          : t('common.dash')}
-                      </div>
-                    </TableTd>
-                    <TableTd>
-                      {user.enabled ? (
-                        <span className='inline-flex items-center gap-1.5 font-body-sm text-status-success'>
-                          <span className='h-1.5 w-1.5 rounded-full bg-status-success' />
-                          {t('users.statusNormal')}
-                        </span>
-                      ) : (
-                        <span className='font-body-sm text-muted-foreground line-through'>
-                          {t('users.statusDisabled')}
-                        </span>
-                      )}
-                    </TableTd>
-                    <TableTd className='font-body-sm text-muted-foreground'>
-                      {user.lastLoginTime
-                        ? formatDateTime(user.lastLoginTime, i18n.language)
-                        : t('common.dash')}
-                    </TableTd>
-                    <StickyActionTd>
-                      <div className='flex flex-nowrap items-center gap-2 font-body-sm'>
-                        <button
-                          type='button'
-                          className='text-secondary hover:underline'
-                          onClick={() => setEditing(user)}
-                        >
-                          {t('users.editProfile')}
-                        </button>
-                        {user.protected ? (
-                          <span className='text-muted-foreground'>
-                            {t('users.cannotDisable')}
-                          </span>
-                        ) : user.enabled ? (
-                          <>
-                            <button
-                              type='button'
-                              className='text-secondary hover:underline'
-                              onClick={() =>
-                                setAccessUser({ user, panel: 'roles' })
-                              }
-                            >
-                              {t('users.assign')}
-                            </button>
-                            <button
-                              type='button'
-                              className='text-secondary hover:underline'
-                              onClick={() =>
-                                setAccessUser({ user, panel: 'password' })
-                              }
-                            >
-                              {t('users.resetPassword')}
-                            </button>
-                            <button
-                              type='button'
-                              className='text-foreground-muted-light hover:text-on-surface hover:underline'
-                              onClick={() =>
-                                setSecurityUser({ user, mode: 'disable' })
-                              }
-                            >
-                              {t('users.disable')}
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <button
-                              type='button'
-                              className='text-secondary hover:underline'
-                              onClick={() =>
-                                setSecurityUser({ user, mode: 'enable' })
-                              }
-                            >
-                              {t('users.enableAccount')}
-                            </button>
-                            <button
-                              type='button'
-                              className='text-destructive hover:underline'
-                              onClick={() =>
-                                setSecurityUser({ user, mode: 'delete' })
-                              }
-                            >
-                              {t('users.hardDelete')}
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </StickyActionTd>
+                    </td>
                   </tr>
-                )
-              })}
-            </tbody>
-          </ScrollTable>
-          <AppPagination
-            page={currentPage}
-            pageSize={pageSize}
-            total={filtered.length}
-            onPageChange={setPage}
-            onPageSizeChange={(size) => {
-              setPageSize(size)
-              setPage(1)
-            }}
-          />
-        </div>
+                ) : null}
+                {pageRows.map((user) => {
+                  const roleCodes =
+                    user.roleCodes?.length > 0
+                      ? user.roleCodes
+                      : (user.roleNames ?? [])
+                  const checked = selectedIds.includes(user.id)
+                  return (
+                    <tr key={user.id} className='hover:bg-muted/40'>
+                      <TableTd>
+                        <Checkbox
+                          checked={checked}
+                          onCheckedChange={(value) => {
+                            const next = value === true
+                            setSelectedIds((current) =>
+                              next
+                                ? [...current, user.id]
+                                : current.filter((id) => id !== user.id)
+                            )
+                          }}
+                        />
+                      </TableTd>
+                      <TableTd>
+                        <UserIdentity
+                          user={toUserIdentity(user)}
+                          emptyMeta={
+                            user.jobTitle ? undefined : t('users.noPositions')
+                          }
+                          trailing={
+                            user.protected ? (
+                              <MaterialIcon
+                                name='verified_user'
+                                size={14}
+                                className='text-secondary'
+                              />
+                            ) : null
+                          }
+                        />
+                      </TableTd>
+                      <TableTd className='font-mono text-sm'>
+                        {user.username || user.code}
+                      </TableTd>
+                      <TableTd className='font-code-sm'>{user.code}</TableTd>
+                      <TableTd className='font-body-sm'>
+                        {maskPhone(user.phone)}
+                      </TableTd>
+                      <TableTd>
+                        {user.department || t('users.noDepartment')}
+                      </TableTd>
+                      <TableTd>
+                        <div className='flex flex-wrap gap-1'>
+                          {roleCodes.length
+                            ? roleCodes.map((code) => (
+                                <span
+                                  key={code}
+                                  className={cn(
+                                    'inline-flex items-center gap-0.5 rounded border border-border px-1.5 py-0.5 font-mono text-[11px]',
+                                    code === 'SUPER_ADMIN'
+                                      ? 'border-amber-300 bg-amber-50 text-amber-900'
+                                      : 'bg-surface-subtle-light text-on-surface'
+                                  )}
+                                >
+                                  {code === 'SUPER_ADMIN' ? (
+                                    <MaterialIcon name='lock' size={11} />
+                                  ) : null}
+                                  {code}
+                                </span>
+                              ))
+                            : t('common.dash')}
+                        </div>
+                      </TableTd>
+                      <TableTd>
+                        {user.enabled ? (
+                          <span className='inline-flex items-center gap-1.5 font-body-sm text-status-success'>
+                            <span className='h-1.5 w-1.5 rounded-full bg-status-success' />
+                            {t('users.statusNormal')}
+                          </span>
+                        ) : (
+                          <span className='font-body-sm text-muted-foreground line-through'>
+                            {t('users.statusDisabled')}
+                          </span>
+                        )}
+                      </TableTd>
+                      <TableTd className='font-body-sm text-muted-foreground'>
+                        {user.lastLoginTime
+                          ? formatDateTime(user.lastLoginTime, i18n.language)
+                          : t('common.dash')}
+                      </TableTd>
+                      <StickyActionTd>
+                        <div className='flex flex-nowrap items-center gap-2 font-body-sm'>
+                          <button
+                            type='button'
+                            className='text-secondary hover:underline'
+                            onClick={() => setEditing(user)}
+                          >
+                            {t('users.editProfile')}
+                          </button>
+                          {user.protected ? (
+                            <span className='text-muted-foreground'>
+                              {t('users.cannotDisable')}
+                            </span>
+                          ) : user.enabled ? (
+                            <>
+                              <button
+                                type='button'
+                                className='text-secondary hover:underline'
+                                onClick={() =>
+                                  setAccessUser({ user, panel: 'roles' })
+                                }
+                              >
+                                {t('users.assign')}
+                              </button>
+                              <button
+                                type='button'
+                                className='text-secondary hover:underline'
+                                onClick={() =>
+                                  setAccessUser({ user, panel: 'password' })
+                                }
+                              >
+                                {t('users.resetPassword')}
+                              </button>
+                              <button
+                                type='button'
+                                className='text-foreground-muted-light hover:text-on-surface hover:underline'
+                                onClick={() =>
+                                  setSecurityUser({ user, mode: 'disable' })
+                                }
+                              >
+                                {t('users.disable')}
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <button
+                                type='button'
+                                className='text-secondary hover:underline'
+                                onClick={() =>
+                                  setSecurityUser({ user, mode: 'enable' })
+                                }
+                              >
+                                {t('users.enableAccount')}
+                              </button>
+                              <button
+                                type='button'
+                                className='text-destructive hover:underline'
+                                onClick={() =>
+                                  setSecurityUser({ user, mode: 'delete' })
+                                }
+                              >
+                                {t('users.hardDelete')}
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </StickyActionTd>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </ScrollTable>
+            <AppPagination
+              page={currentPage}
+              pageSize={pageSize}
+              total={filtered.length}
+              onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size)
+                setPage(1)
+              }}
+            />
+          </div>
         </div>
       </PageStatus>
 
@@ -678,15 +675,13 @@ function roleTokenCode(token: string, catalog: Role[]) {
 }
 
 function codesFromUser(user: User, catalog: Role[]) {
-  const tokens = user.roleCodes?.length ? user.roleCodes : (user.roleNames ?? [])
+  const tokens = user.roleCodes?.length
+    ? user.roleCodes
+    : (user.roleNames ?? [])
   return [...new Set(tokens.map((token) => roleTokenCode(token, catalog)))]
 }
 
-function roleMark(
-  role: Role,
-  checked: boolean,
-  original: boolean
-): RoleMark {
+function roleMark(role: Role, checked: boolean, original: boolean): RoleMark {
   if (role.code === 'SUPER_ADMIN') return 'protected'
   if (role.code === 'USER') return 'baseline'
   if (checked && !original) return 'added'
@@ -746,10 +741,7 @@ function UserAccessDialog({
   const { t } = useTranslation()
   const passwordPanelRef = useRef<HTMLDivElement>(null)
   const copyTimer = useRef(0)
-  const originalCodes = useMemo(
-    () => codesFromUser(user, roles),
-    [user, roles]
-  )
+  const originalCodes = useMemo(() => codesFromUser(user, roles), [user, roles])
   const [activePane, setActivePane] = useState<'roles' | 'password'>(
     initialPanel
   )
@@ -847,11 +839,12 @@ function UserAccessDialog({
         aria-label={t('users.closeWindow')}
         onClick={onClose}
       />
-      <div className='relative flex max-h-[min(942px,92vh)] w-full max-w-[940px] flex-col overflow-hidden rounded-2xl border border-border-light bg-surface-light shadow-2xl md:flex-row'>
+      <div className='relative flex max-h-[min(942px,92vh)] w-full max-w-235 flex-col overflow-hidden rounded-2xl border border-border-light bg-surface-light shadow-2xl md:flex-row'>
         <div
           className={cn(
             'flex min-w-0 flex-1 flex-col overflow-hidden bg-surface-light',
-            activePane === 'roles' && 'ring-2 ring-secondary ring-inset md:ring-0'
+            activePane === 'roles' &&
+              'ring-2 ring-secondary ring-inset md:ring-0'
           )}
         >
           <div className='flex items-start justify-between border-b border-border-light/80 bg-surface-light px-6 py-5'>
@@ -896,7 +889,9 @@ function UserAccessDialog({
                 <MaterialIcon
                   name='security'
                   size={16}
-                  className={activePane === 'roles' ? 'text-secondary' : undefined}
+                  className={
+                    activePane === 'roles' ? 'text-secondary' : undefined
+                  }
                 />
                 <span>{t('users.tabRoles')}</span>
               </button>
@@ -1198,7 +1193,7 @@ function UserAccessDialog({
           <div
             ref={passwordPanelRef}
             className={cn(
-              'flex w-full shrink-0 flex-col border-t border-border-light bg-surface-bright md:w-[350px] md:border-t-0 md:border-l',
+              'flex w-full shrink-0 flex-col border-t border-border-light bg-surface-bright md:w-87.5 md:border-t-0 md:border-l',
               activePane === 'password' && 'ring-2 ring-secondary ring-inset'
             )}
           >
@@ -1296,7 +1291,7 @@ function UserAccessDialog({
                   {passwordMode === 'random' ? (
                     <button
                       type='button'
-                      className='flex items-center gap-1 text-[12px] font-label-sm text-secondary hover:underline'
+                      className='flex items-center gap-1 font-label-sm text-[12px] text-secondary hover:underline'
                       onClick={() => {
                         setPassword(generateStrongPassword())
                         setCopied(false)

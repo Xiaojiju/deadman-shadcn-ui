@@ -60,10 +60,7 @@ const ACTIONS = [
   },
 ] as const
 
-const TODO_TONE: Record<
-  string,
-  { badgeClass: string; iconClass: string }
-> = {
+const TODO_TONE: Record<string, { badgeClass: string; iconClass: string }> = {
   urgent: {
     badgeClass: 'bg-status-destructive-bg-light text-status-destructive',
     iconClass: 'bg-status-destructive-bg-light text-status-destructive',
@@ -129,7 +126,9 @@ export function OverviewPage() {
       {anySeeded ? (
         <div className='flex flex-wrap items-center gap-2 font-body-sm text-foreground-muted-light'>
           <DemoMark />
-          <span>统计区在接口无数据时已注入演示种子，便于对照设计稿查看版式。</span>
+          <span>
+            统计区在接口无数据时已注入演示种子，便于对照设计稿查看版式。
+          </span>
         </div>
       ) : null}
 
@@ -355,10 +354,7 @@ export function OverviewPage() {
                 >
                   <div className='flex items-start gap-3'>
                     <span
-                      className={cn(
-                        'mt-0.5 rounded-lg p-1.5',
-                        tone.iconClass
-                      )}
+                      className={cn('mt-0.5 rounded-lg p-1.5', tone.iconClass)}
                     >
                       <MaterialIcon name={item.icon} size={18} />
                     </span>
@@ -369,7 +365,7 @@ export function OverviewPage() {
                         </span>
                         <span
                           className={cn(
-                            'rounded px-2 py-0.5 font-label-sm font-body-md-medium',
+                            'rounded px-2 py-0.5 font-body-md-medium font-label-sm',
                             tone.badgeClass
                           )}
                         >
@@ -467,7 +463,7 @@ export function OverviewPage() {
                       <td className='px-3 py-3 text-on-surface-variant'>
                         {row.operator}
                       </td>
-                      <td className='max-w-[280px] px-3 py-3 text-on-surface-variant'>
+                      <td className='max-w-70 px-3 py-3 text-on-surface-variant'>
                         {row.detail}
                       </td>
                       <td className='px-3 py-3 font-code-sm text-foreground-muted-light'>

@@ -6,9 +6,6 @@ import { Button } from '@/components/ui/button'
 import { DemoMark } from '@/components/business/demo-mark'
 import { MaterialIcon } from '@/components/business/material-icon'
 
-/** 与 AppShell `lg:pr-[420px]` 对齐的抽屉宽度。 */
-export const COPILOT_PANEL_WIDTH = 420
-
 type Intent = 'guide' | 'faq' | 'task' | 'nav'
 type FnStatus = 'pending' | 'tuning' | 'confirmed'
 

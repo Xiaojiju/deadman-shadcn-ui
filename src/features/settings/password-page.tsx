@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { Forbidden, PageStatus } from '@/components/business/page-state'
 import { PasswordField } from '@/components/business/password-field'
-import { useAppearance } from '@/components/providers/appearance-provider'
+import { useAppearance } from '@/components/providers/appearance-context'
 
 function scorePassword(value: string) {
   let score = 0
@@ -102,7 +102,9 @@ export function PasswordPage() {
               <div className='inline-flex items-center gap-1 font-label-sm text-foreground-muted-light'>
                 <MaterialIcon name='history' size={15} />
                 {t('settings.lastPasswordChange')}
-                <time className='font-code-sm text-on-surface'>{lastChanged}</time>
+                <time className='font-code-sm text-on-surface'>
+                  {lastChanged}
+                </time>
               </div>
             </div>
             <p className='font-body-sm text-foreground-muted-light'>
@@ -112,7 +114,10 @@ export function PasswordPage() {
 
           <div className='flex flex-col gap-2'>
             <div className='flex items-center justify-between'>
-              <label className='font-label-md text-on-surface' htmlFor='current'>
+              <label
+                className='font-label-md text-on-surface'
+                htmlFor='current'
+              >
                 {t('settings.currentPassword')}{' '}
                 <span className='text-status-destructive'>*</span>
               </label>
@@ -312,7 +317,11 @@ export function PasswordPage() {
           <div className='space-y-space-sm rounded-xl border border-border-light/60 bg-surface-container-lowest p-space-md shadow-xs'>
             <div className='flex items-center justify-between border-b border-border-light/60 pb-space-xs'>
               <div className='inline-flex items-center gap-space-xs font-body-md-medium'>
-                <MaterialIcon name='speed' size={18} className='text-secondary' />
+                <MaterialIcon
+                  name='speed'
+                  size={18}
+                  className='text-secondary'
+                />
                 {t('settings.healthTitle')}
               </div>
               <span className='rounded-full bg-status-success-bg-light px-2 py-0.5 font-code-sm text-status-success'>
@@ -344,7 +353,11 @@ export function PasswordPage() {
           <div className='space-y-space-sm rounded-xl border border-border-light/60 bg-surface-container-lowest p-space-md shadow-xs'>
             <div className='flex items-center justify-between border-b border-border-light/60 pb-space-xs'>
               <div className='inline-flex items-center gap-space-xs font-body-md-medium'>
-                <MaterialIcon name='devices' size={18} className='text-secondary' />
+                <MaterialIcon
+                  name='devices'
+                  size={18}
+                  className='text-secondary'
+                />
                 {t('settings.sessionsTitle')}
               </div>
               <button
@@ -366,9 +379,7 @@ export function PasswordPage() {
                   />
                   <div>
                     <div className='flex items-center gap-1.5'>
-                      <span className='font-body-sm font-body-md-medium'>
-                        Chrome (macOS)
-                      </span>
+                      <span className='font-body-sm'>Chrome (macOS)</span>
                       <span className='rounded bg-status-success px-1.5 py-0.5 font-code-sm text-[11px] text-white'>
                         {t('settings.currentSession')}
                       </span>
@@ -392,7 +403,7 @@ export function PasswordPage() {
                     className='text-foreground-muted-light'
                   />
                   <div>
-                    <div className='font-body-sm font-body-md-medium'>
+                    <div className='font-body-sm'>
                       {t('settings.deviceIos')}
                     </div>
                     <div className='font-code-sm text-[11px] text-foreground-muted-light'>
@@ -414,7 +425,11 @@ export function PasswordPage() {
           <div className='space-y-space-sm rounded-xl border border-border-light/60 bg-surface-container-lowest p-space-md shadow-xs'>
             <div className='flex items-center justify-between border-b border-border-light/60 pb-space-xs'>
               <div className='inline-flex items-center gap-space-xs font-body-md-medium'>
-                <MaterialIcon name='policy' size={18} className='text-secondary' />
+                <MaterialIcon
+                  name='policy'
+                  size={18}
+                  className='text-secondary'
+                />
                 {t('settings.lifecycleTitle')}
               </div>
               <span className='font-code-sm text-foreground-muted-light'>
@@ -445,7 +460,9 @@ export function PasswordPage() {
 
           <div className='space-y-space-sm rounded-xl border border-border-light/60 bg-surface-container-lowest p-space-md shadow-xs'>
             <div className='flex items-center justify-between border-b border-border-light/60 pb-space-xs'>
-              <div className='font-body-md-medium'>{t('settings.auditTitle')}</div>
+              <div className='font-body-md-medium'>
+                {t('settings.auditTitle')}
+              </div>
               <span className='font-label-sm text-secondary'>
                 {t('settings.auditFull')}
               </span>
@@ -455,7 +472,10 @@ export function PasswordPage() {
                 <span>{t('settings.auditLoginOk')}</span>
                 <span className='shrink-0 font-code-sm text-foreground-muted-light'>
                   {profile.data?.lastLoginTime
-                    ? formatDateTime(profile.data.lastLoginTime, appearance.locale)
+                    ? formatDateTime(
+                        profile.data.lastLoginTime,
+                        appearance.locale
+                      )
                     : '—'}
                 </span>
               </li>
@@ -479,7 +499,9 @@ export function PasswordPage() {
       <div className='space-y-space-md rounded-xl bg-secondary-fixed/35 p-space-lg'>
         <div className='flex flex-wrap items-center justify-between gap-2'>
           <div>
-            <h2 className='font-headline-sm'>{t('settings.securityTipsTitle')}</h2>
+            <h2 className='font-headline-sm'>
+              {t('settings.securityTipsTitle')}
+            </h2>
             <p className='font-body-sm text-foreground-muted-light'>
               {t('settings.securityTipsBody')}
             </p>

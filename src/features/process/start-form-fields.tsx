@@ -1,6 +1,5 @@
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
-import type { ProcessFormField } from '@/features/process/form-schema'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import {
@@ -12,16 +11,7 @@ import {
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { MaterialIcon } from '@/components/business/material-icon'
-
-/** 是否为只读系统字段类型。 */
-export function isSystemFieldType(type: ProcessFormField['type']) {
-  return (
-    type === 'system_starter' ||
-    type === 'system_dept' ||
-    type === 'system_biz_no' ||
-    type === 'system_biz_trigger'
-  )
-}
+import type { ProcessFormField } from '@/features/process/form-schema'
 
 /**
  * 按表单编排字段类型渲染可编辑控件。
@@ -53,7 +43,10 @@ export function StartFormFieldControl({
   if (field.type === 'select') {
     const options = field.options ?? []
     return (
-      <Select value={text || undefined} onValueChange={(v) => onChange(v ?? '')}>
+      <Select
+        value={text || undefined}
+        onValueChange={(v) => onChange(v ?? '')}
+      >
         <SelectTrigger className='w-full'>
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
@@ -200,9 +193,13 @@ export function StartFormFieldControl({
         </span>
       ) : null}
       <Input
-        type={field.type === 'number' || field.type === 'amount' ? 'text' : 'text'}
+        type={
+          field.type === 'number' || field.type === 'amount' ? 'text' : 'text'
+        }
         inputMode={
-          field.type === 'number' || field.type === 'amount' ? 'decimal' : undefined
+          field.type === 'number' || field.type === 'amount'
+            ? 'decimal'
+            : undefined
         }
         value={text}
         placeholder={placeholder}
@@ -226,7 +223,9 @@ export function StartFormFieldRow({
   onChange: (next: unknown) => void
 }) {
   return (
-    <div className={cn(field.width === 'half' ? 'sm:col-span-1' : 'sm:col-span-2')}>
+    <div
+      className={cn(field.width === 'half' ? 'sm:col-span-1' : 'sm:col-span-2')}
+    >
       <label className='mb-1.5 block font-label-md text-foreground-light'>
         {field.label}
         {field.required ? (

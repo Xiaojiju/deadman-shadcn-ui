@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -9,21 +9,19 @@ import {
 } from '@/api/process'
 import { profileApi, rolesApi, usersApi } from '@/api/system'
 import { cn, formatDateTime } from '@/lib/utils'
-import {
-  parseFormSchema,
-  type ProcessFormSchema,
-} from '@/features/process/form-schema'
-import { ProcessFlowPreview } from '@/features/process/process-flow-preview'
-import type { UserIdentityData } from '@/components/business/user-identity'
-import {
-  isSystemFieldType,
-  StartFormFieldRow,
-} from '@/features/process/start-form-fields'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { MaterialIcon } from '@/components/business/material-icon'
+import type { UserIdentityData } from '@/components/business/user-identity-data'
+import {
+  isSystemFieldType,
+  parseFormSchema,
+  type ProcessFormSchema,
+} from '@/features/process/form-schema'
+import { ProcessFlowPreview } from '@/features/process/process-flow-preview'
+import { StartFormFieldRow } from '@/features/process/start-form-fields'
 
 const DRAFT_PREFIX = 'process-start-draft:'
 
@@ -75,9 +73,16 @@ export function StartApplyDialog({
 }) {
   const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
-  const [values, setValues] = useState<Record<string, unknown>>({})
-  const [urgency, setUrgency] = useState<Urgency>('NORMAL')
-  const [draftHint, setDraftHint] = useState(false)
+  const [draft] = useState(() => (summary ? readDraft(summary.defKey) : null))
+  const [values, setValues] = useState<Record<string, unknown>>(() => {
+    const { __urgency: _urgency, ...rest } = draft ?? {}
+    return rest
+  })
+  const [urgency, setUrgency] = useState<Urgency>(() => {
+    const value = draft?.__urgency
+    return value === 'IMPORTANT' || value === 'URGENT' ? value : 'NORMAL'
+  })
+  const [draftHint, setDraftHint] = useState(Boolean(draft))
 
   const detailQuery = useQuery({
     queryKey: ['process-definition', summary?.id],
@@ -120,27 +125,6 @@ export function StartApplyDialog({
       avatarUrl: profile.avatarUrl,
     }
   }, [profileQuery.data])
-
-  useEffect(() => {
-    if (!open || !summary) return
-    const draft = readDraft(summary.defKey)
-    if (draft) {
-      const { __urgency, ...rest } = draft
-      setValues(rest)
-      if (
-        __urgency === 'IMPORTANT' ||
-        __urgency === 'URGENT' ||
-        __urgency === 'NORMAL'
-      ) {
-        setUrgency(__urgency)
-      }
-      setDraftHint(true)
-    } else {
-      setValues({})
-      setUrgency('NORMAL')
-      setDraftHint(false)
-    }
-  }, [open, summary])
 
   const startMutation = useMutation({
     mutationFn: async () => {
@@ -197,7 +181,7 @@ export function StartApplyDialog({
       onClose={onClose}
       title={summary.title}
       description={`${t('process.startFormVersion', { version: summary.version })} · ${t('process.startPublished')}`}
-      className='max-w-[1080px]'
+      className='max-w-270'
       bodyClassName='max-h-[min(72vh,720px)] overflow-hidden p-0'
       headerClassName='px-6 py-4'
       footerClassName='justify-between px-6 py-4'
@@ -248,7 +232,7 @@ export function StartApplyDialog({
           <div className='flex items-center gap-2 border-b border-border-light pb-2'>
             <MaterialIcon name='description' size={20} />
             <h3 className='font-headline-sm'>{formTitle}</h3>
-            <span className='font-code-sm rounded bg-surface-subtle-light px-2 py-0.5 text-foreground-muted-light'>
+            <span className='rounded bg-surface-subtle-light px-2 py-0.5 font-code-sm text-foreground-muted-light'>
               {summary.defKey}
             </span>
           </div>
@@ -265,7 +249,10 @@ export function StartApplyDialog({
               </span>
             </div>
             <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
-              <MetaBlock label={t('process.startApplicant')} value={applicant} />
+              <MetaBlock
+                label={t('process.startApplicant')}
+                value={applicant}
+              />
               <MetaBlock
                 label={t('process.startDept')}
                 value={t('common.dash')}
@@ -373,7 +360,9 @@ export function StartApplyDialog({
                 size={20}
                 className='text-secondary'
               />
-              <h3 className='font-headline-sm'>{t('process.startFlowPreview')}</h3>
+              <h3 className='font-headline-sm'>
+                {t('process.startFlowPreview')}
+              </h3>
             </div>
             <span className='inline-flex items-center gap-1 rounded-full bg-status-info-bg-light px-2.5 py-0.5 font-label-sm text-secondary'>
               <span className='size-1.5 rounded-full bg-secondary' />
@@ -421,7 +410,7 @@ function MetaBlock({
       <div
         className={cn(
           'mt-0.5 text-foreground-light',
-          mono ? 'font-code-sm mt-1' : 'font-body-md-medium'
+          mono ? 'mt-1 font-code-sm' : 'font-body-md-medium'
         )}
       >
         {value}
