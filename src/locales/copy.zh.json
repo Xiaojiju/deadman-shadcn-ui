@@ -130,7 +130,9 @@
     "no": "否",
     "title": "申请表单",
     "loading": "加载中…",
-    "empty": "（无表单数据）"
+    "empty": "（无表单数据）",
+    "starterDepartment": "发起部门",
+    "attachment": "附件"
   },
   "field": {
     "text": "单行文本",
@@ -160,7 +162,7 @@
     "starter": "发起人/申请人",
     "starterHint": "自动获取当前用户",
     "dept": "发起部门",
-    "deptHint": "自动获取所属部门",
+    "deptHint": "默认带出主部门；一人多部门时可选择",
     "bizNo": "业务单号",
     "bizNoHint": "系统自动生成流水号",
     "trigger": "业务触发条件",

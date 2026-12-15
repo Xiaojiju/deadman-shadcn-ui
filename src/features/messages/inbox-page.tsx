@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useDeferredValue, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
@@ -45,7 +45,7 @@ type Mail = {
   attachment?: { name: string; meta: string }
 }
 
-const PAGE_SIZE = 6
+const PAGE_SIZE = 10
 
 const FILTERS: { id: Filter; label: string }[] = [
   { id: 'all', label: 'messages.filterAll' },
@@ -53,6 +53,16 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: 'notice', label: 'messages.filterNotice' },
   { id: 'todo', label: 'messages.filterTodo' },
 ]
+
+function filterToQuery(filter: Filter): {
+  readStatus?: 0 | 1
+  category?: 'notice' | 'todo'
+} {
+  if (filter === 'unread') return { readStatus: 0 }
+  if (filter === 'notice') return { category: 'notice' }
+  if (filter === 'todo') return { category: 'todo' }
+  return {}
+}
 
 const SCOPE_LABEL: Record<number, string> = {
   1: '指定用户',
@@ -247,33 +257,61 @@ export function InboxPage() {
   const queryClient = useQueryClient()
   const [filter, setFilter] = useState<Filter>('all')
   const [keyword, setKeyword] = useState('')
+  const deferredKeyword = useDeferredValue(keyword.trim())
   const [activeId, setActiveId] = useState<string>()
   const [removingId, setRemovingId] = useState<string>()
   const [demoItems, setDemoItems] = useState<DemoInbox[]>(DEMO_INBOX)
   const [page, setPage] = useState(1)
   const [pageKey, setPageKey] = useState('')
 
+  const listFilters = filterToQuery(filter)
   const query = useQuery({
-    queryKey: ['inbox'],
-    queryFn: () => inboxApi.list(),
+    queryKey: [
+      'inbox',
+      page,
+      filter,
+      deferredKeyword,
+      listFilters.readStatus ?? '',
+      listFilters.category ?? '',
+    ],
+    queryFn: () =>
+      inboxApi.page({
+        current: page,
+        size: PAGE_SIZE,
+        keyword: deferredKeyword || undefined,
+        ...listFilters,
+      }),
     retry: false,
   })
 
-  const remote = query.data
-  const useDemo = !query.isPending && (remote?.length ?? 0) === 0
-  const mails = useDemo
-    ? demoItems.map(fromDemo)
-    : (remote ?? []).map((item) => fromApi(item, i18n.language))
+  const statsQuery = useQuery({
+    queryKey: ['inbox-stats'],
+    queryFn: inboxApi.inboxStats,
+    retry: false,
+  })
+
+  const useDemo = Boolean(query.isError)
+  const remoteMails = (query.data?.records ?? []).map((item) =>
+    fromApi(item, i18n.language)
+  )
+  const demoMails = demoItems.map(fromDemo)
+  const mails = useDemo ? demoMails : remoteMails
 
   const counts = {
-    all: mails.length,
-    unread: mails.filter((item) => item.unread).length,
-    notice: mails.filter((item) => item.category === 'notice').length,
-    todo: mails.filter((item) => item.category === 'todo').length,
+    all: useDemo ? demoMails.length : Number(statsQuery.data?.total) || 0,
+    unread: useDemo
+      ? demoMails.filter((item) => item.unread).length
+      : Number(statsQuery.data?.unread) || 0,
+    notice: useDemo
+      ? demoMails.filter((item) => item.category === 'notice').length
+      : Number(statsQuery.data?.notice) || 0,
+    todo: useDemo
+      ? demoMails.filter((item) => item.category === 'todo').length
+      : Number(statsQuery.data?.todo) || 0,
   }
 
-  const queryText = keyword.trim().toLowerCase()
-  const filtered = mails.filter((item) => {
+  const queryText = deferredKeyword.toLowerCase()
+  const demoFiltered = demoMails.filter((item) => {
     if (filter === 'unread' && !item.unread) return false
     if (filter === 'notice' && item.category !== 'notice') return false
     if (filter === 'todo' && item.category !== 'todo') return false
@@ -284,22 +322,26 @@ export function InboxPage() {
     return hay.includes(queryText)
   })
 
-  const nextKey = `${filter}\0${keyword}\0${useDemo ? 'demo' : 'api'}`
+  const nextKey = `${filter}\0${deferredKeyword}\0${useDemo ? 'demo' : 'api'}`
   if (pageKey !== nextKey) {
     setPageKey(nextKey)
     setPage(1)
   }
 
-  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
+  const total = useDemo
+    ? demoFiltered.length
+    : Number(query.data?.total) || 0
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE))
   const safePage = Math.min(page, pageCount)
-  const pageItems = filtered.slice(
-    (safePage - 1) * PAGE_SIZE,
-    safePage * PAGE_SIZE
-  )
-  const active = filtered.find((item) => item.id === activeId) ?? pageItems[0]
+  const pageItems = useDemo
+    ? demoFiltered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
+    : mails
+  const active = pageItems.find((item) => item.id === activeId) ?? pageItems[0]
 
-  const invalidate = () =>
-    queryClient.invalidateQueries({ queryKey: ['inbox'] })
+  const invalidate = () => {
+    void queryClient.invalidateQueries({ queryKey: ['inbox'] })
+    void queryClient.invalidateQueries({ queryKey: ['inbox-stats'] })
+  }
   const mark = useMutation({
     mutationFn: ({ id, read }: { id: string; read: boolean }) =>
       inboxApi.setRead(id, read),
@@ -340,15 +382,14 @@ export function InboxPage() {
   }
 
   function step(delta: number) {
-    if (filtered.length === 0) return
+    if (pageItems.length === 0) return
     const index = Math.max(
       0,
-      filtered.findIndex((item) => item.id === active?.id)
+      pageItems.findIndex((item) => item.id === active?.id)
     )
-    const next = filtered[(index + delta + filtered.length) % filtered.length]
+    const next = pageItems[(index + delta + pageItems.length) % pageItems.length]
     if (!next) return
     openMail(next)
-    setPage(Math.floor(filtered.indexOf(next) / PAGE_SIZE) + 1)
   }
 
   function markAllRead() {
@@ -390,7 +431,7 @@ export function InboxPage() {
             <p className='font-body-sm text-foreground-muted-light'>
               {t('messages.subtitle')}
             </p>
-            {useDemo && query.isError ? (
+            {useDemo ? (
               <p className='flex flex-wrap items-center gap-2 font-label-sm text-foreground-muted-light'>
                 <span>{t('messages.loadFailed')}</span>
                 <Button
@@ -405,9 +446,12 @@ export function InboxPage() {
           </div>
           <div className='flex flex-wrap items-center gap-space-sm'>
             <RefreshButton
-              spinning={query.isFetching}
+              spinning={query.isFetching || statsQuery.isFetching}
               label={t('common.refresh')}
-              onClick={() => void query.refetch()}
+              onClick={() => {
+                void query.refetch()
+                void statsQuery.refetch()
+              }}
             />
             <Button
               variant='secondary'
@@ -447,7 +491,10 @@ export function InboxPage() {
                   <button
                     key={item.id}
                     type='button'
-                    onClick={() => setFilter(item.id)}
+                    onClick={() => {
+                      setFilter(item.id)
+                      setPage(1)
+                    }}
                     className={cn(
                       'rounded-md px-2 py-1.5 font-label-sm transition-all',
                       activeTab
@@ -622,7 +669,7 @@ export function InboxPage() {
           <AppPagination
             page={safePage}
             pageSize={PAGE_SIZE}
-            total={query.isPending ? 0 : filtered.length}
+            total={query.isPending ? 0 : total}
             onPageChange={setPage}
             className='border-0 bg-surface-container-low/40'
           />
@@ -821,7 +868,10 @@ export function InboxPage() {
       <ConfirmDialog
         open={Boolean(removingId)}
         title={t('common.delete')}
-        description={mails.find((item) => item.id === removingId)?.title}
+        description={
+          pageItems.find((item) => item.id === removingId)?.title ??
+          mails.find((item) => item.id === removingId)?.title
+        }
         destructive
         pending={remove.isPending}
         onClose={() => setRemovingId(undefined)}

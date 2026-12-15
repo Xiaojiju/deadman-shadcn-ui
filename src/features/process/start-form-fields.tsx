@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import type { Department, Profile, User } from '@/types/system'
 import { cn } from '@/lib/utils'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -11,7 +12,18 @@ import {
 } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { MaterialIcon } from '@/components/business/material-icon'
-import type { ProcessFormField } from '@/features/process/form-schema'
+import { UserAssigneePicker } from '@/features/process/assignee-pickers'
+import {
+  isSystemFieldType,
+  type ProcessFormField,
+} from '@/features/process/form-schema'
+
+/** 发起表单渲染所需的组织与资料上下文。 */
+export type StartFormFieldContext = {
+  profile?: Profile
+  departments?: Department[]
+  users?: User[]
+}
 
 /**
  * 按表单编排字段类型渲染可编辑控件。
@@ -20,14 +32,95 @@ export function StartFormFieldControl({
   field,
   value,
   onChange,
+  context,
 }: {
   field: ProcessFormField
   value: unknown
   onChange: (next: unknown) => void
+  context?: StartFormFieldContext
 }) {
   const { t } = useTranslation()
   const placeholder = field.placeholder || field.label
   const text = value == null ? '' : String(value)
+  const profile = context?.profile
+  const departments = context?.departments ?? []
+  const users = context?.users ?? []
+
+  if (field.type === 'system_starter') {
+    const label =
+      text ||
+      [profile?.nickname, profile?.username || profile?.userCode]
+        .filter(Boolean)
+        .join(' · ') ||
+      t('common.dash')
+    return (
+      <Input
+        readOnly
+        value={label}
+        className='bg-surface-muted-light/80 text-foreground-muted-light'
+      />
+    )
+  }
+
+  if (field.type === 'system_dept') {
+    const memberships = membershipDepartments(profile)
+    if (memberships.length === 0) {
+      return (
+        <Input
+          readOnly
+          value={t('process.startDeptEmpty')}
+          className='bg-surface-muted-light/80 text-foreground-muted-light'
+        />
+      )
+    }
+    if (memberships.length === 1) {
+      return (
+        <Input
+          readOnly
+          value={memberships[0]!.name}
+          className='bg-surface-muted-light/80'
+        />
+      )
+    }
+    return (
+      <Select
+        value={text || undefined}
+        onValueChange={(next) => onChange(next ?? '')}
+      >
+        <SelectTrigger className='w-full'>
+          <SelectValue placeholder={t('process.startDeptPick')} />
+        </SelectTrigger>
+        <SelectContent>
+          {memberships.map((dept) => (
+            <SelectItem key={dept.id} value={dept.id}>
+              {dept.name}
+              {dept.code ? ` · ${dept.code}` : ''}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    )
+  }
+
+  if (field.type === 'system_biz_no') {
+    return (
+      <Input
+        readOnly
+        value={t('process.startBizNoHint')}
+        className='bg-surface-muted-light/80 text-foreground-muted-light'
+      />
+    )
+  }
+
+  if (field.type === 'system_biz_trigger') {
+    return (
+      <Input
+        readOnly
+        value={field.triggerEvent || t('process.startTriggerHint')}
+        className='bg-surface-muted-light/80 font-code-sm text-foreground-muted-light'
+      />
+    )
+  }
 
   if (field.type === 'textarea') {
     return (
@@ -175,12 +268,53 @@ export function StartFormFieldControl({
     )
   }
 
-  if (field.type === 'department' || field.type === 'user') {
+  if (field.type === 'department') {
+    if (departments.length === 0) {
+      return (
+        <Input
+          readOnly
+          value={t('process.startDeptListEmpty')}
+          className='bg-surface-muted-light/80 text-foreground-muted-light'
+        />
+      )
+    }
     return (
-      <Input
+      <Select
+        value={text || undefined}
+        onValueChange={(next) => onChange(next ?? '')}
+      >
+        <SelectTrigger className='w-full'>
+          <SelectValue placeholder={placeholder || t('process.startDeptPick')} />
+        </SelectTrigger>
+        <SelectContent>
+          {departments.map((dept) => (
+            <SelectItem key={dept.id} value={dept.id}>
+              {dept.name}
+              {dept.code ? ` · ${dept.code}` : ''}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    )
+  }
+
+  if (field.type === 'user') {
+    if (users.length === 0) {
+      return (
+        <Input
+          readOnly
+          value={t('process.startUserListEmpty')}
+          className='bg-surface-muted-light/80 text-foreground-muted-light'
+        />
+      )
+    }
+    return (
+      <UserAssigneePicker
+        users={users}
+        departments={departments}
         value={text}
         placeholder={placeholder}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={(next) => onChange(next)}
       />
     )
   }
@@ -193,9 +327,7 @@ export function StartFormFieldControl({
         </span>
       ) : null}
       <Input
-        type={
-          field.type === 'number' || field.type === 'amount' ? 'text' : 'text'
-        }
+        type='text'
         inputMode={
           field.type === 'number' || field.type === 'amount'
             ? 'decimal'
@@ -217,22 +349,53 @@ export function StartFormFieldRow({
   field,
   value,
   onChange,
+  context,
 }: {
   field: ProcessFormField
   value: unknown
   onChange: (next: unknown) => void
+  context?: StartFormFieldContext
 }) {
+  const { t } = useTranslation()
+  const system = isSystemFieldType(field.type)
   return (
     <div
       className={cn(field.width === 'half' ? 'sm:col-span-1' : 'sm:col-span-2')}
     >
       <label className='mb-1.5 block font-label-md text-foreground-light'>
         {field.label}
-        {field.required ? (
+        {(field.required && !system) || field.type === 'system_dept' ? (
           <span className='ml-0.5 text-status-destructive'>*</span>
         ) : null}
+        {system ? (
+          <span className='ml-1.5 rounded bg-secondary-fixed/40 px-1.5 py-0.5 text-[11px] font-medium text-secondary'>
+            {t('copy.field.system')}
+          </span>
+        ) : null}
       </label>
-      <StartFormFieldControl field={field} value={value} onChange={onChange} />
+      <StartFormFieldControl
+        field={field}
+        value={value}
+        onChange={onChange}
+        context={context}
+      />
     </div>
   )
+}
+
+/** 当前用户可选择的所属部门（主部门优先）。 */
+export function membershipDepartments(profile?: Profile) {
+  if (!profile) return [] as NonNullable<Profile['departments']>
+  const list = [...(profile.departments ?? [])]
+  const primary = profile.primaryDepartment
+  if (primary && !list.some((item) => item.id === primary.id)) {
+    list.unshift(primary)
+  } else if (primary) {
+    list.sort((a, b) => {
+      if (a.id === primary.id) return -1
+      if (b.id === primary.id) return 1
+      return 0
+    })
+  }
+  return list
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { clearAccountQueries } from '@/api/query-client'
 
 const sessionKey = 'deadman-shadcn-ui-session'
 const sessionSchema = z.object({
@@ -53,10 +54,13 @@ export async function signIn(username: string, password: string) {
     accessToken,
     expiresAt: Date.now() + expiresIn * 1000,
   }
+  // 先清上一账号缓存，再写入新会话，避免侧栏/页面沿用旧权限
+  clearAccountQueries()
   sessionStorage.setItem(sessionKey, JSON.stringify(session))
   return true
 }
 
 export function signOut() {
   sessionStorage.removeItem(sessionKey)
+  clearAccountQueries()
 }

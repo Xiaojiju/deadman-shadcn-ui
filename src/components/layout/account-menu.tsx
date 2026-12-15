@@ -4,7 +4,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { Keyboard, KeyRound, LogOut, ScrollText, Settings } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useAuthority } from '@/api/authority'
-import { signOut } from '@/api/auth'
+import { readSession, signOut } from '@/api/auth'
 import { profileApi } from '@/api/system'
 import { cn } from '@/lib/utils'
 import { initials } from '@/components/business/user-identity-data'
@@ -13,15 +13,25 @@ export function AccountMenu({
   open,
   onClose,
   onOpenSearch,
+  onOpenAudit,
 }: {
   open: boolean
   onClose: () => void
   onOpenSearch?: () => void
+  onOpenAudit?: () => void
 }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { canOpen } = useAuthority()
-  const profile = useQuery({ queryKey: ['profile'], queryFn: profileApi.get })
+  const session = readSession()
+  const profile = useQuery({
+    queryKey: [
+      'profile',
+      session ? `${session.expiresAt}:${session.accessToken.slice(-16)}` : 'anon',
+    ],
+    queryFn: profileApi.get,
+    enabled: Boolean(session),
+  })
   const ref = useRef<HTMLDivElement>(null)
   const name = profile.data?.nickname || profile.data?.username || t('brand')
   const roles = profile.data?.roleCodes ?? []
@@ -103,7 +113,7 @@ export function AccountMenu({
             label={t('header.auditLog')}
             onClick={() => {
               onClose()
-              void navigate({ to: '/system/audit' })
+              onOpenAudit?.()
             }}
           />
         ) : null}

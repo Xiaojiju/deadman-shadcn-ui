@@ -5,6 +5,7 @@ import { useAuthority } from '@/api/authority'
 import { cn } from '@/lib/utils'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { navGroups, settingsNav, type NavItem } from '@/components/layout/nav'
+import { useAuditDrawer } from '@/components/providers/audit-drawer-context'
 
 type SearchEntry = {
   id: string
@@ -52,6 +53,7 @@ const EXTRA_ITEMS: Array<NavItem & { groupKey: string }> = [
 export function GlobalSearchPalette({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const { open: openAudit } = useAuditDrawer()
   const { canOpen } = useAuthority()
   const inputRef = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
@@ -128,6 +130,10 @@ export function GlobalSearchPalette({ onClose }: { onClose: () => void }) {
 
   function go(item: SearchEntry) {
     onClose()
+    if (item.to === '/system/audit') {
+      openAudit()
+      return
+    }
     void navigate({ to: item.to as '/' })
   }
 

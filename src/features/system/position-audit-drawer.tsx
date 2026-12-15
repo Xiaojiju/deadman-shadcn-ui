@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import type { Position } from '@/types/system'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { auditApi, type AdminChange } from '@/api/audit'
-import { cn } from '@/lib/utils'
+import { cn, formatDateTime } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -15,81 +16,59 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
+import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { RefreshButton } from '@/components/business/refresh-button'
+import { UserIdentity } from '@/components/business/user-identity'
+import type { UserIdentityData } from '@/components/business/user-identity-data'
 
-type AuditKind = 'entry' | 'exit' | 'secondary' | 'quota'
+type AuditKind = 'entry' | 'exit' | 'assign' | 'update'
 type FilterKind = 'all' | AuditKind
 type RangeKey = '30' | '90' | '180' | 'all'
+
+type ChangeItem = {
+  kind: string
+  text: string
+}
+
 type AuditEvent = {
   id: string
   kind: AuditKind
+  action: string
   at: string
-  operator: string
-  operatorCode: string
+  actor: UserIdentityData
   ip: string
-  person?: string
-  initials?: string
-  employeeNo?: string
-  fromTitle?: string
-  toTitle?: string
-  ticket?: string
-  until?: string
-  primary?: string
-  fromQuota?: number
-  toQuota?: number
-  destination?: string
+  client?: string
+  resourceName: string
+  resourceCode: string
+  changes: ChangeItem[]
+  changesRaw: string
 }
 
-const FILTERS: FilterKind[] = ['all', 'entry', 'exit', 'secondary', 'quota']
+function toActorIdentity(item: AdminChange): UserIdentityData {
+  const nickname = item.actorNickname?.trim()
+  if (nickname) {
+    return {
+      name: nickname,
+      avatarUrl: item.actorAvatarUrl,
+    }
+  }
+  if ((item.actor ?? '').toLowerCase() === 'system') {
+    return { name: 'system' }
+  }
+  // 无昵称时不回退展示 userCode，避免露出用户编号
+  return { name: undefined, avatarUrl: item.actorAvatarUrl }
+}
+
+const FILTERS: FilterKind[] = ['all', 'entry', 'exit', 'assign', 'update']
 const RANGES: RangeKey[] = ['30', '90', '180', 'all']
-
-function mapChange(item: AdminChange): AuditEvent {
-  const action = (item.action ?? '').toLowerCase()
-  const changes = item.changesJson ?? ''
-  let kind: AuditKind = 'secondary'
-  if (
-    action === 'create' ||
-    (action.includes('assign') && changes.includes('added'))
-  ) {
-    kind = 'entry'
-  } else if (
-    action === 'delete' ||
-    (action.includes('assign') && changes.includes('removed'))
-  ) {
-    kind = 'exit'
-  } else if (
-    action === 'enable' ||
-    action === 'disable' ||
-    action === 'update' ||
-    changes.includes('编制') ||
-    changes.includes('capacity')
-  ) {
-    kind = 'quota'
-  }
-  const name = item.resourceName || item.resourceCode || item.action
-  return {
-    id: String(item.id),
-    kind,
-    at: item.createTime || new Date().toISOString(),
-    operator: item.actor || '—',
-    operatorCode: item.resourceCode || '—',
-    ip: item.ip || '—',
-    person: name,
-    initials: String(name).trim().slice(0, 1) || 'P',
-    employeeNo: item.resourceCode || undefined,
-    fromTitle: item.action,
-    toTitle: changes || item.action,
-    ticket: item.id,
-  }
-}
 
 const FILTER_LABEL: Record<FilterKind, string> = {
   all: 'positions.audit.filterAll',
   entry: 'positions.audit.filterEntry',
   exit: 'positions.audit.filterExit',
-  secondary: 'positions.audit.filterSecondary',
-  quota: 'positions.audit.filterQuota',
+  assign: 'positions.audit.filterAssign',
+  update: 'positions.audit.filterUpdate',
 }
 
 const RANGE_LABEL: Record<RangeKey, string> = {
@@ -102,8 +81,8 @@ const RANGE_LABEL: Record<RangeKey, string> = {
 const KIND_LABEL: Record<AuditKind, string> = {
   entry: 'positions.audit.kindEntry',
   exit: 'positions.audit.kindExit',
-  secondary: 'positions.audit.kindSecondary',
-  quota: 'positions.audit.kindQuota',
+  assign: 'positions.audit.kindAssign',
+  update: 'positions.audit.kindUpdate',
 }
 
 const KIND_THEME: Record<
@@ -111,29 +90,96 @@ const KIND_THEME: Record<
   { icon: string; dot: string; badge: string; pip: string }
 > = {
   entry: {
-    icon: 'login',
+    icon: 'add_circle',
     dot: 'bg-status-success-bg-light text-status-success',
     badge: 'bg-status-success-bg-light text-status-success',
     pip: 'bg-status-success',
   },
-  secondary: {
-    icon: 'assignment_ind',
-    dot: 'bg-status-info-bg-light text-status-info',
-    badge: 'bg-status-info-bg-light text-status-info',
-    pip: 'bg-status-info',
-  },
-  quota: {
-    icon: 'pie_chart',
-    dot: 'bg-secondary-fixed text-secondary',
-    badge: 'bg-secondary-fixed text-on-secondary-fixed',
-    pip: 'bg-secondary',
-  },
   exit: {
-    icon: 'logout',
+    icon: 'remove_circle',
     dot: 'bg-status-warning-bg-light text-status-warning',
     badge: 'bg-status-warning-bg-light text-status-warning',
     pip: 'bg-status-warning',
   },
+  assign: {
+    icon: 'group',
+    dot: 'bg-status-info-bg-light text-status-info',
+    badge: 'bg-status-info-bg-light text-status-info',
+    pip: 'bg-status-info',
+  },
+  update: {
+    icon: 'edit',
+    dot: 'bg-secondary-fixed text-secondary',
+    badge: 'bg-secondary-fixed text-on-secondary-fixed',
+    pip: 'bg-secondary',
+  },
+}
+
+function parseChanges(raw?: string | null): ChangeItem[] {
+  if (!raw?.trim()) return []
+  try {
+    const data = JSON.parse(raw) as unknown
+    if (!Array.isArray(data)) {
+      return [{ kind: 'info', text: raw }]
+    }
+    return data.map((item) => {
+      if (item && typeof item === 'object') {
+        const row = item as Record<string, unknown>
+        return {
+          kind: String(row.kind ?? row.type ?? 'changed'),
+          text: String(row.text ?? row.code ?? row.message ?? JSON.stringify(item)),
+        }
+      }
+      return { kind: 'info', text: String(item) }
+    })
+  } catch {
+    return [{ kind: 'info', text: raw }]
+  }
+}
+
+function classify(item: AdminChange): AuditKind {
+  const action = (item.action ?? '').toLowerCase()
+  if (action === 'create') return 'entry'
+  if (action === 'delete') return 'exit'
+  if (action.includes('assign')) return 'assign'
+  return 'update'
+}
+
+function mapChange(item: AdminChange): AuditEvent {
+  return {
+    id: String(item.id),
+    kind: classify(item),
+    action: item.action || '—',
+    at: item.createTime || '',
+    actor: toActorIdentity(item),
+    ip: item.ip || '—',
+    client: item.client ?? undefined,
+    resourceName: item.resourceName || item.resourceCode || '—',
+    resourceCode: item.resourceCode || '—',
+    changes: parseChanges(item.changesJson),
+    changesRaw: item.changesJson || '',
+  }
+}
+
+function actorSearchText(actor: UserIdentityData) {
+  return [actor.name, actor.username].filter(Boolean).join(' ')
+}
+
+/** 后端 LocalDateTime 友好的本地时间字符串（无时区后缀）。 */
+function rangeStartParam(range: RangeKey) {
+  if (range === 'all') return undefined
+  const days = range === '30' ? 30 : range === '90' ? 90 : 180
+  const date = new Date(Date.now() - days * 86_400_000)
+  const pad = (part: number) => String(part).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+}
+
+function withinRange(at: string, range: RangeKey) {
+  if (range === 'all' || !at) return true
+  const time = new Date(at).getTime()
+  if (Number.isNaN(time)) return true
+  const days = range === '30' ? 30 : range === '90' ? 90 : 180
+  return Date.now() - time <= days * 86_400_000
 }
 
 export function PositionAuditDrawer({
@@ -143,10 +189,11 @@ export function PositionAuditDrawer({
   position: Position
   onClose: () => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [kind, setKind] = useState<FilterKind>('all')
   const [range, setRange] = useState<RangeKey>('90')
   const [keyword, setKeyword] = useState('')
+  const locale = i18n.language === 'en' ? 'en' : 'zh-CN'
   const displayName = position.grade
     ? t('positions.audit.targetNamed', {
         name: position.name,
@@ -156,7 +203,8 @@ export function PositionAuditDrawer({
   const filled = position.members
   const quota =
     position.capacity && position.capacity > 0 ? position.capacity : filled
-  const fromTime = useMemo(() => rangeStartIso(range), [range])
+  const fromTime = useMemo(() => rangeStartParam(range), [range])
+
   const auditQuery = useQuery({
     queryKey: ['position-audit', position.id, fromTime],
     queryFn: () =>
@@ -166,27 +214,61 @@ export function PositionAuditDrawer({
         fromTime,
       }),
   })
+
   const events = useMemo(
     () => (auditQuery.data?.records ?? []).map(mapChange),
     [auditQuery.data?.records]
   )
+
   const ledger = useMemo(() => {
     const counts: Record<FilterKind, number> = {
       all: events.length,
       entry: 0,
       exit: 0,
-      secondary: 0,
-      quota: 0,
+      assign: 0,
+      update: 0,
     }
     for (const event of events) counts[event.kind] += 1
     return counts
   }, [events])
+
+  const net30 = useMemo(() => {
+    let entry = 0
+    let exit = 0
+    for (const event of events) {
+      if (!withinRange(event.at, '30')) continue
+      if (event.kind === 'entry') entry += 1
+      if (event.kind === 'exit') exit += 1
+      if (event.kind === 'assign') {
+        for (const change of event.changes) {
+          const n = Number(change.text)
+          if (!Number.isFinite(n) || n <= 0) continue
+          if (change.kind === 'added') entry += n
+          if (change.kind === 'removed') exit += n
+        }
+      }
+    }
+    return { entry, exit, net: entry - exit }
+  }, [events])
+
   const visible = events.filter((event) => {
     if (kind !== 'all' && event.kind !== kind) return false
     if (!withinRange(event.at, range)) return false
     const query = keyword.trim().toLowerCase()
     if (!query) return true
-    return haystack(event).includes(query)
+    return [
+      event.id,
+      event.action,
+      actorSearchText(event.actor),
+      event.ip,
+      event.resourceName,
+      event.resourceCode,
+      event.changesRaw,
+      ...event.changes.map((item) => `${item.kind} ${item.text}`),
+    ]
+      .join(' ')
+      .toLowerCase()
+      .includes(query)
   })
 
   useEffect(() => {
@@ -219,25 +301,28 @@ export function PositionAuditDrawer({
       [
         t('positions.audit.csvRecord'),
         t('positions.audit.csvKind'),
+        t('positions.audit.csvAction'),
         t('positions.audit.csvTime'),
-        t('positions.audit.csvSubject'),
+        t('positions.audit.csvChanges'),
         t('positions.audit.csvOperator'),
         t('positions.audit.csvIp'),
       ],
       ...visible.map((event) => [
         event.id,
         t(KIND_LABEL[event.kind]),
+        event.action,
         formatStamp(event.at),
-        subjectOf(event),
-        `${event.operator} (${event.operatorCode})`,
+        event.changes.map((item) => `${item.kind}:${item.text}`).join('; ') ||
+          event.changesRaw,
+        event.actor.name || '—',
         event.ip,
       ]),
     ])
     toast.success(t('positions.audit.exported'))
   }
 
-  return (
-    <div className='fixed inset-0 z-50 flex justify-end'>
+  return createPortal(
+    <div className='fixed inset-0 z-[100] flex justify-end'>
       <button
         type='button'
         className='absolute inset-0 bg-slate-900/40 backdrop-blur-sm'
@@ -248,13 +333,13 @@ export function PositionAuditDrawer({
         role='dialog'
         aria-modal='true'
         aria-labelledby='position-audit-title'
-        className='relative z-10 flex h-screen w-full max-w-177.5 animate-in flex-col bg-surface-container-lowest shadow-2xl duration-300 slide-in-from-right'
+        className='relative z-10 flex h-dvh max-h-dvh w-full max-w-177.5 animate-in flex-col bg-surface-container-lowest shadow-2xl duration-300 slide-in-from-right'
       >
-        <div className='flex flex-col gap-4 bg-surface-light p-6 shadow-sm'>
-          <div className='flex items-start justify-between gap-2'>
-            <div className='flex min-w-0 flex-col gap-1'>
+        <div className='shrink-0 border-b border-border-light/60 bg-surface-light p-5 shadow-sm sm:p-6'>
+          <div className='flex items-start justify-between gap-3'>
+            <div className='min-w-0 flex-1 space-y-1.5'>
               <div className='flex flex-wrap items-center gap-2'>
-                <span className='flex size-7 items-center justify-center rounded bg-secondary-fixed text-secondary'>
+                <span className='flex size-7 shrink-0 items-center justify-center rounded bg-secondary-fixed text-secondary'>
                   <MaterialIcon name='history_edu' size={20} />
                 </span>
                 <h2
@@ -301,7 +386,7 @@ export function PositionAuditDrawer({
                 size='icon'
                 title={t('positions.audit.closeTitle')}
                 aria-label={t('common.close')}
-                className='ml-1 size-8 text-foreground-muted-light hover:bg-surface-subtle-light hover:text-on-surface'
+                className='size-8 text-foreground-muted-light hover:bg-surface-subtle-light hover:text-on-surface'
                 onClick={onClose}
               >
                 <MaterialIcon name='close' size={22} />
@@ -309,62 +394,43 @@ export function PositionAuditDrawer({
             </div>
           </div>
 
-          <div className='grid grid-cols-2 gap-1 pt-1 sm:grid-cols-4'>
-            <article className='flex flex-col justify-between rounded-lg bg-surface-muted-light p-2'>
-              <span className='font-label-sm text-foreground-muted-light'>
-                {t('positions.audit.metricChanges')}
-              </span>
-              <p className='mt-1 flex items-baseline gap-1'>
-                <span className='font-headline-sm font-semibold text-on-surface'>
-                  {ledger.all}
-                </span>
-                <span className='font-label-sm text-foreground-muted-light'>
-                  {t('positions.audit.metricEvents')}
-                </span>
-              </p>
-            </article>
-            <article className='flex flex-col justify-between rounded-lg bg-surface-muted-light p-2'>
-              <span className='font-label-sm text-foreground-muted-light'>
-                {t('positions.audit.metricHeadcount')}
-              </span>
-              <p className='mt-1 flex items-baseline gap-1'>
-                <span className='font-headline-sm font-semibold text-secondary'>
-                  {filled}
-                </span>
-                <span className='font-label-sm text-foreground-muted-light'>
-                  {t('positions.audit.metricQuota', { count: quota })}
-                </span>
-              </p>
-            </article>
-            <article className='flex flex-col justify-between rounded-lg bg-surface-muted-light p-2'>
-              <span className='font-label-sm text-foreground-muted-light'>
-                {t('positions.audit.metricNet')}
-              </span>
-              <p className='mt-1 flex items-baseline gap-1'>
-                <span className='font-headline-sm font-semibold text-status-success'>
-                  {t('positions.audit.metricNetValue')}
-                </span>
-                <span className='font-label-sm font-medium text-status-success'>
-                  {t('positions.audit.metricNetDetail')}
-                </span>
-              </p>
-            </article>
-            <article className='flex flex-col justify-between rounded-lg bg-surface-muted-light p-2'>
-              <span className='font-label-sm text-foreground-muted-light'>
-                {t('positions.audit.metricCompliance')}
-              </span>
-              <p className='mt-1 flex items-center gap-1 text-status-success'>
-                <MaterialIcon name='verified' size={16} />
-                <span className='font-label-sm font-medium'>
-                  {t('positions.audit.metricComplianceValue')}
-                </span>
-              </p>
-            </article>
+          <div className='mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4'>
+            <MetricCard
+              label={t('positions.audit.metricChanges')}
+              value={String(ledger.all)}
+              hint={t('positions.audit.metricEvents')}
+            />
+            <MetricCard
+              label={t('positions.audit.metricHeadcount')}
+              value={String(filled)}
+              hint={t('positions.audit.metricQuota', { count: quota })}
+              valueClass='text-secondary'
+            />
+            <MetricCard
+              label={t('positions.audit.metricNet')}
+              value={
+                net30.net > 0
+                  ? `+${net30.net}`
+                  : String(net30.net)
+              }
+              hint={t('positions.audit.metricNetDetail', {
+                in: net30.entry,
+                out: net30.exit,
+              })}
+              valueClass={
+                net30.net >= 0 ? 'text-status-success' : 'text-status-warning'
+              }
+            />
+            <MetricCard
+              label={t('positions.audit.metricSource')}
+              value={t('positions.audit.metricSourceValue')}
+              hint={t('positions.audit.metricSourceHint')}
+            />
           </div>
         </div>
 
-        <div className='flex flex-wrap items-center justify-between gap-2 bg-surface-subtle-light px-6 py-2'>
-          <div className='flex items-center gap-1.5 overflow-x-auto pb-0.5 text-nowrap'>
+        <div className='flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border-light/60 bg-surface-subtle-light px-5 py-2.5 sm:px-6'>
+          <div className='flex max-w-full items-center gap-1.5 overflow-x-auto pb-0.5 text-nowrap'>
             {FILTERS.map((id) => (
               <button
                 key={id}
@@ -419,24 +485,56 @@ export function PositionAuditDrawer({
           </div>
         </div>
 
-        <div className='flex flex-1 flex-col gap-4 overflow-y-auto bg-surface px-6 py-4'>
-          {visible.length === 0 ? (
-            <p className='py-12 text-center font-body-sm text-foreground-muted-light'>
-              {t('positions.audit.empty')}
-            </p>
-          ) : (
-            visible.map((event, index) => (
-              <TimelineCard
-                key={event.id}
-                event={event}
-                last={index === visible.length - 1}
-                onTicket={() => toast.message(t('common.previewOnly'))}
+        <div className='min-h-0 flex-1 overflow-y-auto bg-surface px-5 py-4 sm:px-6'>
+          {auditQuery.isPending ? (
+            <div className='flex min-h-48 items-center justify-center'>
+              <EmptyPanel
+                dense
+                icon='hourglass_empty'
+                title={t('common.loading')}
               />
-            ))
+            </div>
+          ) : auditQuery.isError ? (
+            <EmptyPanel
+              icon='error'
+              title={t('common.error')}
+              description={
+                auditQuery.error instanceof Error
+                  ? auditQuery.error.message
+                  : undefined
+              }
+              action={
+                <Button
+                  variant='outline'
+                  size='sm'
+                  onClick={() => void auditQuery.refetch()}
+                >
+                  {t('common.retry')}
+                </Button>
+              }
+            />
+          ) : visible.length === 0 ? (
+            <EmptyPanel
+              dense
+              icon='policy'
+              title={t('positions.audit.empty')}
+              description={t('positions.audit.emptyHint')}
+            />
+          ) : (
+            <div className='flex flex-col gap-4'>
+              {visible.map((event, index) => (
+                <TimelineCard
+                  key={event.id}
+                  event={event}
+                  last={index === visible.length - 1}
+                  locale={locale}
+                />
+              ))}
+            </div>
           )}
         </div>
 
-        <div className='flex flex-wrap items-center justify-between gap-2 bg-surface-container-lowest p-4 shadow-[0_-4px_12px_rgba(0,0,0,0.04)]'>
+        <div className='flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border-light/60 bg-surface-container-lowest p-4 shadow-[0_-4px_12px_rgba(0,0,0,0.04)]'>
           <div className='flex items-center gap-1.5 text-xs text-foreground-muted-light'>
             <MaterialIcon
               name='gavel'
@@ -457,26 +555,56 @@ export function PositionAuditDrawer({
             <Button
               size='sm'
               className='h-auto bg-secondary px-3.5 py-1.5 font-body-sm text-on-secondary shadow-sm hover:bg-secondary/90'
-              leftIcon={<MaterialIcon name='print' size={16} />}
-              onClick={() => toast.success(t('positions.audit.printed'))}
+              leftIcon={<MaterialIcon name='ios_share' size={16} />}
+              onClick={exportLog}
             >
-              {t('positions.audit.print')}
+              {t('positions.audit.export')}
             </Button>
           </div>
         </div>
       </aside>
-    </div>
+    </div>,
+    document.body
+  )
+}
+
+function MetricCard({
+  label,
+  value,
+  hint,
+  valueClass,
+}: {
+  label: string
+  value: string
+  hint: string
+  valueClass?: string
+}) {
+  return (
+    <article className='flex flex-col justify-between rounded-lg bg-surface-muted-light p-2.5'>
+      <span className='font-label-sm text-foreground-muted-light'>{label}</span>
+      <p className='mt-1 flex flex-wrap items-baseline gap-1'>
+        <span
+          className={cn(
+            'font-headline-sm font-semibold text-on-surface',
+            valueClass
+          )}
+        >
+          {value}
+        </span>
+        <span className='font-label-sm text-foreground-muted-light'>{hint}</span>
+      </p>
+    </article>
   )
 }
 
 function TimelineCard({
   event,
   last,
-  onTicket,
+  locale,
 }: {
   event: AuditEvent
   last: boolean
-  onTicket: () => void
+  locale: string
 }) {
   const { t } = useTranslation()
   const theme = KIND_THEME[event.kind]
@@ -505,32 +633,74 @@ function TimelineCard({
               <span className={cn('size-1.5 rounded-full', theme.pip)} />
               {t(KIND_LABEL[event.kind])}
             </Badge>
-            {event.kind === 'entry' ? (
-              <Badge className='rounded bg-secondary-fixed px-2 py-0.5 font-label-sm font-medium text-on-secondary-fixed'>
-                {t('positions.audit.primaryAppointment')}
-              </Badge>
-            ) : null}
+            <span className='rounded bg-surface-container px-2 py-0.5 font-code-sm text-on-surface-variant'>
+              {event.action}
+            </span>
             <span className='font-code-sm text-foreground-muted-light'>
               #{event.id}
             </span>
           </div>
-          <span className='font-code-sm text-foreground-muted-light'>
-            {formatStamp(event.at)}
-          </span>
+          <time className='font-code-sm text-foreground-muted-light'>
+            {formatDateTime(event.at || undefined, locale)}
+          </time>
         </div>
-        <TimelineBody event={event} onTicket={onTicket} />
-        <div className='flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-foreground-muted-light'>
+
+        <div className='rounded bg-surface-muted-light p-3'>
           <div className='flex flex-wrap items-center gap-2'>
-            <span>
-              {t('positions.audit.operator')}
-              <strong className='font-medium text-on-surface-variant'>
-                {event.operator} ({event.operatorCode})
-              </strong>
+            <span className='font-body-md-medium text-on-surface'>
+              {event.resourceName}
             </span>
-            <span>·</span>
-            <span className='font-code-sm'>IP: {event.ip}</span>
+            <code className='font-code-sm text-foreground-muted-light'>
+              {event.resourceCode}
+            </code>
           </div>
-          <span className='inline-flex items-center gap-0.5 text-status-success'>
+          {event.changes.length > 0 ? (
+            <ul className='mt-2 space-y-1'>
+              {event.changes.map((item, index) => (
+                <li
+                  key={`${event.id}-${index}`}
+                  className='flex flex-wrap items-baseline gap-2 font-body-sm text-on-surface-variant'
+                >
+                  <span className='rounded bg-surface-container px-1.5 py-0.5 font-label-sm text-foreground-muted-light'>
+                    {item.kind}
+                  </span>
+                  <span>{item.text}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className='mt-2 font-body-sm text-foreground-muted-light'>
+              {t('positions.audit.noChangeDetail')}
+            </p>
+          )}
+        </div>
+
+        <div className='flex flex-wrap items-center justify-between gap-3 pt-0.5'>
+          <div className='flex min-w-0 flex-wrap items-center gap-3'>
+            <div className='flex min-w-0 items-center gap-2'>
+              <span className='shrink-0 font-label-sm text-foreground-muted-light'>
+                {t('positions.audit.operator')}
+              </span>
+              <UserIdentity
+                size='sm'
+                user={{
+                  ...event.actor,
+                  name:
+                    event.actor.name === 'system'
+                      ? t('positions.audit.systemActor')
+                      : event.actor.name,
+                }}
+                showUsername={false}
+                showDepartment={false}
+                showPosition={false}
+                emptyMeta={t('audit.unknownActor')}
+              />
+            </div>
+            <span className='font-code-sm text-foreground-muted-light'>
+              IP: {event.ip}
+            </span>
+          </div>
+          <span className='inline-flex items-center gap-0.5 font-label-sm text-status-success'>
             <MaterialIcon name='verified_user' size={12} />
             {t('positions.audit.signed')}
           </span>
@@ -538,245 +708,6 @@ function TimelineCard({
       </article>
     </div>
   )
-}
-
-function TimelineBody({
-  event,
-  onTicket,
-}: {
-  event: AuditEvent
-  onTicket: () => void
-}) {
-  const { t } = useTranslation()
-  if (event.kind === 'entry') {
-    return (
-      <>
-        <div className='flex flex-col gap-2 rounded bg-surface-muted-light p-2'>
-          <div className='flex items-center justify-between gap-2'>
-            <Person
-              initials={event.initials ?? ''}
-              name={event.person ?? ''}
-              employeeNo={event.employeeNo ?? ''}
-              avatarClass='bg-secondary-fixed text-on-secondary-fixed'
-            />
-            <span className='rounded bg-status-success-bg-light px-2 py-0.5 font-label-sm font-medium text-status-success'>
-              {t('positions.audit.effective')}
-            </span>
-          </div>
-          <div className='flex flex-wrap items-center gap-2 pt-1 font-body-sm text-on-surface-variant'>
-            <span className='text-foreground-muted-light line-through'>
-              {event.fromTitle}
-            </span>
-            <MaterialIcon
-              name='trending_flat'
-              size={16}
-              className='text-secondary'
-            />
-            <span className='font-body-md-medium text-secondary'>
-              {event.toTitle}
-            </span>
-          </div>
-        </div>
-        <div className='flex flex-col gap-1.5 pt-1 text-xs text-foreground-muted-light'>
-          <div className='flex flex-wrap items-center gap-1'>
-            <MaterialIcon name='receipt_long' size={14} />
-            <span>{t('positions.audit.ticket')}</span>
-            <button
-              type='button'
-              className='font-code-sm text-secondary hover:underline'
-              onClick={onTicket}
-            >
-              #{event.ticket}
-            </button>
-            <span>{t('positions.audit.ticketNote')}</span>
-          </div>
-          <div className='flex flex-wrap items-center gap-1'>
-            <MaterialIcon
-              name='security_update_good'
-              size={14}
-              className='text-status-success'
-            />
-            <span>{t('positions.audit.permission')}</span>
-            <span className='text-on-surface'>
-              {t('positions.audit.permissionBody')}
-            </span>
-          </div>
-        </div>
-      </>
-    )
-  }
-
-  if (event.kind === 'secondary') {
-    return (
-      <div className='flex flex-col gap-2 rounded bg-surface-muted-light p-2'>
-        <div className='flex items-center justify-between gap-2'>
-          <Person
-            initials={event.initials ?? ''}
-            name={event.person ?? ''}
-            employeeNo={event.employeeNo ?? ''}
-            avatarClass='bg-surface-container text-on-surface'
-          />
-          <span className='font-code-sm text-foreground-muted-light'>
-            {t('positions.audit.validUntil', { date: event.until })}
-          </span>
-        </div>
-        <div className='flex flex-col gap-1 text-xs text-on-surface-variant'>
-          <div>
-            {t('positions.audit.primaryRole')}
-            <span className='font-body-md-medium text-on-surface'>
-              {event.primary}
-            </span>
-          </div>
-          <div>
-            {t('positions.audit.secondaryRole')}
-            <span className='font-body-md-medium text-secondary'>
-              {event.toTitle}
-            </span>
-            {' · '}
-            {t('positions.audit.secondaryMission')}
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  if (event.kind === 'quota') {
-    const delta = (event.toQuota ?? 0) - (event.fromQuota ?? 0)
-    return (
-      <div className='flex flex-col gap-2 rounded bg-surface-muted-light p-2'>
-        <div className='flex flex-wrap items-center gap-4'>
-          <div className='flex flex-col'>
-            <span className='text-[11px] text-foreground-muted-light'>
-              {t('positions.audit.oldQuota')}
-            </span>
-            <span className='font-headline-sm text-foreground-muted-light line-through'>
-              {t('positions.audit.people', { count: event.fromQuota })}
-            </span>
-          </div>
-          <MaterialIcon
-            name='arrow_forward'
-            size={20}
-            className='text-secondary'
-          />
-          <div className='flex flex-col'>
-            <span className='text-[11px] font-medium text-secondary'>
-              {t('positions.audit.newQuota')}
-            </span>
-            <span className='font-headline-sm font-semibold text-secondary'>
-              {t('positions.audit.people', { count: event.toQuota })}{' '}
-              <span className='font-label-sm font-medium text-status-success'>
-                {t('positions.audit.expand', { count: delta })}
-              </span>
-            </span>
-          </div>
-        </div>
-        <p className='text-xs leading-relaxed text-foreground-muted-light'>
-          {t('positions.audit.quotaReason')}
-        </p>
-      </div>
-    )
-  }
-
-  return (
-    <div className='flex flex-col gap-2 rounded bg-surface-muted-light p-2'>
-      <div className='flex items-center justify-between gap-2'>
-        <Person
-          initials={event.initials ?? ''}
-          name={event.person ?? ''}
-          employeeNo={event.employeeNo ?? ''}
-          avatarClass='bg-surface-container text-foreground-muted-light'
-        />
-        <span className='rounded bg-surface-container px-2 py-0.5 font-label-sm text-foreground-muted-light'>
-          {t('positions.audit.movedOut')}
-        </span>
-      </div>
-      <div className='flex flex-col gap-1 text-xs text-on-surface-variant'>
-        <div className='flex flex-wrap items-center gap-1.5'>
-          <span className='text-foreground-muted-light'>
-            {t('positions.audit.destination')}
-          </span>
-          <span className='text-on-surface'>{event.destination}</span>
-        </div>
-        <div className='flex items-center gap-1 pt-0.5 text-status-warning'>
-          <MaterialIcon name='lock_reset' size={14} />
-          <span>
-            {t('positions.audit.privilegeLead')}
-            {t('positions.audit.privilegeBody')}
-          </span>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function Person({
-  initials,
-  name,
-  employeeNo,
-  avatarClass,
-}: {
-  initials: string
-  name: string
-  employeeNo: string
-  avatarClass: string
-}) {
-  return (
-    <div className='flex items-center gap-2'>
-      <span
-        className={cn(
-          'flex size-7 items-center justify-center rounded-full font-label-sm font-semibold',
-          avatarClass
-        )}
-      >
-        {initials}
-      </span>
-      <div>
-        <span className='font-body-md-medium text-on-surface'>{name}</span>
-        <span className='ml-1 font-code-sm text-foreground-muted-light'>
-          {employeeNo}
-        </span>
-      </div>
-    </div>
-  )
-}
-
-function haystack(event: AuditEvent) {
-  return [
-    event.id,
-    event.operator,
-    event.operatorCode,
-    event.ip,
-    event.person,
-    event.employeeNo,
-    event.ticket,
-    event.destination,
-    event.toTitle,
-    event.fromTitle,
-  ]
-    .filter(Boolean)
-    .join(' ')
-    .toLowerCase()
-}
-
-function subjectOf(event: AuditEvent) {
-  if (event.person) return `${event.person} ${event.employeeNo ?? ''}`.trim()
-  if (event.kind === 'quota') return `${event.fromQuota} -> ${event.toQuota}`
-  return event.id
-}
-
-function withinRange(at: string, range: RangeKey) {
-  if (range === 'all') return true
-  const time = new Date(at).getTime()
-  if (Number.isNaN(time)) return true
-  const days = range === '30' ? 30 : range === '90' ? 90 : 180
-  return Date.now() - time <= days * 86_400_000
-}
-
-/** 将时间范围换算成 ISO 起点，供后端 fromTime 过滤。 */
-function rangeStartIso(range: RangeKey) {
-  if (range === 'all') return undefined
-  const days = range === '30' ? 30 : range === '90' ? 90 : 180
-  return new Date(Date.now() - days * 86_400_000).toISOString()
 }
 
 function formatStamp(value: string) {

@@ -32,10 +32,18 @@ const routePermissions: Readonly<Record<string, readonly string[]>> = {
   '/settings/password': ['auth:password:change'],
 }
 
+/** 用会话片段区分账号缓存，切换登录后不会命中上一用户的权限结果。 */
+function authorityCacheScope() {
+  const session = readSession()
+  if (!session) return 'anon'
+  return `${session.expiresAt}:${session.accessToken.slice(-16)}`
+}
+
 export function useAuthority() {
-  const backend = Boolean(readSession())
+  const session = readSession()
+  const backend = Boolean(session)
   const query = useQuery({
-    queryKey: ['account', 'authority'],
+    queryKey: ['account', 'authority', authorityCacheScope()],
     queryFn: () => request<CurrentAuthority>('/api/auth/permissions'),
     enabled: backend,
     staleTime: 30_000,

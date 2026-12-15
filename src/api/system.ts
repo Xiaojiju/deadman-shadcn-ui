@@ -332,6 +332,8 @@ export const rolesApi = {
     roleId: string,
     body: { userIds: string[]; notify?: boolean; writeAudit?: boolean }
   ) => request(`/api/roles/${roleId}/users`, 'DELETE', body),
+  /** 删除自定义角色；系统内置角色由后端拒绝。 */
+  remove: (id: string) => request(`/api/roles/${id}`, 'DELETE'),
 }
 
 interface RoleUserRecord {

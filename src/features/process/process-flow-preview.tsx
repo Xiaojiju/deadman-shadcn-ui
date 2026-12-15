@@ -1,4 +1,5 @@
-import type { Role, User } from '@/types/system'
+import { useMemo } from 'react'
+import type { Department, Role, User } from '@/types/system'
 import { useTranslation } from 'react-i18next'
 import type { WorkflowDsl } from '@/api/process'
 import { cn } from '@/lib/utils'
@@ -11,9 +12,11 @@ import {
 import {
   buildFlowPreviewItems,
   type FlowPreviewItem,
+  type FlowPreviewResolveOptions,
 } from '@/features/process/process-flow-preview-data'
 
-function nodeGlyph(type: string, approveMode?: string | null) {
+function nodeGlyph(type: string, approveMode?: string | null, skipped?: boolean) {
+  if (skipped) return 'skip_next'
   if (type === 'START') return 'person'
   if (type === 'END') return 'flag'
   if (type === 'GATEWAY' || type === 'INCLUSIVE') return 'call_split'
@@ -53,6 +56,9 @@ export function ProcessFlowPreview({
   applicant,
   users = [],
   roles = [],
+  departments = [],
+  formValues,
+  starterDepartmentId,
 }: {
   dsl?: WorkflowDsl | null
   items?: FlowPreviewItem[]
@@ -66,9 +72,22 @@ export function ProcessFlowPreview({
   users?: User[]
   /** 用于把 ROLE 类型的 assigneeRef 解析成角色名 */
   roles?: Role[]
+  departments?: Department[]
+  /** 当前发起表单值，驱动网关分支与主管解析 */
+  formValues?: Record<string, unknown>
+  starterDepartmentId?: string | null
 }) {
   const { t } = useTranslation()
-  const items = itemsProp ?? buildFlowPreviewItems(dsl)
+  const resolveOptions = useMemo<FlowPreviewResolveOptions>(
+    () => ({
+      formValues,
+      departments,
+      users,
+      starterDepartmentId,
+    }),
+    [formValues, departments, users, starterDepartmentId]
+  )
+  const items = itemsProp ?? buildFlowPreviewItems(dsl, resolveOptions)
 
   if (items.length === 0) {
     return (
@@ -82,6 +101,7 @@ export function ProcessFlowPreview({
     <div className={cn('space-y-6', className)}>
       {items.map((item, index) => {
         const isLast = index === items.length - 1
+        const skipped = item.kind === 'node' && item.skipped
         const rail = (
           <div className='relative flex w-6 shrink-0 justify-center self-stretch'>
             {!isLast ? (
@@ -91,26 +111,35 @@ export function ProcessFlowPreview({
               />
             ) : null}
             {item.kind === 'condition' ? (
-              <span className='relative z-1 flex size-6 items-center justify-center rounded-full bg-secondary-fixed text-secondary ring-4 ring-surface-muted-light/40'>
+              <span
+                className={cn(
+                  'relative z-1 flex size-6 items-center justify-center rounded-full ring-4 ring-surface-muted-light/40',
+                  item.matched
+                    ? 'bg-secondary-fixed text-secondary'
+                    : 'bg-surface-subtle-light text-foreground-muted-light'
+                )}
+              >
                 <MaterialIcon name='call_split' size={14} />
               </span>
             ) : (
               <span
                 className={cn(
                   'relative z-1 flex size-6 items-center justify-center rounded-full ring-4 ring-surface-muted-light/40',
-                  item.type === 'START'
-                    ? 'bg-primary text-on-primary'
-                    : item.type === 'GATEWAY' || item.type === 'INCLUSIVE'
-                      ? 'bg-secondary-fixed text-secondary'
-                      : item.type === 'CC'
-                        ? 'border border-border-light bg-surface-subtle-light text-foreground-muted-light'
-                        : item.type === 'END'
+                  skipped
+                    ? 'border border-dashed border-outline-variant bg-surface-subtle-light text-foreground-muted-light'
+                    : item.type === 'START'
+                      ? 'bg-primary text-on-primary'
+                      : item.type === 'GATEWAY' || item.type === 'INCLUSIVE'
+                        ? 'bg-secondary-fixed text-secondary'
+                        : item.type === 'CC'
                           ? 'border border-border-light bg-surface-subtle-light text-foreground-muted-light'
-                          : 'border border-border-light bg-surface-subtle-light text-foreground-light'
+                          : item.type === 'END'
+                            ? 'border border-border-light bg-surface-subtle-light text-foreground-muted-light'
+                            : 'border border-border-light bg-surface-subtle-light text-foreground-light'
                 )}
               >
                 <MaterialIcon
-                  name={nodeGlyph(item.type, item.approveMode)}
+                  name={nodeGlyph(item.type, item.approveMode, skipped)}
                   size={14}
                 />
               </span>
@@ -122,15 +151,32 @@ export function ProcessFlowPreview({
           return (
             <div
               key={`cond-${index}-${item.expr}`}
-              className='relative flex gap-3'
+              className={cn(
+                'relative flex gap-3',
+                item.matched === false && 'opacity-45'
+              )}
             >
               {rail}
-              <div className='min-w-0 flex-1 rounded-lg border border-secondary/20 bg-status-info-bg-light p-3'>
+              <div
+                className={cn(
+                  'min-w-0 flex-1 rounded-lg border p-3',
+                  item.matched
+                    ? 'border-secondary/20 bg-status-info-bg-light'
+                    : 'border-border-light bg-surface-subtle-light'
+                )}
+              >
                 <div className='mb-1 flex flex-wrap items-center justify-between gap-2'>
-                  <span className='font-label-sm font-semibold text-secondary'>
+                  <span
+                    className={cn(
+                      'font-label-sm font-semibold',
+                      item.matched ? 'text-secondary' : 'text-foreground-muted-light'
+                    )}
+                  >
                     {item.defaultEdge && item.expr === '默认边'
                       ? '默认分支'
-                      : t('process.startConditionHit')}
+                      : item.matched
+                        ? t('process.startConditionHit')
+                        : t('process.startConditionMiss')}
                   </span>
                   {item.branchName ? (
                     <span className='font-label-sm text-foreground-muted-light'>
@@ -138,7 +184,14 @@ export function ProcessFlowPreview({
                     </span>
                   ) : null}
                 </div>
-                <span className='inline-flex max-w-full rounded bg-secondary px-2 py-0.5 font-code-sm break-all text-on-secondary'>
+                <span
+                  className={cn(
+                    'inline-flex max-w-full rounded px-2 py-0.5 font-code-sm break-all',
+                    item.matched
+                      ? 'bg-secondary text-on-secondary'
+                      : 'bg-surface-container text-foreground-muted-light'
+                  )}
+                >
                   {item.expr}
                 </span>
               </div>
@@ -147,12 +200,26 @@ export function ProcessFlowPreview({
         }
 
         return (
-          <div key={`${item.code}-${index}`} className='relative flex gap-3'>
+          <div
+            key={`${item.code}-${index}`}
+            className={cn('relative flex gap-3', skipped && 'opacity-70')}
+          >
             {rail}
             <div className='min-w-0 flex-1'>
               <div className='flex min-h-6 items-center justify-between gap-2'>
-                <span className='font-body-md-medium'>{item.name}</span>
-                {item.type === 'START' ? (
+                <span
+                  className={cn(
+                    'font-body-md-medium',
+                    skipped && 'text-foreground-muted-light line-through'
+                  )}
+                >
+                  {item.name}
+                </span>
+                {skipped ? (
+                  <span className='shrink-0 rounded bg-surface-subtle-light px-1.5 py-0.5 font-label-sm text-[11px] text-foreground-muted-light'>
+                    {t('process.startNodeSkipped')}
+                  </span>
+                ) : item.type === 'START' ? (
                   <span className='shrink-0 font-label-sm text-status-success'>
                     {t('process.startNodeSubmit')}
                   </span>
@@ -238,8 +305,54 @@ function NodeAssigneeMeta({
     }
   }
 
+  if (item.skipped) {
+    return (
+      <p className='mt-1.5 inline-flex items-center gap-1 font-label-sm text-foreground-muted-light'>
+        <MaterialIcon name='skip_next' size={14} />
+        {item.skipReason || t('process.startNodeSkippedHint')}
+      </p>
+    )
+  }
+
   const assigneeType = (item.assigneeType || '').toUpperCase()
   const assigneeRef = item.assigneeRef?.trim() || ''
+  const resolvedIds =
+    item.resolvedUserIds && item.resolvedUserIds.length > 0
+      ? item.resolvedUserIds
+      : assigneeType === 'USER'
+        ? parseAssigneeIds(assigneeRef)
+        : []
+
+  if (
+    (assigneeType === 'MANAGER' || assigneeRef === 'STARTER') &&
+    resolvedIds.length > 0
+  ) {
+    return (
+      <div className='mt-1.5 flex flex-col gap-1.5'>
+        <p className='inline-flex items-center gap-1 font-label-sm text-foreground-muted-light'>
+          <MaterialIcon name='supervisor_account' size={14} />
+          {t('copy.assignee.manager')}
+        </p>
+        {resolvedIds.map((ref) => {
+          const user = findUser(users, ref)
+          return (
+            <UserIdentity
+              key={ref}
+              size='sm'
+              user={
+                user
+                  ? toUserIdentity(user)
+                  : ({ name: ref, code: ref } satisfies UserIdentityData)
+              }
+              showDepartment={Boolean(user?.department)}
+              showPosition={false}
+              className='rounded-md border border-border-light/50 bg-surface-container-lowest/70 px-1.5 py-1'
+            />
+          )
+        })}
+      </div>
+    )
+  }
 
   if (assigneeType === 'MANAGER' || assigneeRef === 'STARTER') {
     return (
@@ -262,8 +375,8 @@ function NodeAssigneeMeta({
     )
   }
 
-  if (assigneeRef) {
-    const refs = parseAssigneeIds(assigneeRef)
+  if (resolvedIds.length > 0 || assigneeRef) {
+    const refs = resolvedIds.length > 0 ? resolvedIds : parseAssigneeIds(assigneeRef)
     const resolved = refs.map((ref) => {
       const user = findUser(users, ref)
       return user

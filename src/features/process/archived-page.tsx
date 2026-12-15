@@ -39,7 +39,6 @@ export function ProcessArchivedPage() {
       }),
     enabled: allowed,
   })
-
   const records = useMemo(
     () => listQuery.data?.records ?? [],
     [listQuery.data?.records]
@@ -295,6 +294,7 @@ function ArchiveDetail({
         <FormValuesPanel
           title={i18n.t('copy.arc.snapshot')}
           formJson={snap?.instance?.formJson}
+          formFields={detail?.formFields}
           loading={loading}
         />
       </div>

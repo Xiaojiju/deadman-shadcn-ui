@@ -256,13 +256,13 @@ export function SentPage() {
     retry: false,
     enabled: allowed,
   })
-  const inbox = useQuery({
-    queryKey: ['inbox'],
-    queryFn: () => inboxApi.list(),
+  const inboxStats = useQuery({
+    queryKey: ['inbox-stats'],
+    queryFn: inboxApi.inboxStats,
     retry: false,
     enabled: allowed,
   })
-  const unreadBadge = inbox.data?.filter((item) => item.unread).length ?? 0
+  const unreadBadge = Number(inboxStats.data?.unread) || 0
 
   const [keyword, setKeyword] = useState('')
   const [scope, setScope] = useState<ScopeFilter>('all')

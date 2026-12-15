@@ -335,14 +335,19 @@ export function DictionariesPage() {
                   </Button>
                 </div>
               </div>
-              <PageStatus
-                loading={
-                  itemsQuery.isPending && itemsQuery.fetchStatus !== 'idle'
-                }
-                error={Boolean(itemsQuery.error)}
-                onRetry={() => void itemsQuery.refetch()}
-              >
-                <ScrollTable minWidth={880} className='rounded-none border-0'>
+              {itemsQuery.error ? (
+                <PageStatus
+                  error
+                  onRetry={() => void itemsQuery.refetch()}
+                />
+              ) : (
+                <ScrollTable
+                  minWidth={880}
+                  loading={
+                    itemsQuery.isPending && itemsQuery.fetchStatus !== 'idle'
+                  }
+                  className='rounded-none border-0'
+                >
                   <thead>
                     <tr>
                       <TableTh>{t('dictionaries.itemName')}</TableTh>
@@ -355,7 +360,9 @@ export function DictionariesPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.length === 0 ? (
+                    {!(
+                      itemsQuery.isPending && itemsQuery.fetchStatus !== 'idle'
+                    ) && rows.length === 0 ? (
                       <tr>
                         <td colSpan={7}>
                           <EmptyPanel
@@ -366,7 +373,10 @@ export function DictionariesPage() {
                         </td>
                       </tr>
                     ) : null}
-                    {rows.map(({ item, depth }) => {
+                    {!(
+                      itemsQuery.isPending && itemsQuery.fetchStatus !== 'idle'
+                    )
+                      ? rows.map(({ item, depth }) => {
                       const parent = itemSource.find(
                         (row) => row.id === item.parentId
                       )
@@ -441,10 +451,11 @@ export function DictionariesPage() {
                           </StickyActionTd>
                         </tr>
                       )
-                    })}
+                    })
+                      : null}
                   </tbody>
                 </ScrollTable>
-              </PageStatus>
+              )}
             </SurfaceCard>
           </div>
         ) : (

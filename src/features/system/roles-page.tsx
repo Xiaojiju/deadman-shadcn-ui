@@ -23,6 +23,7 @@ import { MaterialIcon } from '@/components/business/material-icon'
 import { Forbidden, PageStatus } from '@/components/business/page-state'
 import { RefreshButton } from '@/components/business/refresh-button'
 import { SurfaceCard } from '@/components/business/surface-card'
+import { useAuditDrawer } from '@/components/providers/audit-drawer-context'
 import { RoleAssignUsersDialog } from '@/features/system/role-assign-users-dialog'
 
 const FIELD =
@@ -143,7 +144,8 @@ function MatrixCheck({
 
 export function RolesPage() {
   const { t } = useTranslation()
-  const { canOpen, isPending: authPending } = useAuthority()
+  const { open: openAudit } = useAuditDrawer()
+  const { can, canOpen, isPending: authPending } = useAuthority()
   const queryClient = useQueryClient()
   const query = useQuery({ queryKey: ['roles'], queryFn: rolesApi.list })
   const catalog = useQuery({
@@ -154,6 +156,7 @@ export function RolesPage() {
   const [pendingId, setPendingId] = useState<string>()
   const [creating, setCreating] = useState(false)
   const [assignOpen, setAssignOpen] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
   const [keyword, setKeyword] = useState('')
   const [saveIntent, setSaveIntent] = useState<'profile' | 'permissions'>()
   const rolesSeeded = withSeed(query.data, SEED_ROLES, {
@@ -201,6 +204,21 @@ export function RolesPage() {
     onSettled: () => setSaveIntent(undefined),
   })
 
+  const remove = useMutation({
+    mutationFn: (role: Role) => rolesApi.remove(role.id),
+    onSuccess: async (_data, role) => {
+      setDeleteOpen(false)
+      setDraft(undefined)
+      const next =
+        rolesSeeded.items.find((item) => item.id !== role.id)?.id ?? undefined
+      setSelectedId(next)
+      await queryClient.invalidateQueries({ queryKey: ['roles'] })
+      toast.success(t('roles.deleted', { name: role.name }))
+    },
+    onError: (error) =>
+      toast.error(error instanceof Error ? error.message : t('common.error')),
+  })
+
   function revertProfile() {
     if (!current || !selected) return
     const next: Role = {
@@ -241,6 +259,11 @@ export function RolesPage() {
   const locked = Boolean(
     current?.systemBuiltin || current?.code === 'SUPER_ADMIN'
   )
+  const canDelete =
+    Boolean(current) &&
+    !locked &&
+    !rolesSeeded.seeded &&
+    can('role:delete')
   const nameOk = Boolean(current?.name.trim())
 
   return (
@@ -283,13 +306,14 @@ export function RolesPage() {
           </p>
         </div>
         <div className='flex shrink-0 items-center gap-space-sm self-start lg:self-center'>
-          <Link
-            to='/system/audit'
+          <button
+            type='button'
             className='inline-flex items-center gap-space-xs rounded-lg border border-border-light bg-surface-container-lowest px-3 py-2 font-label-md text-on-surface shadow-sm transition-all hover:bg-surface-subtle-light'
+            onClick={() => openAudit()}
           >
             <MaterialIcon name='history' size={18} />
             <span>{t('roles.audit')}</span>
-          </Link>
+          </button>
           <Button
             className='h-auto px-3.5 py-2 font-label-md shadow-sm'
             onClick={() => setCreating(true)}
@@ -474,6 +498,17 @@ export function RolesPage() {
                     >
                       {t('roles.saveProfile')}
                     </Button>
+                    {canDelete ? (
+                      <Button
+                        variant='outline'
+                        className='h-auto border-status-destructive/30 px-3 py-1.5 font-label-md text-status-destructive hover:bg-status-destructive/10 hover:text-status-destructive'
+                        disabled={remove.isPending}
+                        onClick={() => setDeleteOpen(true)}
+                      >
+                        <MaterialIcon name='delete' size={16} />
+                        {t('roles.delete')}
+                      </Button>
+                    ) : null}
                   </div>
                 </div>
                 <div className='space-y-space-md p-space-lg'>
@@ -666,6 +701,14 @@ export function RolesPage() {
               queryKey: ['role-users', current.id],
             })
           }}
+        />
+      ) : null}
+      {deleteOpen && current && canDelete ? (
+        <DeleteRoleDialog
+          role={current}
+          pending={remove.isPending}
+          onClose={() => setDeleteOpen(false)}
+          onConfirm={() => remove.mutate(current)}
         />
       ) : null}
       <UnsavedRoleDialog
@@ -1178,6 +1221,90 @@ const STUDIO_DIALOG = {
 const UNSAVED_DIALOG = {
   ...STUDIO_DIALOG,
   className: 'max-w-[480px] border-0 bg-surface-container-lowest shadow-xl',
+}
+
+function DeleteRoleDialog({
+  role,
+  pending,
+  onClose,
+  onConfirm,
+}: {
+  role: Role
+  pending: boolean
+  onClose: () => void
+  onConfirm: () => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={t('roles.deleteTitle')}
+      className={UNSAVED_DIALOG.className}
+      headerClassName={UNSAVED_DIALOG.headerClassName}
+      bodyClassName={UNSAVED_DIALOG.bodyClassName}
+      footerClassName={UNSAVED_DIALOG.footerClassName}
+      header={
+        <div className='flex min-w-0 flex-col gap-1'>
+          <div className='flex flex-wrap items-center gap-2'>
+            <MaterialIcon
+              name='delete_forever'
+              size={22}
+              className='text-status-destructive'
+            />
+            <h2 className='font-headline-md tracking-tight text-on-surface'>
+              {t('roles.deleteTitle')}
+            </h2>
+            <span className='rounded-full bg-status-destructive/10 px-2 py-0.5 font-label-sm text-status-destructive'>
+              {t('roles.deleteBadge')}
+            </span>
+          </div>
+          <p className='font-body-sm text-foreground-muted-light'>
+            {t('roles.deleteHint')}
+          </p>
+        </div>
+      }
+      footer={
+        <>
+          <span className='flex items-center gap-1 font-label-sm text-foreground-muted-light'>
+            <MaterialIcon name='info' size={16} />
+            {t('roles.deleteEffect')}
+          </span>
+          <div className='flex items-center gap-2'>
+            <Button variant='ghost' disabled={pending} onClick={onClose}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              className='bg-status-destructive px-5 text-on-primary hover:bg-status-destructive/90'
+              isLoading={pending}
+              onClick={onConfirm}
+            >
+              <MaterialIcon name='delete' size={18} />
+              {t('roles.deleteConfirm')}
+            </Button>
+          </div>
+        </>
+      }
+    >
+      <div className='flex flex-col gap-3'>
+        <div className='flex items-start gap-3 rounded-lg bg-status-destructive/5 p-4'>
+          <span className='flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface-container-lowest text-status-destructive shadow-xs'>
+            <MaterialIcon name='warning' size={20} />
+          </span>
+          <div className='min-w-0 space-y-1'>
+            <p className='font-body-md-medium text-on-surface'>
+              {t('roles.deleteBody', { name: role.name, code: role.code })}
+            </p>
+            {role.members > 0 ? (
+              <p className='font-body-sm text-status-warning'>
+                {t('roles.deleteMembersWarn', { count: role.members })}
+              </p>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    </Dialog>
+  )
 }
 
 function UnsavedRoleDialog({

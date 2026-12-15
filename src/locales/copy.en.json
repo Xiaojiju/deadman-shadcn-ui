@@ -130,7 +130,9 @@
     "no": "No",
     "title": "Request form",
     "loading": "Loading…",
-    "empty": "(No form data)"
+    "empty": "(No form data)",
+    "starterDepartment": "Initiating department",
+    "attachment": "Attachment"
   },
   "field": {
     "text": "Single line",
@@ -160,7 +162,7 @@
     "starter": "Requester",
     "starterHint": "Filled with the current user",
     "dept": "Requester department",
-    "deptHint": "Filled with the user's department",
+    "deptHint": "Defaults to primary department; choose when user belongs to multiple",
     "bizNo": "Business number",
     "bizNoHint": "Generated serial number",
     "trigger": "Business trigger",

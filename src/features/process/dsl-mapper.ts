@@ -60,9 +60,6 @@ export function stagesToDsl(input: {
   stages: LinearStage[]
 }): WorkflowDsl {
   const stages = input.stages
-  if (!stages.length) {
-    throw new Error('至少需要一个阶段')
-  }
   const gatewayCount = stages.filter((s) => s.kind === 'gateway').length
   const parallelCount = stages.filter((s) => s.kind === 'parallel').length
   const inclusiveCount = stages.filter((s) => s.kind === 'inclusive').length
@@ -81,6 +78,30 @@ export function stagesToDsl(input: {
   ]
   const edges: WorkflowDslEdge[] = []
   let prev = 'start'
+  // 空画布仅保留开始→结束，便于新建草稿后再拖入节点
+  if (!stages.length) {
+    const emptyTitle = input.title.trim()
+    if (!emptyTitle) {
+      throw new Error('请填写流程标题')
+    }
+    nodes.push({ code: 'end', type: 'END', name: '结束' })
+    edges.push({ from: 'start', to: 'end' })
+    return {
+      meta: {
+        title: emptyTitle,
+        category: input.category?.trim() || undefined,
+        urgency: URGENCY_MAP[input.urgency ?? ''] ?? input.urgency ?? 'NORMAL',
+        defKey: input.defKey?.trim() || undefined,
+        startScopeType: input.startScopeType?.trim() || undefined,
+        startScopeRefs:
+          input.startScopeType?.trim().toUpperCase() === 'ALL'
+            ? undefined
+            : input.startScopeRefs?.trim() || undefined,
+      },
+      nodes,
+      edges,
+    }
+  }
   let approveSeq = 0
   /** 互斥网关分支尚未汇合时，暂存分支编码，待下一审批或 END 接上 */
   let pendingGatewayBranches: string[] | null = null
@@ -312,9 +333,13 @@ export function stagesToDsl(input: {
   nodes.push({ code: 'end', type: 'END', name: '结束' })
   connectFromPrev('end')
 
+  const title = input.title.trim()
+  if (!title) {
+    throw new Error('请填写流程标题')
+  }
   return {
     meta: {
-      title: input.title.trim(),
+      title,
       category: input.category?.trim() || undefined,
       urgency: URGENCY_MAP[input.urgency ?? ''] ?? input.urgency ?? 'NORMAL',
       defKey: input.defKey?.trim() || undefined,
@@ -548,22 +573,9 @@ function normalizeApproveMode(value?: string | null): 'SINGLE' | 'ALL' | 'ANY' {
   return 'SINGLE'
 }
 
-/** 默认空画布：一个待填审批阶段。 */
-export function emptyStages(assigneeRef = ''): LinearStage[] {
-  return [
-    {
-      id: 's1',
-      title: '主管审批',
-      nodeCode: 'approve_1',
-      nodeName: '主管审批',
-      body: '人工审批节点: 主管审批',
-      kind: 'approve',
-      assigneeType: 'USER',
-      assigneeRef,
-      slaHours: 24,
-      approveMode: 'SINGLE',
-    },
-  ]
+/** 默认空画布：不预置任何阶段，由编排者自行拖入。 */
+export function emptyStages(_assigneeRef = ''): LinearStage[] {
+  return []
 }
 
 /** 金额互斥网关阶段（可插入到已有串行画布中）。 */

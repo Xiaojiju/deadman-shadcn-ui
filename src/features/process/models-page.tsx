@@ -6,7 +6,7 @@ import {
   type ReactNode,
 } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import type { Department, Position, Role, User } from '@/types/system'
 import {
   DndContext,
@@ -62,7 +62,6 @@ import type { ConditionField } from '@/features/process/condition-expression'
 import {
   amountGatewayStage,
   dslToStages,
-  emptyStages,
   inclusiveGatewayStage,
   parallelGroupStage,
   serviceWebhookStage,
@@ -386,12 +385,8 @@ type Stage = Omit<LinearStage, 'kind'> & {
   notes: string[]
 }
 
-const INITIAL_STAGES: Stage[] = emptyStages().map((stage) => ({
-  ...stage,
-  kind: 'approve' as const,
-  preset: false,
-  notes: [],
-}))
+/** 新建工作台不预置阶段，避免带出默认审批节点。 */
+const INITIAL_STAGES: Stage[] = []
 
 function countNodes(stages: Stage[]) {
   return stages.length + 2
@@ -473,7 +468,7 @@ function fromDetail(detail: FlowDefinitionDetail): {
         : detail.urgency === 'URGENT'
           ? '紧急阻断'
           : '常规',
-    stages: mapped.length ? mapped : INITIAL_STAGES,
+    stages: mapped,
   }
 }
 
@@ -495,6 +490,7 @@ export function ProcessModelsPage({
   mode?: 'view' | 'edit'
 } = {}) {
   const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
   const { canOpen, isPending: authPending } = useAuthority()
   const queryClient = useQueryClient()
   const allowed = canOpen('/process/models/workbench')
@@ -507,13 +503,13 @@ export function ProcessModelsPage({
   const [defVersion, setDefVersion] = useState<number>(0)
   const [publishOpen, setPublishOpen] = useState(false)
   const [publishPick, setPublishPick] = useState<string>()
-  const [title, setTitle] = useState('串行审批流程')
+  const [title, setTitle] = useState('未命名流程')
   const [category, setCategory] = useState('')
   const [urgency, setUrgency] = useState<(typeof URGENCY)[number]>('常规')
   const [scope, setScope] = useState<StartScopeType>('ALL')
   const [startScopeRefs, setStartScopeRefs] = useState('')
   const [formSchemaJson, setFormSchemaJson] = useState<string | null>(null)
-  const [stages, setStages] = useState(INITIAL_STAGES)
+  const [stages, setStages] = useState<Stage[]>(INITIAL_STAGES)
   const [selected, setSelected] = useState(0)
   const [folded, setFolded] = useState<Record<string, boolean>>({})
   const [propTab, setPropTab] = useState<'node' | 'global'>('node')
@@ -561,14 +557,14 @@ export function ProcessModelsPage({
     queryFn: () => positionsApi.list(),
     enabled: scope === 'POSITION',
   })
-  const defaultAssigneeId = usersQuery.data?.[0]?.id ?? ''
+  /** 不再默认选中首个用户，审批人由编排者显式配置。 */
+  const defaultAssigneeId = ''
   const users = usersQuery.data ?? []
   const departments = departmentsQuery.data ?? []
   const roles = rolesQuery.data ?? []
   const positions = positionsQuery.data ?? []
   const flowCategories = categoryDictQuery.data
-  const effectiveCategory =
-    category || (!definitionId ? (flowCategories?.[0]?.value ?? '') : '')
+  const effectiveCategory = category
   const categoryOptions = useMemo(
     () => withCurrentOption(flowCategories ?? [], effectiveCategory),
     [flowCategories, effectiveCategory]
@@ -612,6 +608,7 @@ export function ProcessModelsPage({
   const saveMutation = useMutation({
     mutationFn: async () => {
       if (readOnly) throw new Error('只读模式下不可保存')
+      if (!title.trim()) throw new Error('请填写流程标题')
       const dsl = buildDsl()
       if (definitionId && defStatus === 'DRAFT') {
         return definitionsApi.update(definitionId, dsl)
@@ -625,6 +622,14 @@ export function ProcessModelsPage({
         queryKey: ['process-definition-versions'],
       })
       setLocalNote(`草稿已保存：${detail.defKey}`)
+      // 新建首次保存后同步 URL，避免刷新丢定义或标题被空白草稿覆盖
+      if (!initialDefinitionId || initialDefinitionId !== detail.id) {
+        void navigate({
+          to: '/process/models/workbench',
+          search: { definitionId: detail.id, mode: 'edit' },
+          replace: true,
+        })
+      }
     },
     onError: (error: Error) => setLocalNote(error.message),
   })
@@ -632,6 +637,7 @@ export function ProcessModelsPage({
   const publishMutation = useMutation({
     mutationFn: async (targetId?: string) => {
       if (readOnly) throw new Error('只读模式下不可发布')
+      if (!title.trim()) throw new Error('请填写流程标题')
       const id = targetId ?? definitionId
       if (!id) {
         const saved = await definitionsApi.create(buildDsl())
@@ -643,14 +649,17 @@ export function ProcessModelsPage({
       return definitionsApi.publish(id)
     },
     onSuccess: (detail) => {
-      applyDefinition(detail)
       setPublishOpen(false)
       setPublishPick(undefined)
       queryClient.invalidateQueries({ queryKey: ['process-definitions'] })
       queryClient.invalidateQueries({
         queryKey: ['process-definition-versions'],
       })
+      queryClient.invalidateQueries({
+        queryKey: ['process-definitions-stats'],
+      })
       setLocalNote(`已发布：${detail.defKey} v${detail.version}`)
+      void navigate({ to: '/process/models' })
     },
     onError: (error: Error) => setLocalNote(error.message),
   })
@@ -736,22 +745,15 @@ export function ProcessModelsPage({
     setDefinitionId(undefined)
     setDefKey(undefined)
     setDefStatus('DRAFT')
-    setTitle('串行审批流程')
-    setCategory(flowCategories?.[0]?.value ?? '')
+    setTitle('未命名流程')
+    setCategory('')
     setUrgency('常规')
     setScope('ALL')
     setStartScopeRefs('')
     setFormSchemaJson(null)
-    setStages(
-      emptyStages(defaultAssigneeId).map((item) => ({
-        ...item,
-        kind: 'approve' as const,
-        preset: false,
-        notes: [],
-      }))
-    )
+    setStages([])
     setSelected(0)
-    setLocalNote('已新建本地草稿，保存后写入服务器。')
+    setLocalNote('已新建空白草稿，请从左侧节点库拖入阶段后保存。')
   }
 
   function patchStage(index: number, patch: Partial<Stage>) {

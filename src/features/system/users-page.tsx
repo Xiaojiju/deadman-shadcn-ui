@@ -44,6 +44,8 @@ import {
   ScrollTable,
   StickyActionTd,
   StickyActionTh,
+  StickySelectTd,
+  StickySelectTh,
   TableTd,
   TableTh,
 } from '@/components/business/scroll-table'
@@ -368,11 +370,12 @@ export function UsersPage() {
         </div>
       ) : null}
 
-      <PageStatus
-        loading={users.isPending && !usersSeeded.seeded}
-        error={Boolean(users.error) && !usersSeeded.seeded}
-        onRetry={() => void users.refetch()}
-      >
+      {Boolean(users.error) && !usersSeeded.seeded ? (
+        <PageStatus
+          error
+          onRetry={() => void users.refetch()}
+        />
+      ) : (
         <div className='grid items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)]'>
           <SurfaceCard className='flex max-h-[min(70vh,720px)] flex-col p-3 lg:sticky lg:top-4'>
             <div className='mb-2 flex items-center gap-1.5 px-1'>
@@ -399,12 +402,17 @@ export function UsersPage() {
             />
           </SurfaceCard>
           <div className='overflow-hidden rounded-xl border border-border bg-card'>
-            <ScrollTable minWidth={1280} className='rounded-none border-0'>
+            <ScrollTable
+              minWidth={1280}
+              loading={users.isPending && !usersSeeded.seeded}
+              className='rounded-none border-0'
+            >
               <thead>
                 <tr>
-                  <TableTh className='w-10'>
+                  <StickySelectTh className='w-10'>
                     <Checkbox
                       checked={allPageSelected}
+                      disabled={users.isPending && !usersSeeded.seeded}
                       onCheckedChange={(value) => {
                         const checked = value === true
                         setSelectedIds((current) => {
@@ -415,7 +423,7 @@ export function UsersPage() {
                         })
                       }}
                     />
-                  </TableTh>
+                  </StickySelectTh>
                   <TableTh>{t('users.userNick')}</TableTh>
                   <TableTh>{t('users.username')}</TableTh>
                   <TableTh>{t('users.code')}</TableTh>
@@ -428,7 +436,8 @@ export function UsersPage() {
                 </tr>
               </thead>
               <tbody>
-                {pageRows.length === 0 ? (
+                {!(users.isPending && !usersSeeded.seeded) &&
+                pageRows.length === 0 ? (
                   <tr>
                     <td colSpan={10} className='px-4 py-3'>
                       <EmptyPanel
@@ -439,7 +448,8 @@ export function UsersPage() {
                     </td>
                   </tr>
                 ) : null}
-                {pageRows.map((user) => {
+                {!(users.isPending && !usersSeeded.seeded)
+                  ? pageRows.map((user) => {
                   const roleCodes =
                     user.roleCodes?.length > 0
                       ? user.roleCodes
@@ -447,7 +457,7 @@ export function UsersPage() {
                   const checked = selectedIds.includes(user.id)
                   return (
                     <tr key={user.id} className='hover:bg-muted/40'>
-                      <TableTd>
+                      <StickySelectTd>
                         <Checkbox
                           checked={checked}
                           onCheckedChange={(value) => {
@@ -459,7 +469,7 @@ export function UsersPage() {
                             )
                           }}
                         />
-                      </TableTd>
+                      </StickySelectTd>
                       <TableTd>
                         <UserIdentity
                           user={toUserIdentity(user)}
@@ -595,7 +605,8 @@ export function UsersPage() {
                       </StickyActionTd>
                     </tr>
                   )
-                })}
+                })
+                  : null}
               </tbody>
             </ScrollTable>
             <AppPagination
@@ -610,7 +621,7 @@ export function UsersPage() {
             />
           </div>
         </div>
-      </PageStatus>
+      )}
 
       {editing ? (
         <UserFormDialog

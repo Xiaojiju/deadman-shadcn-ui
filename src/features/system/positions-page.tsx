@@ -42,6 +42,8 @@ import {
   ScrollTable,
   StickyActionTd,
   StickyActionTh,
+  StickySelectTd,
+  StickySelectTh,
   TableTd,
   TableTh,
 } from '@/components/business/scroll-table'
@@ -543,11 +545,12 @@ export function PositionsPage() {
         </div>
       </div>
 
-      <PageStatus
-        loading={query.isPending && !positionsSeeded.seeded}
-        error={Boolean(query.error) && !positionsSeeded.seeded}
-        onRetry={() => void query.refetch()}
-      >
+      {Boolean(query.error) && !positionsSeeded.seeded ? (
+        <PageStatus
+          error
+          onRetry={() => void query.refetch()}
+        />
+      ) : (
         <div className='flex flex-col overflow-hidden rounded-xl bg-surface-container-lowest shadow-sm'>
           <div className='flex flex-wrap items-center justify-between gap-2 bg-surface-container-low/60 px-4 py-2.5 font-body-sm'>
             <div className='flex items-center gap-2 text-foreground-muted-light'>
@@ -576,10 +579,14 @@ export function PositionsPage() {
               </button>
             </div>
           </div>
-          <ScrollTable minWidth={1280} className='rounded-none border-0'>
+          <ScrollTable
+            minWidth={1280}
+            loading={query.isPending && !positionsSeeded.seeded}
+            className='rounded-none border-0'
+          >
             <thead>
               <tr>
-                <TableTh className='w-12 text-center'>
+                <StickySelectTh className='w-12 text-center'>
                   <Checkbox
                     checked={
                       allPageSelected
@@ -588,10 +595,11 @@ export function PositionsPage() {
                           ? 'indeterminate'
                           : false
                     }
+                    disabled={query.isPending && !positionsSeeded.seeded}
                     disabled={pageIds.length === 0}
                     onCheckedChange={(value) => togglePage(value === true)}
                   />
-                </TableTh>
+                </StickySelectTh>
                 <TableTh>{t('positions.colName')}</TableTh>
                 {shownColumns.includes('code') ? (
                   <TableTh>{t('positions.colCode')}</TableTh>
@@ -624,7 +632,8 @@ export function PositionsPage() {
               </tr>
             </thead>
             <tbody className='font-body-sm text-on-surface'>
-              {pageRows.length === 0 ? (
+              {!(query.isPending && !positionsSeeded.seeded) &&
+              pageRows.length === 0 ? (
                 <tr>
                   <td colSpan={3 + shownColumns.length}>
                     <EmptyPanel
@@ -635,7 +644,8 @@ export function PositionsPage() {
                   </td>
                 </tr>
               ) : null}
-              {pageRows.map((item) => {
+              {!(query.isPending && !positionsSeeded.seeded)
+                ? pageRows.map((item) => {
                 const global = item.scope === 'global'
                 return (
                   <tr
@@ -645,7 +655,7 @@ export function PositionsPage() {
                       !item.enabled && 'opacity-85'
                     )}
                   >
-                    <TableTd className='text-center'>
+                    <StickySelectTd className='text-center'>
                       <Checkbox
                         checked={selectedIds.includes(item.id)}
                         onCheckedChange={(value) => {
@@ -657,7 +667,7 @@ export function PositionsPage() {
                           )
                         }}
                       />
-                    </TableTd>
+                    </StickySelectTd>
                     <TableTd className={cellY}>
                       <div className='flex flex-wrap items-center gap-2'>
                         <span
@@ -849,7 +859,8 @@ export function PositionsPage() {
                     </StickyActionTd>
                   </tr>
                 )
-              })}
+              })
+                : null}
             </tbody>
           </ScrollTable>
           <AppPagination
@@ -865,7 +876,7 @@ export function PositionsPage() {
             className='bg-surface-container-lowest'
           />
         </div>
-      </PageStatus>
+      )}
 
       {editing ? (
         <PositionForm

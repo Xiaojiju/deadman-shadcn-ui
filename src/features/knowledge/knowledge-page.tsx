@@ -25,6 +25,8 @@ import {
   ScrollTable,
   StickyActionTd,
   StickyActionTh,
+  StickySelectTd,
+  StickySelectTh,
   TableTd,
   TableTh,
 } from '@/components/business/scroll-table'
@@ -628,7 +630,7 @@ export function KnowledgePage() {
               <ScrollTable minWidth={1080} className='rounded-none border-0'>
                   <thead>
                     <tr>
-                      <TableTh className='w-10'>
+                      <StickySelectTh className='w-10'>
                         <Checkbox
                           checked={
                             pageDocs.length > 0 &&
@@ -644,7 +646,7 @@ export function KnowledgePage() {
                           }}
                           aria-label='选择本页文档'
                         />
-                      </TableTh>
+                      </StickySelectTh>
                       <TableTh>文档标题与规约描述</TableTh>
                       <TableTh>安全授权层级</TableTh>
                       <TableTh className='text-right'>热度/阅读</TableTh>
@@ -666,7 +668,7 @@ export function KnowledgePage() {
                               : 'hover:bg-surface-subtle-light/60'
                           )}
                         >
-                          <TableTd className='w-10'>
+                          <StickySelectTd className='w-10'>
                             <Checkbox
                               checked={checked}
                               onCheckedChange={(value) =>
@@ -678,7 +680,7 @@ export function KnowledgePage() {
                               }
                               aria-label={`选择 ${doc.title}`}
                             />
-                          </TableTd>
+                          </StickySelectTd>
                           <TableTd className='max-w-md whitespace-normal'>
                             <div className='flex items-start gap-2'>
                               <MaterialIcon

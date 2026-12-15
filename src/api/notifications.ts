@@ -34,6 +34,31 @@ export interface InboxMessage {
   readRate24h?: number | null
 }
 
+export interface InboxPageQuery {
+  current?: number
+  size?: number
+  readStatus?: 0 | 1
+  category?: NotificationCategory
+  keyword?: string
+}
+
+export interface InboxPage {
+  records: InboxMessage[]
+  total: number
+  current: number
+  size: number
+}
+
+/** 收件箱角标 / Tab 统计（不拉列表） */
+export interface InboxStats {
+  total: number
+  unread: number
+  notice: number
+  todo: number
+  unreadNotice: number
+  unreadTodo: number
+}
+
 interface InboxRecord {
   recipientId: string
   title: string
@@ -129,56 +154,86 @@ function asNumber(value: string | number | null | undefined) {
   return Number.isFinite(n) ? n : undefined
 }
 
+function toQuery(params: Record<string, string | number | undefined>) {
+  const search = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== '') search.set(key, String(value))
+  }
+  const text = search.toString()
+  return text ? `?${text}` : ''
+}
+
+async function mapInboxRecords(records: InboxRecord[]): Promise<InboxMessage[]> {
+  const avatars = await avatarUrls(
+    records.map((record) =>
+      record.senderAvatarFileId == null
+        ? undefined
+        : String(record.senderAvatarFileId)
+    )
+  )
+  return records.map((record) => {
+    const senderId =
+      record.senderUserId == null ? undefined : String(record.senderUserId)
+    const avatarFileId =
+      record.senderAvatarFileId == null
+        ? undefined
+        : String(record.senderAvatarFileId)
+    return {
+      id: record.recipientId,
+      title: record.title,
+      body: record.content,
+      unread: record.readStatus === 0,
+      createdAt: record.createTime,
+      senderId,
+      sender: senderId
+        ? {
+            id: senderId,
+            code: record.senderUserCode,
+            name: record.senderNickname,
+            username: record.senderUsername,
+            avatarFileId,
+            avatarUrl: avatarFileId ? avatars.get(avatarFileId) : undefined,
+            department: record.senderDepartment,
+            position: record.senderPosition,
+          }
+        : undefined,
+      category: record.category,
+      priority: record.priority,
+      targetType: record.targetType,
+    }
+  })
+}
+
 export const inboxApi = {
-  async list(filters?: {
-    readStatus?: 0 | 1
-    category?: NotificationCategory
-  }): Promise<InboxMessage[]> {
-    const records = await listPages<InboxRecord>(
-      '/api/notifications/inbox',
-      filters
+  /**
+   * 收件箱真分页（单页请求，勿再拉全量）。
+   */
+  async page(query: InboxPageQuery = {}): Promise<InboxPage> {
+    const page = await request<{
+      records: InboxRecord[]
+      total: string | number
+      current?: string | number
+      size?: string | number
+    }>(
+      `/api/notifications/inbox${toQuery({
+        current: query.current ?? 1,
+        size: query.size ?? 10,
+        readStatus: query.readStatus,
+        category: query.category,
+        keyword: query.keyword?.trim() || undefined,
+      })}`
     )
-    const avatars = await avatarUrls(
-      records.map((record) =>
-        record.senderAvatarFileId == null
-          ? undefined
-          : String(record.senderAvatarFileId)
-      )
-    )
-    return records.map((record) => {
-      const senderId =
-        record.senderUserId == null ? undefined : String(record.senderUserId)
-      const avatarFileId =
-        record.senderAvatarFileId == null
-          ? undefined
-          : String(record.senderAvatarFileId)
-      return {
-        id: record.recipientId,
-        title: record.title,
-        body: record.content,
-        unread: record.readStatus === 0,
-        createdAt: record.createTime,
-        senderId,
-        sender: senderId
-          ? {
-              id: senderId,
-              code: record.senderUserCode,
-              name: record.senderNickname,
-              username: record.senderUsername,
-              avatarFileId,
-              avatarUrl: avatarFileId
-                ? avatars.get(avatarFileId)
-                : undefined,
-              department: record.senderDepartment,
-              position: record.senderPosition,
-            }
-          : undefined,
-        category: record.category,
-        priority: record.priority,
-        targetType: record.targetType,
-      }
-    })
+    return {
+      records: await mapInboxRecords(page.records ?? []),
+      total: Number(page.total) || 0,
+      current: Number(page.current) || query.current || 1,
+      size: Number(page.size) || query.size || 10,
+    }
   },
+  /** 未读条数（角标轻量轮询） */
+  unreadCount: () => request<number>('/api/notifications/inbox/unread-count'),
+  /** Tab / 角标分类统计 */
+  inboxStats: () => request<InboxStats>('/api/notifications/inbox/stats'),
   async sent(filters?: {
     keyword?: string
     category?: NotificationCategory

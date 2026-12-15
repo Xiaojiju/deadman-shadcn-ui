@@ -369,10 +369,29 @@ function FormWorkbench({
     keyDraft && selected && keyDraft.fieldKey === selected.key
       ? keyDraft.value
       : null
+  /** 流程模型名称（写入 flow_definition.title / dsl.meta.title），与表单名称分开。 */
+  const [processTitle, setProcessTitle] = useState(
+    () => detail.title?.trim() || '未命名流程'
+  )
 
   const saveMutation = useMutation({
-    mutationFn: () =>
-      definitionsApi.saveFormSchema(definitionId!, JSON.stringify(schema)),
+    mutationFn: async () => {
+      const nextProcessTitle = processTitle.trim()
+      if (!nextProcessTitle) {
+        throw new Error('请填写流程模型名称')
+      }
+      // 先把流程标题写回定义，再保存表单 Schema，避免列表仍显示「未命名流程」
+      if (nextProcessTitle !== (detail.title ?? '').trim()) {
+        await definitionsApi.update(definitionId, {
+          ...detail.dsl,
+          meta: {
+            ...detail.dsl.meta,
+            title: nextProcessTitle,
+          },
+        })
+      }
+      return definitionsApi.saveFormSchema(definitionId, JSON.stringify(schema))
+    },
     onSuccess: (saved) => {
       const parsed = parseFormSchema(saved.formSchemaJson)
       if (parsed) {
@@ -383,11 +402,13 @@ function FormWorkbench({
             : parsed.fields[0]?.key
         )
       }
+      setProcessTitle(saved.title?.trim() || processTitle.trim())
       setDirty(false)
       setSaveNote(
         `已保存并关联流程 ${formatDateTime(new Date().toISOString())}`
       )
       queryClient.setQueryData(['process-definition', definitionId], saved)
+      queryClient.invalidateQueries({ queryKey: ['process-definitions'] })
       toast.success('表单已保存并关联流程')
       if (wizard === 'new') openWorkbench()
     },
@@ -396,6 +417,12 @@ function FormWorkbench({
 
   function markDirty(next: ProcessFormSchema) {
     setSchema(next)
+    setDirty(true)
+    setSaveNote('有未保存更改')
+  }
+
+  function markProcessTitle(next: string) {
+    setProcessTitle(next)
     setDirty(true)
     setSaveNote('有未保存更改')
   }
@@ -502,6 +529,10 @@ function FormWorkbench({
       return
     }
     if (readonly) return
+    if (!processTitle.trim()) {
+      toast.error('请填写流程模型名称')
+      return
+    }
     if (!schema.title.trim()) {
       toast.error('请填写表单名称')
       setTab('global')
@@ -558,9 +589,11 @@ function FormWorkbench({
         />
         <CanvasColumn
           detail={detail}
+          processTitle={processTitle}
           schema={schema}
           selectedKey={selectedKey}
           readonly={readonly}
+          onProcessTitleChange={markProcessTitle}
           onTitleChange={(title) => markDirty({ ...schema, title })}
           onSelect={(key) => {
             setSelectedKey(key)
@@ -575,6 +608,7 @@ function FormWorkbench({
           tab={tab}
           onTabChange={setTab}
           detail={detail}
+          processTitle={processTitle}
           schema={schema}
           field={selected}
           keyDraft={draftValue}
@@ -587,6 +621,7 @@ function FormWorkbench({
           onPatch={(patch) => {
             if (selected) patchField(selected.key, patch)
           }}
+          onProcessTitleChange={markProcessTitle}
           onTitleChange={(title) => markDirty({ ...schema, title })}
           onRemove={() => {
             if (selected) removeField(selected.key)
@@ -861,9 +896,11 @@ function PaletteColumn({
 
 function CanvasColumn({
   detail,
+  processTitle,
   schema,
   selectedKey,
   readonly,
+  onProcessTitleChange,
   onTitleChange,
   onSelect,
   onMove,
@@ -872,9 +909,11 @@ function CanvasColumn({
   onAddText,
 }: {
   detail: FlowDefinitionDetail
+  processTitle: string
   schema: ProcessFormSchema
   selectedKey?: string
   readonly: boolean
+  onProcessTitleChange: (title: string) => void
   onTitleChange: (title: string) => void
   onSelect: (key: string) => void
   onMove: (index: number, delta: -1 | 1) => void
@@ -903,9 +942,6 @@ function CanvasColumn({
             <p className='font-label-sm text-foreground-muted-light'>
               当前关联流程
             </p>
-            <p className='truncate font-headline-sm text-on-surface'>
-              {detail.title}
-            </p>
             <p className='font-code-sm text-foreground-muted-light'>
               {detail.defKey} · v{detail.version}
             </p>
@@ -919,6 +955,19 @@ function CanvasColumn({
             当前定义不是草稿，表单只可查看。修改请先在定义列表基于该版本复制草稿。
           </p>
         ) : null}
+        <div className='flex flex-col gap-1.5'>
+          <Label htmlFor='process-model-title'>
+            流程模型名称 <span className='text-status-destructive'>*</span>
+          </Label>
+          <Input
+            id='process-model-title'
+            value={processTitle}
+            disabled={readonly}
+            maxLength={64}
+            placeholder='例如：员工请假申请'
+            onChange={(event) => onProcessTitleChange(event.target.value)}
+          />
+        </div>
         <div className='flex flex-col gap-1.5'>
           <Label htmlFor='form-canvas-title'>表单名称</Label>
           <Input
@@ -1167,6 +1216,7 @@ function InspectorColumn({
   tab,
   onTabChange,
   detail,
+  processTitle,
   schema,
   field,
   keyDraft,
@@ -1175,12 +1225,14 @@ function InspectorColumn({
   onKeyDraft,
   onCommitKey,
   onPatch,
+  onProcessTitleChange,
   onTitleChange,
   onRemove,
 }: {
   tab: InspectorTab
   onTabChange: (tab: InspectorTab) => void
   detail: FlowDefinitionDetail
+  processTitle: string
   schema: ProcessFormSchema
   field?: ProcessFormField
   keyDraft: string | null
@@ -1189,6 +1241,7 @@ function InspectorColumn({
   onKeyDraft: (value: string) => void
   onCommitKey: () => void
   onPatch: (patch: Partial<ProcessFormField>) => void
+  onProcessTitleChange: (title: string) => void
   onTitleChange: (title: string) => void
   onRemove: () => void
 }) {
@@ -1224,6 +1277,19 @@ function InspectorColumn({
         </TabsContent>
         <TabsContent value='global' className='mt-3 flex flex-col gap-4'>
           <div className='flex flex-col gap-1.5'>
+            <Label htmlFor='form-global-process-title'>
+              流程模型名称 <span className='text-status-destructive'>*</span>
+            </Label>
+            <Input
+              id='form-global-process-title'
+              value={processTitle}
+              disabled={readonly}
+              maxLength={64}
+              placeholder='例如：员工请假申请'
+              onChange={(event) => onProcessTitleChange(event.target.value)}
+            />
+          </div>
+          <div className='flex flex-col gap-1.5'>
             <Label htmlFor='form-global-title'>表单名称</Label>
             <Input
               id='form-global-title'
@@ -1237,7 +1303,7 @@ function InspectorColumn({
               关联流程
             </span>
             <span className='font-body-sm font-medium text-on-surface'>
-              {detail.title}
+              {processTitle.trim() || detail.title}
             </span>
             <span className='font-code-sm text-foreground-muted-light'>
               {detail.defKey} · {statusLabel(detail.status)} · v{detail.version}
@@ -1667,7 +1733,7 @@ function FormPreview({ schema }: { schema: ProcessFormSchema }) {
   )
 }
 
-/** 新建字段：系统控件带上 systemControl，选项类控件带两组默认选项。 */
+/** 新建字段：系统控件带上 systemControl；选项类控件不预填选项，由编排者自行添加。 */
 function createField(
   type: ProcessFormFieldType,
   existing: ProcessFormField[]
@@ -1682,12 +1748,7 @@ function createField(
     placeholder: hintKey ? i18n.t(hintKey) : '',
     width: 'full',
     conditionVar: false,
-    options: needsOptions(type)
-      ? [
-          { label: i18n.t('copy.field.option1'), value: 'option_1' },
-          { label: i18n.t('copy.field.option2'), value: 'option_2' },
-        ]
-      : undefined,
+    options: needsOptions(type) ? [] : undefined,
     systemControl: system,
     triggerEvent: null,
   }

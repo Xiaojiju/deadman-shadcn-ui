@@ -20,6 +20,7 @@ import { MaterialIcon } from '@/components/business/material-icon'
 import { RefreshButton } from '@/components/business/refresh-button'
 import { StatCard } from '@/components/business/stat-card'
 import { SurfaceCard } from '@/components/business/surface-card'
+import { useAuditDrawer } from '@/components/providers/audit-drawer-context'
 
 const ACTIONS = [
   {
@@ -81,6 +82,7 @@ const TODO_TONE: Record<string, { badgeClass: string; iconClass: string }> = {
 
 export function OverviewPage() {
   const { t } = useTranslation()
+  const { open: openAudit } = useAuditDrawer()
   const profile = useQuery({ queryKey: ['profile'], queryFn: profileApi.get })
   const users = useQuery({ queryKey: ['users'], queryFn: usersApi.list })
   const departments = useQuery({
@@ -290,23 +292,40 @@ export function OverviewPage() {
           </span>
         </div>
         <div className='grid grid-cols-2 gap-space-sm sm:grid-cols-3 lg:grid-cols-6'>
-          {ACTIONS.map((item) => (
-            <Link
-              key={item.to}
-              to={item.to}
-              className='group flex flex-col items-start rounded-xl border border-border-light/60 bg-surface-container-lowest p-space-md shadow-sm transition-all hover:bg-surface-container-low hover:shadow-md'
-            >
-              <span className='mb-space-sm flex h-9 w-9 items-center justify-center rounded-lg bg-surface-subtle-light text-foreground-light transition-colors group-hover:bg-primary group-hover:text-on-primary'>
-                <MaterialIcon name={item.glyph} size={20} />
-              </span>
-              <span className='font-body-md-medium text-on-surface'>
-                {t(item.titleKey)}
-              </span>
-              <span className='mt-1 font-label-sm text-foreground-muted-light'>
-                {t(item.hintKey)}
-              </span>
-            </Link>
-          ))}
+          {ACTIONS.map((item) => {
+            const className =
+              'group flex flex-col items-start rounded-xl border border-border-light/60 bg-surface-container-lowest p-space-md shadow-sm transition-all hover:bg-surface-container-low hover:shadow-md'
+            const body = (
+              <>
+                <span className='mb-space-sm flex h-9 w-9 items-center justify-center rounded-lg bg-surface-subtle-light text-foreground-light transition-colors group-hover:bg-primary group-hover:text-on-primary'>
+                  <MaterialIcon name={item.glyph} size={20} />
+                </span>
+                <span className='font-body-md-medium text-on-surface'>
+                  {t(item.titleKey)}
+                </span>
+                <span className='mt-1 font-label-sm text-foreground-muted-light'>
+                  {t(item.hintKey)}
+                </span>
+              </>
+            )
+            if (item.to === '/system/audit') {
+              return (
+                <button
+                  key={item.to}
+                  type='button'
+                  className={className}
+                  onClick={() => openAudit()}
+                >
+                  {body}
+                </button>
+              )
+            }
+            return (
+              <Link key={item.to} to={item.to} className={className}>
+                {body}
+              </Link>
+            )
+          })}
         </div>
       </section>
 
@@ -484,13 +503,14 @@ export function OverviewPage() {
             </div>
           )}
           <div className='mt-3 flex justify-end'>
-            <Link
-              to='/system/audit'
+            <button
+              type='button'
               className='inline-flex items-center font-body-sm text-secondary'
+              onClick={() => openAudit()}
             >
               {t('overview.viewAudit')}
               <MaterialIcon name='chevron_right' size={16} />
-            </Link>
+            </button>
           </div>
         </SurfaceCard>
 

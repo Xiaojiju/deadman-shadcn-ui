@@ -45,7 +45,7 @@ type StatusFilter = 'ALL' | 'PUBLISHED' | 'DRAFT' | 'DEPRECATED'
 
 const ALL_CATEGORIES = '全部类别'
 
-/** 新建向导的最小草稿：一个部门主管审批节点，保存后再进表单编排。 */
+/** 新建向导的最小草稿：仅开始/结束，节点与表单由编排者自行配置。 */
 const NEW_FLOW_DSL: WorkflowDsl = {
   meta: {
     title: '未命名流程',
@@ -54,20 +54,9 @@ const NEW_FLOW_DSL: WorkflowDsl = {
   },
   nodes: [
     { code: 'start', type: 'START', name: '开始' },
-    {
-      code: 'approve_1',
-      type: 'APPROVE',
-      name: '审批',
-      assigneeType: 'MANAGER',
-      assigneeRef: 'STARTER',
-      approveMode: 'SINGLE',
-    },
     { code: 'end', type: 'END', name: '结束' },
   ],
-  edges: [
-    { from: 'start', to: 'approve_1' },
-    { from: 'approve_1', to: 'end' },
-  ],
+  edges: [{ from: 'start', to: 'end' }],
 }
 
 /**

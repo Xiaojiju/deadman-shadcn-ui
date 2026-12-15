@@ -30,6 +30,8 @@ import {
   ScrollTable,
   StickyActionTd,
   StickyActionTh,
+  StickySelectTd,
+  StickySelectTh,
   TableTd,
   TableTh,
 } from '@/components/business/scroll-table'
@@ -1045,16 +1047,21 @@ export function FilesPage() {
         />
         <SurfaceCard className='w-full min-w-0 flex-1 overflow-hidden border border-border-light/80'>
           {view === 'list' ? (
-            <ScrollTable minWidth={860} className='rounded-none border-0'>
+            <ScrollTable
+              minWidth={860}
+              loading={listQuery.isPending}
+              className='rounded-none border-0'
+            >
               <thead>
                 <tr>
-                  <TableTh className='w-10'>
+                  <StickySelectTh className='w-10'>
                     <Checkbox
                       checked={allChecked}
+                      disabled={listQuery.isPending}
                       onCheckedChange={() => toggleAll()}
                       aria-label={t('common.all')}
                     />
-                  </TableTh>
+                  </StickySelectTh>
                   <TableTh>{t('files.name')}</TableTh>
                   <TableTh className='hidden md:table-cell'>
                     {t('files.path')}
@@ -1070,7 +1077,7 @@ export function FilesPage() {
                 </tr>
               </thead>
               <tbody className='font-body-sm'>
-                {visible.length === 0 ? (
+                {!listQuery.isPending && visible.length === 0 ? (
                   <tr>
                     <td colSpan={7}>
                       <EmptyPanel
@@ -1080,8 +1087,9 @@ export function FilesPage() {
                       />
                     </td>
                   </tr>
-                ) : (
-                  visible.map((file) => {
+                ) : null}
+                {!listQuery.isPending
+                  ? visible.map((file) => {
                     const badge = badgeOf(file)
                     const glyph = glyphOf(file)
                     const active = file.id === selectedId && policyOpen
@@ -1096,14 +1104,14 @@ export function FilesPage() {
                             : 'hover:bg-surface-subtle-light/60'
                         )}
                       >
-                        <TableTd>
+                        <StickySelectTd>
                           <Checkbox
                             checked={checked.includes(file.id)}
                             onClick={(event) => event.stopPropagation()}
                             onCheckedChange={() => toggleCheck(file.id)}
                             aria-label={file.name}
                           />
-                        </TableTd>
+                        </StickySelectTd>
                         <TableTd className='max-w-[320px] whitespace-normal'>
                           <div className='flex min-w-0 items-center gap-space-sm'>
                             <span
@@ -1240,7 +1248,7 @@ export function FilesPage() {
                       </tr>
                     )
                   })
-                )}
+                  : null}
               </tbody>
             </ScrollTable>
           ) : (

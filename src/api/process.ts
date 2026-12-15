@@ -127,6 +127,15 @@ export type FlowTask = {
   createTime?: string
 }
 
+/** 后端按 ID 组装后的表单展示字段。 */
+export type FlowFormFieldView = {
+  key: string
+  label: string
+  type?: string
+  displayValue: string
+  rawValue?: string | null
+}
+
 export type FlowInstanceDetail = {
   id: string
   definitionId: string
@@ -139,6 +148,8 @@ export type FlowInstanceDetail = {
   starterNickname?: string
   currentNodeCode?: string
   formJson?: string | null
+  /** 表单展示字段（部门/人员等已在服务端解析） */
+  formFields?: FlowFormFieldView[]
   startedAt?: string
   endedAt?: string | null
   timeline: FlowTask[]
@@ -386,6 +397,8 @@ export type FlowArchiveDetail = FlowArchiveSummary & {
   /** 按 schemaVersion 路由后的快照（v1/v2） */
   snapshot: ArchiveSnapshot | Record<string, unknown>
   snapshotJson: string
+  /** 表单展示字段（部门/人员等已在服务端解析） */
+  formFields?: FlowFormFieldView[]
 }
 
 export type FlowOutbox = {

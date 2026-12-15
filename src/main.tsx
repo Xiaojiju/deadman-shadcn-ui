@@ -8,13 +8,12 @@ import {
 } from '@tanstack/react-router'
 import { routeTree } from '@/routeTree.gen'
 import { Toaster } from 'sonner'
-import { createQueryClient } from '@/api/query-client'
+import { appQueryClient } from '@/api/query-client'
 import { AppearanceProvider } from '@/components/providers/appearance-provider'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import './i18n'
 import './styles/index.css'
 
-const queryClient = createQueryClient()
 const router = createRouter({
   routeTree,
   history: createHashHistory(),
@@ -28,7 +27,7 @@ declare module '@tanstack/react-router' {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
+    <QueryClientProvider client={appQueryClient}>
       <AppearanceProvider>
         <TooltipProvider delayDuration={200}>
           <RouterProvider router={router} />

@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { useAuthority } from '@/api/authority'
+import { readSession } from '@/api/auth'
 import { profileApi } from '@/api/system'
 import { cn } from '@/lib/utils'
 import { useInboxAlerts } from '@/hooks/use-inbox-alerts'
@@ -21,7 +22,9 @@ import { Breadcrumbs } from '@/components/layout/breadcrumbs'
 import { GlobalSearchPalette } from '@/components/layout/global-search'
 import { GridBackdrop } from '@/components/layout/grid-backdrop'
 import { crumbsFor, navGroups, settingsEntry } from '@/components/layout/nav'
+import { AuditDrawerContext } from '@/components/providers/audit-drawer-context'
 import { useAppearance } from '@/components/providers/appearance-context'
+import { AdminAuditDrawer } from '@/features/system/admin-audit-drawer'
 
 export function AppShell() {
   const { t } = useTranslation()
@@ -31,14 +34,30 @@ export function AppShell() {
   })
   const { appearance, setMode, setLocale, prefs } = useAppearance()
   const { canOpen } = useAuthority()
-  const profile = useQuery({ queryKey: ['profile'], queryFn: profileApi.get })
+  const session = readSession()
+  const profile = useQuery({
+    queryKey: [
+      'profile',
+      session ? `${session.expiresAt}:${session.accessToken.slice(-16)}` : 'anon',
+    ],
+    queryFn: profileApi.get,
+    enabled: Boolean(session),
+  })
   const { unread } = useInboxAlerts()
   const [collapsed, setCollapsed] = useState(false)
   const [mobileNav, setMobileNav] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [appearanceOpen, setAppearanceOpen] = useState(false)
+  const [auditOpen, setAuditOpen] = useState(false)
   const [agentOpen, setAgentOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
+  const auditDrawer = useMemo(
+    () => ({
+      open: () => setAuditOpen(true),
+      close: () => setAuditOpen(false),
+    }),
+    []
+  )
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -199,7 +218,8 @@ export function AppShell() {
     'inline-flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant hover:bg-surface-container-low'
 
   return (
-    <div className='relative min-h-screen bg-surface'>
+    <AuditDrawerContext.Provider value={auditDrawer}>
+      <div className='relative min-h-screen bg-surface'>
       {appearance.gridBackground ? (
         <GridBackdrop className='fixed inset-0 z-1' />
       ) : null}
@@ -344,6 +364,7 @@ export function AppShell() {
                 open={menuOpen}
                 onClose={() => setMenuOpen(false)}
                 onOpenSearch={() => setSearchOpen(true)}
+                onOpenAudit={() => setAuditOpen(true)}
               />
             </div>
           </div>
@@ -374,6 +395,9 @@ export function AppShell() {
         open={appearanceOpen}
         onClose={() => setAppearanceOpen(false)}
       />
+      {auditOpen ? (
+        <AdminAuditDrawer onClose={() => setAuditOpen(false)} />
+      ) : null}
       {searchOpen ? (
         <GlobalSearchPalette onClose={() => setSearchOpen(false)} />
       ) : null}
@@ -383,5 +407,6 @@ export function AppShell() {
         pathname={pathname}
       />
     </div>
+    </AuditDrawerContext.Provider>
   )
 }

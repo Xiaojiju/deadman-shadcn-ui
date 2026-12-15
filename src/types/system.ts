@@ -91,6 +91,10 @@ export interface Profile {
   avatarFileId?: string
   avatarUrl?: string
   phone?: string
+  /** 主部门 */
+  primaryDepartment?: OrgRef
+  /** 所属部门列表（一人多部门时可选择发起部门） */
+  departments?: OrgRef[]
   accounts?: BoundAccount[]
   status: number
   createTime?: string

@@ -153,15 +153,17 @@ export function ProcessTasksPage() {
     queryFn: () => instancesApi.page({ mine: true, current: 1, size: 50 }),
     enabled: allowed,
   })
+  // 仅转办/抄送/加签选人时拉取；表单展示由实例详情 formFields 服务端组装，避免全量用户列表。
+  const pickerOpen = transferOpen || ccOpen || addSignOpen
   const usersQuery = useQuery({
     queryKey: ['users'],
     queryFn: () => usersApi.list(),
-    enabled: allowed,
+    enabled: allowed && pickerOpen,
   })
   const departmentsQuery = useQuery({
     queryKey: ['departments'],
     queryFn: () => departmentsApi.list(),
-    enabled: allowed,
+    enabled: allowed && pickerOpen,
   })
 
   const todoItems = useMemo(
@@ -808,6 +810,7 @@ function TaskDetailPanel({
         <FormValuesPanel
           title={formSchema?.title || '申请表单'}
           formJson={detail?.formJson}
+          formFields={detail?.formFields}
           schema={formSchema}
           loading={loading}
         />

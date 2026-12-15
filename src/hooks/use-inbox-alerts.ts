@@ -1,18 +1,54 @@
 import { useEffect, useRef } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { inboxApi, type InboxMessage } from '@/api/notifications'
+import { readSession } from '@/api/auth'
+import {
+  inboxApi,
+  type InboxStats,
+  type NotificationCategory,
+} from '@/api/notifications'
 import { useAppearance } from '@/components/providers/appearance-context'
 
-function channelAllowed(
-  message: InboxMessage,
-  prefs: { org: boolean; workflow: boolean }
-) {
-  if (message.category === 'todo') return prefs.workflow
-  if (message.category === 'notice') return prefs.org
-  // 系统/未分类通道始终可提醒
+type InboxPushPayload = {
+  notificationId?: string | number
+  title?: string
+  content?: string
+  category?: NotificationCategory | string
+  priority?: string
+  createTime?: string
+}
+
+type WsEnvelope = {
+  messageType?: string
+  payload?: InboxPushPayload
+}
+
+type AlertPrefs = {
+  org: boolean
+  workflow: boolean
+  toast: boolean
+  sound: boolean
+}
+
+function channelAllowed(category: string | undefined, prefs: AlertPrefs) {
+  if (category === 'todo') return prefs.workflow
+  if (category === 'notice') return prefs.org
   return true
+}
+
+function visibleUnread(
+  stats: InboxStats | undefined,
+  prefs: Pick<AlertPrefs, 'org' | 'workflow'>
+) {
+  if (!stats) return 0
+  let count = 0
+  if (prefs.org) count += Number(stats.unreadNotice) || 0
+  if (prefs.workflow) count += Number(stats.unreadTodo) || 0
+  const categorized =
+    (Number(stats.unreadNotice) || 0) + (Number(stats.unreadTodo) || 0)
+  const other = Math.max(0, (Number(stats.unread) || 0) - categorized)
+  return count + other
 }
 
 function playAlertTone() {
@@ -41,63 +77,104 @@ function playAlertTone() {
   }
 }
 
+function inboxWsUrl(token: string) {
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+  return `${protocol}//${window.location.host}/ws/inbox?token=${encodeURIComponent(token)}`
+}
+
 /**
- * 轮询收件箱，按通知规则触发 Toast / 提示音。
- * badge 展示由 AppShell 直接读取 prefs.badge。
+ * 收件角标与实时提醒：统计接口轻量轮询 + `/ws/inbox` 推送，不再拉取全量收件列表。
  */
 export function useInboxAlerts() {
   const { t } = useTranslation()
   const { prefs } = useAppearance()
-  const seenRef = useRef<Set<string> | null>(null)
-  const inbox = useQuery({
-    queryKey: ['inbox'],
-    queryFn: () => inboxApi.list(),
+  const queryClient = useQueryClient()
+  const session = readSession()
+  const seenRef = useRef<Set<string>>(new Set())
+  const prefsRef = useRef(prefs)
+  const tRef = useRef(t)
+  prefsRef.current = prefs
+  tRef.current = t
+
+  const stats = useQuery({
+    queryKey: ['inbox-stats'],
+    queryFn: inboxApi.inboxStats,
     retry: false,
+    enabled: Boolean(session),
     refetchInterval: 30_000,
   })
 
   useEffect(() => {
-    const rows = inbox.data
-    if (!rows) return
+    if (!session?.accessToken) return
 
-    const unread = rows.filter((item) => item.unread)
-    if (seenRef.current == null) {
-      seenRef.current = new Set(unread.map((item) => item.id))
-      return
+    let closed = false
+    let socket: WebSocket | undefined
+    let reconnectTimer: number | undefined
+
+    const refreshCounts = () => {
+      void queryClient.invalidateQueries({ queryKey: ['inbox-stats'] })
+      void queryClient.invalidateQueries({ queryKey: ['inbox'] })
     }
 
-    const fresh = unread.filter((item) => !seenRef.current!.has(item.id))
-    for (const item of fresh) {
-      seenRef.current.add(item.id)
-      if (!channelAllowed(item, prefs)) continue
-      if (prefs.toast) {
-        toast.message(item.title, {
-          description: t('settings.alertToastDesc'),
+    const handlePush = (payload: InboxPushPayload) => {
+      const key = String(
+        payload.notificationId ??
+          `${payload.title ?? ''}:${payload.createTime ?? Date.now()}`
+      )
+      if (seenRef.current.has(key)) return
+      seenRef.current.add(key)
+      refreshCounts()
+      const current = prefsRef.current
+      if (!channelAllowed(payload.category, current)) return
+      if (current.toast) {
+        toast.message(payload.title || tRef.current('messages.centerTitle'), {
+          description: tRef.current('settings.alertToastDesc'),
           action: {
-            label: t('settings.openInbox'),
+            label: tRef.current('settings.openInbox'),
             onClick: () => {
               window.location.assign('/messages/inbox')
             },
           },
         })
       }
-      if (prefs.sound) playAlertTone()
+      if (current.sound) playAlertTone()
     }
 
-    // 已读消息从 seen 中剔除，便于再次未读时提醒
-    const unreadIds = new Set(unread.map((item) => item.id))
-    for (const id of [...seenRef.current]) {
-      if (!unreadIds.has(id)) seenRef.current.delete(id)
+    const connect = () => {
+      if (closed) return
+      socket = new WebSocket(inboxWsUrl(session.accessToken))
+      socket.onmessage = (event) => {
+        try {
+          const message = JSON.parse(String(event.data)) as WsEnvelope
+          if (message.messageType !== 'INBOX_NOTIFICATION') return
+          handlePush(message.payload ?? {})
+        } catch {
+          // 忽略非 JSON 心跳等
+        }
+      }
+      socket.onclose = () => {
+        if (closed) return
+        reconnectTimer = window.setTimeout(connect, 5_000)
+      }
+      socket.onerror = () => {
+        socket?.close()
+      }
     }
-  }, [inbox.data, prefs, t])
 
-  const unreadVisible = (inbox.data ?? []).filter((item) => {
-    if (!item.unread) return false
-    return channelAllowed(item, prefs)
-  }).length
+    connect()
+    return () => {
+      closed = true
+      if (reconnectTimer) window.clearTimeout(reconnectTimer)
+      socket?.close()
+    }
+  }, [session?.accessToken, queryClient])
+
+  const rawUnread = Number(stats.data?.unread) || 0
+  const unread = visibleUnread(stats.data, prefs)
 
   return {
-    unread: unreadVisible,
-    rawUnread: (inbox.data ?? []).filter((item) => item.unread).length,
+    unread,
+    rawUnread,
+    stats: stats.data,
   }
 }

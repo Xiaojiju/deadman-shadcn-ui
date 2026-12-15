@@ -10,7 +10,7 @@ import { useAppearance } from '@/components/providers/appearance-context'
 export function LoginPage() {
   const { t } = useTranslation()
   const { appearance, setLocale, setMode } = useAppearance()
-  const [username, setUsername] = useState('superadmin')
+  const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [visible, setVisible] = useState(false)
   const [remember, setRemember] = useState(true)

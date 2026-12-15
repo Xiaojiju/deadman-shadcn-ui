@@ -61,7 +61,7 @@ export const SYSTEM_FIELD_META: Record<
     type: 'system_dept',
     label: '发起部门',
     glyph: 'domain',
-    hint: '自动获取所属部门',
+    hint: '默认带出主部门；一人多部门时可选择',
   },
   BIZ_NO: {
     type: 'system_biz_no',
@@ -97,7 +97,7 @@ export function parseFormSchema(raw?: string | null): ProcessFormSchema | null {
   }
 }
 
-/** 是否为只读系统字段类型。 */
+/** 是否为系统字段类型（编排库中的系统组件）。 */
 export function isSystemFieldType(type: ProcessFormField['type']) {
   return (
     type === 'system_starter' ||
@@ -105,4 +105,12 @@ export function isSystemFieldType(type: ProcessFormField['type']) {
     type === 'system_biz_no' ||
     type === 'system_biz_trigger'
   )
+}
+
+/**
+ * 发起时需要写入 formJson 的系统字段。
+ * 发起人/发起部门会随申请提交；业务单号与触发条件由系统侧处理。
+ */
+export function isSystemSubmitField(type: ProcessFormField['type']) {
+  return type === 'system_starter' || type === 'system_dept'
 }

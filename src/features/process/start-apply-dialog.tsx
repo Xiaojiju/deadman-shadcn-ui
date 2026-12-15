@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -7,7 +7,7 @@ import {
   instancesApi,
   type FlowDefinitionSummary,
 } from '@/api/process'
-import { profileApi, rolesApi, usersApi } from '@/api/system'
+import { departmentsApi, profileApi, rolesApi, usersApi } from '@/api/system'
 import { cn, formatDateTime } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
@@ -17,11 +17,15 @@ import { MaterialIcon } from '@/components/business/material-icon'
 import type { UserIdentityData } from '@/components/business/user-identity-data'
 import {
   isSystemFieldType,
+  isSystemSubmitField,
   parseFormSchema,
   type ProcessFormSchema,
 } from '@/features/process/form-schema'
 import { ProcessFlowPreview } from '@/features/process/process-flow-preview'
-import { StartFormFieldRow } from '@/features/process/start-form-fields'
+import {
+  membershipDepartments,
+  StartFormFieldRow,
+} from '@/features/process/start-form-fields'
 
 const DRAFT_PREFIX = 'process-start-draft:'
 
@@ -96,6 +100,13 @@ export function StartApplyDialog({
     enabled: open,
   })
 
+  const departmentsQuery = useQuery({
+    queryKey: ['departments', 'process-start'],
+    queryFn: () => departmentsApi.list(),
+    enabled: open,
+    staleTime: 60_000,
+  })
+
   const usersQuery = useQuery({
     queryKey: ['users', 'process-start-preview'],
     queryFn: () => usersApi.list(),
@@ -115,8 +126,40 @@ export function StartApplyDialog({
     [detailQuery.data?.formSchemaJson]
   )
 
+  const profile = profileQuery.data
+  const memberships = useMemo(
+    () => membershipDepartments(profile),
+    [profile]
+  )
+
+  // 系统字段默认值：发起人只读带出；发起部门默认主部门，多部门可改选。
+  useEffect(() => {
+    if (!schema || !profile) return
+    setValues((prev) => {
+      const next = { ...prev }
+      let changed = false
+      for (const field of schema.fields) {
+        if (field.type === 'system_starter' && !String(next[field.key] ?? '').trim()) {
+          next[field.key] =
+            profile.nickname || profile.username || profile.userCode
+          changed = true
+        }
+        if (field.type === 'system_dept' && !String(next[field.key] ?? '').trim()) {
+          const primary = profile.primaryDepartment
+          if (primary?.id) {
+            next[field.key] = primary.id
+            changed = true
+          } else if (memberships.length === 1) {
+            next[field.key] = memberships[0]!.id
+            changed = true
+          }
+        }
+      }
+      return changed ? next : prev
+    })
+  }, [schema, profile, memberships])
+
   const applicantIdentity = useMemo<UserIdentityData | undefined>(() => {
-    const profile = profileQuery.data
     if (!profile) return undefined
     return {
       name: profile.nickname || profile.username || profile.userCode,
@@ -124,7 +167,47 @@ export function StartApplyDialog({
       code: profile.userCode,
       avatarUrl: profile.avatarUrl,
     }
-  }, [profileQuery.data])
+  }, [profile])
+
+  const starterDepartmentId = useMemo(() => {
+    const deptField = schema?.fields.find((field) => field.type === 'system_dept')
+    const fromForm = deptField ? String(values[deptField.key] ?? '').trim() : ''
+    if (fromForm) return fromForm
+    return (
+      profile?.primaryDepartment?.id ||
+      memberships[0]?.id ||
+      undefined
+    )
+  }, [schema, values, profile, memberships])
+
+  const selectedDeptLabel = useMemo(() => {
+    if (!starterDepartmentId) {
+      return profile?.primaryDepartment?.name || t('common.dash')
+    }
+    const fromMembership = memberships.find(
+      (item) => item.id === starterDepartmentId
+    )
+    if (fromMembership) return fromMembership.name
+    const fromAll = (departmentsQuery.data ?? []).find(
+      (item) => item.id === starterDepartmentId
+    )
+    return fromAll?.name || profile?.primaryDepartment?.name || t('common.dash')
+  }, [
+    starterDepartmentId,
+    memberships,
+    departmentsQuery.data,
+    profile,
+    t,
+  ])
+
+  const fieldContext = useMemo(
+    () => ({
+      profile,
+      departments: departmentsQuery.data ?? [],
+      users: usersQuery.data ?? [],
+    }),
+    [profile, departmentsQuery.data, usersQuery.data]
+  )
 
   const startMutation = useMutation({
     mutationFn: async () => {
@@ -135,7 +218,24 @@ export function StartApplyDialog({
         if (!title) throw new Error(t('process.startSubmitNeedTitle'))
       } else {
         for (const field of schema.fields) {
-          if (!field.required || isSystemFieldType(field.type)) continue
+          if (
+            field.type === 'system_biz_no' ||
+            field.type === 'system_biz_trigger' ||
+            field.type === 'system_starter'
+          ) {
+            continue
+          }
+          if (field.type === 'system_dept') {
+            const raw = values[field.key]
+            if (
+              memberships.length > 0 &&
+              (raw == null || String(raw).trim() === '')
+            ) {
+              throw new Error(`${field.label} ${t('common.required')}`)
+            }
+            continue
+          }
+          if (!field.required) continue
           const raw = values[field.key]
           const empty =
             raw == null ||
@@ -151,6 +251,9 @@ export function StartApplyDialog({
         formJson: JSON.stringify({
           ...editable,
           __urgency: urgency,
+          ...(starterDepartmentId
+            ? { __starterDepartmentId: starterDepartmentId }
+            : {}),
         }),
       })
     },
@@ -166,7 +269,6 @@ export function StartApplyDialog({
 
   if (!summary) return null
 
-  const profile = profileQuery.data
   const applicant =
     [profile?.nickname, profile?.username || profile?.userCode]
       .filter(Boolean)
@@ -255,7 +357,7 @@ export function StartApplyDialog({
               />
               <MetaBlock
                 label={t('process.startDept')}
-                value={t('common.dash')}
+                value={selectedDeptLabel}
               />
               <MetaBlock
                 label={t('process.startAppliedAt')}
@@ -303,18 +405,17 @@ export function StartApplyDialog({
             </p>
           ) : schema ? (
             <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
-              {schema.fields
-                .filter((field) => !isSystemFieldType(field.type))
-                .map((field) => (
-                  <StartFormFieldRow
-                    key={field.key}
-                    field={field}
-                    value={values[field.key]}
-                    onChange={(next) =>
-                      setValues((prev) => ({ ...prev, [field.key]: next }))
-                    }
-                  />
-                ))}
+              {schema.fields.map((field) => (
+                <StartFormFieldRow
+                  key={field.key}
+                  field={field}
+                  value={values[field.key]}
+                  context={fieldContext}
+                  onChange={(next) =>
+                    setValues((prev) => ({ ...prev, [field.key]: next }))
+                  }
+                />
+              ))}
             </div>
           ) : (
             <div className='space-y-4'>
@@ -377,6 +478,9 @@ export function StartApplyDialog({
             applicantCode={profile?.userCode || profile?.username || undefined}
             users={usersQuery.data ?? []}
             roles={rolesQuery.data ?? []}
+            departments={departmentsQuery.data ?? []}
+            formValues={values}
+            starterDepartmentId={starterDepartmentId}
           />
 
           <div className='mt-6 flex items-start gap-2.5 rounded-lg border border-border-light bg-surface-light p-3.5'>
@@ -431,7 +535,9 @@ function collectEditableValues(
   }
   const out: Record<string, unknown> = {}
   for (const field of schema.fields) {
-    if (isSystemFieldType(field.type)) continue
+    if (isSystemFieldType(field.type) && !isSystemSubmitField(field.type)) {
+      continue
+    }
     if (field.key in values) out[field.key] = values[field.key]
   }
   return out

@@ -312,6 +312,83 @@ function readQuoted(token: string): string | null {
   return null
 }
 
+/**
+ * 用当前表单值评估网关 SpEL（支持本仓库条件构建器生成的子集）。
+ * 无法解析时返回 null，调用方应回退到默认边。
+ */
+export function evaluateFormCondition(
+  expr: string | null | undefined,
+  formValues: Record<string, unknown>
+): boolean | null {
+  const text = expr?.trim()
+  if (!text) return null
+  const compound = parseCompoundConditionExpr(text)
+  if (!compound) return null
+  const results = compound.clauses.map((clause) =>
+    evaluateClause(clause, formValues)
+  )
+  if (results.some((item) => item == null)) return null
+  let acc = Boolean(results[0])
+  for (let i = 0; i < compound.joiners.length; i += 1) {
+    const next = Boolean(results[i + 1])
+    acc = compound.joiners[i] === '&&' ? acc && next : acc || next
+  }
+  return acc
+}
+
+function evaluateClause(
+  clause: ParsedCondition,
+  formValues: Record<string, unknown>
+): boolean | null {
+  const leftRaw = formValues[clause.key]
+  const leftText = leftRaw == null ? '' : String(leftRaw)
+  if (clause.operator === 'contains') {
+    return leftText.includes(clause.value)
+  }
+  if (clause.literal === 'number') {
+    const left = Number(leftRaw)
+    const right = Number(clause.value)
+    if (!Number.isFinite(left) || !Number.isFinite(right)) return null
+    switch (clause.operator) {
+      case '==':
+        return left === right
+      case '!=':
+        return left !== right
+      case '>':
+        return left > right
+      case '>=':
+        return left >= right
+      case '<':
+        return left < right
+      case '<=':
+        return left <= right
+      default:
+        return null
+    }
+  }
+  if (clause.literal === 'boolean') {
+    const left =
+      typeof leftRaw === 'boolean'
+        ? leftRaw
+        : leftText === 'true'
+          ? true
+          : leftText === 'false'
+            ? false
+            : null
+    if (left == null) return null
+    const right = clause.value === 'true'
+    return clause.operator === '==' ? left === right : left !== right
+  }
+  switch (clause.operator) {
+    case '==':
+      return leftText === clause.value
+    case '!=':
+      return leftText !== clause.value
+    default:
+      return null
+  }
+}
+
 /** 识别布尔、数字或单引号字符串；其余记为无法解析。 */
 function readLiteral(
   token: string
