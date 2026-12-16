@@ -1,6 +1,6 @@
 /**
- * 当接口无数据或失败时，回退到本地演示种子数据，便于对照设计稿查看版式。
- * 有真实数据时优先使用接口结果。
+ * 有真实接口数据时优先使用；默认不再用演示种子回填空列表。
+ * 仅当环境变量 VITE_ENABLE_DEMO_SEED=true 时，才在无数据/失败时回退种子（对照设计稿）。
  */
 export function withSeed<T>(
   remote: T[] | undefined,
@@ -13,5 +13,8 @@ export function withSeed<T>(
   if (remote && remote.length > 0) {
     return { items: remote, seeded: false }
   }
-  return { items: seed, seeded: true }
+  if (import.meta.env.VITE_ENABLE_DEMO_SEED === 'true') {
+    return { items: seed, seeded: true }
+  }
+  return { items: remote ?? [], seeded: false }
 }

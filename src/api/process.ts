@@ -66,6 +66,30 @@ export type FlowDefinitionDetail = FlowDefinitionSummary & {
   formSchemaJson?: string | null
 }
 
+/** 定义 DSL 中引用的审批人用户摘要（服务端扫描补全）。 */
+export type FlowAssigneeUser = {
+  id: string
+  userCode?: string
+  nickname?: string
+  username?: string | null
+  avatarFileId?: string | null
+  primaryDepartmentName?: string | null
+  primaryPositionName?: string | null
+}
+
+/** 定义 DSL 中引用的审批角色摘要。 */
+export type FlowAssigneeRole = {
+  id: string
+  roleCode: string
+  roleName: string
+}
+
+/** 发起预览用的审批人目录（避免全量拉 /api/users、/api/roles）。 */
+export type FlowDefinitionAssigneeCatalog = {
+  users: FlowAssigneeUser[]
+  roles: FlowAssigneeRole[]
+}
+
 /** 下线策略：平滑过渡保留原版本绑定，强制迁移改绑到另一已发布版本。 */
 export type DeprecateStrategy = 'SMOOTH' | 'MIGRATE'
 
@@ -216,6 +240,11 @@ export const definitionsApi = {
         defKey: query.defKey,
       })}`
     ),
+  /** 按状态全量列表（无分页；发起页取已发布定义）。 */
+  listByStatus: (status: string) =>
+    request<FlowDefinitionSummary[]>(
+      `/api/process/definitions/list${toQuery({ status })}`
+    ),
   /** 列表页顶部统计：定义状态计数 + 在途实例汇总。 */
   stats: () =>
     request<ProcessDefinitionStats>('/api/process/definitions/stats'),
@@ -234,6 +263,11 @@ export const definitionsApi = {
     ),
   get: (id: string) =>
     request<FlowDefinitionDetail>(`/api/process/definitions/${id}`),
+  /** 扫描 DSL 审批人引用并补全展示（发起预览用）。 */
+  assigneeCatalog: (id: string) =>
+    request<FlowDefinitionAssigneeCatalog>(
+      `/api/process/definitions/${id}/assignee-catalog`
+    ),
   create: (dsl: WorkflowDsl) =>
     request<FlowDefinitionDetail>('/api/process/definitions', 'POST', dsl),
   update: (id: string, dsl: WorkflowDsl) =>
@@ -294,6 +328,11 @@ export const instancesApi = {
     request<FlowInstanceDetail>('/api/process/instances', 'POST', input),
 }
 
+export type ProcessTaskMineStats = {
+  pendingCount: number
+  urgentCount: number
+}
+
 export const tasksApi = {
   mine: (query: PageQuery & { status?: string; kind?: string } = {}) =>
     request<ProcessPage<FlowTask>>(
@@ -304,6 +343,9 @@ export const tasksApi = {
         kind: query.kind,
       })}`
     ),
+  /** 我的待办统计（仅计数）。 */
+  mineStats: () =>
+    request<ProcessTaskMineStats>('/api/process/tasks/mine/stats'),
   complete: (id: string, input: CompleteTaskInput) =>
     request<FlowInstanceDetail>(
       `/api/process/tasks/${id}/complete`,

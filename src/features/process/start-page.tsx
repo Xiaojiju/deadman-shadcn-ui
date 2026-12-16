@@ -15,9 +15,6 @@ import { Forbidden, PageStatus } from '@/components/business/page-state'
 import { RefreshButton } from '@/components/business/refresh-button'
 import { StartApplyDialog } from '@/features/process/start-apply-dialog'
 
-/** 后端 PageParam 单页上限 100，分页拉齐全部已发布定义。 */
-const PAGE_SIZE = 100
-
 /** 按分类关键词映射卡片图标。 */
 function categoryGlyph(category?: string, title?: string) {
   const hay = `${category ?? ''} ${title ?? ''}`.toLowerCase()
@@ -28,22 +25,6 @@ function categoryGlyph(category?: string, title?: string) {
   if (/key|特权/.test(hay)) return 'key'
   if (/设备|devices/.test(hay)) return 'devices'
   return 'account_tree'
-}
-
-/** 拉取全部已发布定义（遵守 size≤100）。 */
-async function fetchPublishedDefinitions() {
-  const records: FlowDefinitionSummary[] = []
-  for (let current = 1; ; current += 1) {
-    const page = await definitionsApi.page({
-      status: 'PUBLISHED',
-      current,
-      size: PAGE_SIZE,
-    })
-    records.push(...(page.records ?? []))
-    const total = Number(page.total ?? 0)
-    if (!page.records?.length || records.length >= total) break
-  }
-  return records
 }
 
 /**
@@ -58,7 +39,7 @@ export function ProcessStartPage() {
 
   const listQuery = useQuery({
     queryKey: ['process-definitions', 'PUBLISHED', 'start-page'],
-    queryFn: fetchPublishedDefinitions,
+    queryFn: () => definitionsApi.listByStatus('PUBLISHED'),
     enabled: canOpen('/process/start'),
   })
 

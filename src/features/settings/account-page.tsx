@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -8,21 +8,18 @@ import { cn, formatDateTime } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { AvatarUploader } from '@/components/business/avatar-uploader'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { Forbidden, PageStatus } from '@/components/business/page-state'
 import { RefreshButton } from '@/components/business/refresh-button'
 import { useAppearance } from '@/components/providers/appearance-context'
 
-const accept = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
-const maxBytes = 10 * 1024 * 1024
-
 export function AccountPage() {
   const { t } = useTranslation()
   const { canOpen, isPending: authPending } = useAuthority()
   const { appearance } = useAppearance()
   const queryClient = useQueryClient()
-  const fileRef = useRef<HTMLInputElement>(null)
   const profile = useQuery({ queryKey: ['profile'], queryFn: profileApi.get })
   const source = profile.data
     ? `${profile.data.userCode}|${profile.data.nickname ?? ''}|${profile.data.avatarUrl ?? ''}`
@@ -34,6 +31,7 @@ export function AccountPage() {
     dirty: boolean
   }>({ nickname: '', dirty: false })
   const [pendingUpload, setPendingUpload] = useState(false)
+  const [avatarEditorKey, setAvatarEditorKey] = useState(0)
   const [savedFlash, setSavedFlash] = useState(false)
   const nickname =
     form.dirty && form.source === source
@@ -66,26 +64,6 @@ export function AccountPage() {
     : enabled
       ? t('settings.statusActive')
       : t('common.disabled')
-
-  function pickFile(file?: File) {
-    if (!file) return
-    if (!accept.includes(file.type) || file.size > maxBytes) {
-      toast.error(t('settings.avatarSpec'))
-      return
-    }
-    const reader = new FileReader()
-    reader.onload = () => {
-      setForm({
-        source,
-        nickname,
-        avatar: String(reader.result),
-        dirty: true,
-      })
-      setPendingUpload(true)
-    }
-    reader.onerror = () => toast.error(t('common.error'))
-    reader.readAsDataURL(file)
-  }
 
   return (
     <div className='w-full space-y-space-xl rounded-xl bg-surface-container-lowest p-space-xl shadow-sm'>
@@ -222,75 +200,52 @@ export function AccountPage() {
           <div className='font-label-md text-on-surface'>
             {t('settings.avatar')}
           </div>
-          <div className='flex flex-col items-start gap-space-lg rounded-xl bg-surface-container-low p-space-md sm:flex-row sm:items-center'>
-            <div className='relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-container-high shadow-sm'>
-              {avatar ? (
-                <img
-                  src={avatar}
-                  alt=''
-                  className='h-full w-full object-cover'
-                />
-              ) : (
-                <span className='font-headline-md font-semibold text-on-secondary-fixed'>
-                  {displayName.slice(0, 2)}
-                </span>
-              )}
+          <div className='space-y-3 rounded-xl bg-surface-container-low p-space-md'>
+            <AvatarUploader
+              key={avatarEditorKey}
+              value={avatar}
+              name={displayName}
+              pending={pendingUpload}
+              onPendingChange={setPendingUpload}
+              onChange={(url) => {
+                setForm({
+                  source,
+                  nickname,
+                  avatar: url,
+                  dirty: true,
+                })
+              }}
+            />
+            <div className='flex flex-wrap items-center gap-space-sm'>
+              <Button
+                type='button'
+                size='sm'
+                variant='secondary'
+                onClick={() => {
+                  setForm({
+                    source,
+                    nickname,
+                    avatar: undefined,
+                    dirty: true,
+                  })
+                  setPendingUpload(false)
+                  setAvatarEditorKey((current) => current + 1)
+                }}
+              >
+                {t('settings.removeAvatar')}
+              </Button>
             </div>
-            <div className='flex-1 space-y-2'>
-              <div className='flex flex-wrap items-center gap-space-sm'>
-                <input
-                  ref={fileRef}
-                  type='file'
-                  accept={accept.join(',')}
-                  className='hidden'
-                  onChange={(event) => pickFile(event.target.files?.[0])}
-                />
-                <Button
-                  type='button'
-                  size='sm'
-                  className='bg-secondary text-on-secondary'
-                  onClick={() => fileRef.current?.click()}
-                >
-                  <MaterialIcon name='upload' size={16} />
-                  {t('settings.selectNewImage')}
-                </Button>
-                <Button
-                  type='button'
-                  size='sm'
-                  variant='secondary'
-                  onClick={() => {
-                    setForm({
-                      source,
-                      nickname,
-                      avatar: undefined,
-                      dirty: true,
-                    })
-                    setPendingUpload(false)
-                  }}
-                >
-                  {t('settings.removeAvatar')}
-                </Button>
-              </div>
-              <p className='font-label-sm text-foreground-muted-light'>
-                {t('settings.avatarSpec')}
-              </p>
-              <p className='font-body-sm text-foreground-muted-light'>
-                {t('settings.avatarHintDesign')}
-              </p>
-            </div>
+            <p className='font-body-sm text-foreground-muted-light'>
+              {t('settings.avatarHintDesign')}
+            </p>
           </div>
         </div>
 
         <div className='flex flex-wrap items-center gap-space-sm'>
           <Button
             isLoading={save.isPending}
-            disabled={!profile.data || !nickname.trim()}
-            onClick={() => {
-              if (pendingUpload) {
-                // 本地预览视为已确认，直接保存 data URL / url
-              }
-              save.mutate()
-            }}
+            disabled={!profile.data || !nickname.trim() || pendingUpload}
+            onClick={() => save.mutate()}
           >
             <MaterialIcon name='check' size={16} />
             {t('settings.saveProfile')}
@@ -305,6 +260,7 @@ export function AccountPage() {
                 dirty: false,
               })
               setPendingUpload(false)
+              setAvatarEditorKey((current) => current + 1)
             }}
           >
             {t('settings.resetForm')}

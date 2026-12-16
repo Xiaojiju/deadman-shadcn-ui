@@ -5,9 +5,13 @@ import { toast } from 'sonner'
 import {
   definitionsApi,
   instancesApi,
+  type FlowAssigneeRole,
+  type FlowAssigneeUser,
   type FlowDefinitionSummary,
 } from '@/api/process'
-import { departmentsApi, profileApi, rolesApi, usersApi } from '@/api/system'
+import { avatarUrls } from '@/api/http'
+import { departmentsApi, profileApi, usersApi } from '@/api/system'
+import type { Role, User } from '@/types/system'
 import { cn, formatDateTime } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
@@ -26,6 +30,46 @@ import {
   membershipDepartments,
   StartFormFieldRow,
 } from '@/features/process/start-form-fields'
+
+/** 将服务端审批人用户摘要转为预览用的精简 User。 */
+async function mapCatalogUsers(rows: FlowAssigneeUser[]): Promise<User[]> {
+  const avatars = await avatarUrls(rows.map((row) => row.avatarFileId ?? undefined))
+  return rows.map((row) => {
+    const id = String(row.id)
+    return {
+      id,
+      code: row.userCode || id,
+      name: row.nickname || row.username || row.userCode || id,
+      username: row.username ?? '',
+      phone: '',
+      avatarUrl: avatars.get(String(row.avatarFileId ?? '')) || undefined,
+      avatarFileId: row.avatarFileId ? String(row.avatarFileId) : undefined,
+      department: row.primaryDepartmentName ?? '',
+      departmentIds: [],
+      positionBindings: [],
+      jobTitle: row.primaryPositionName ?? undefined,
+      role: '',
+      roleCodes: [],
+      roleNames: [],
+      protected: false,
+      enabled: true,
+      createdAt: '',
+    } satisfies User
+  })
+}
+
+/** 将服务端审批角色摘要转为预览用的精简 Role。 */
+function mapCatalogRoles(rows: FlowAssigneeRole[]): Role[] {
+  return rows.map((row) => ({
+    id: String(row.id),
+    name: row.roleName,
+    code: row.roleCode,
+    members: 0,
+    enabled: true,
+    description: '',
+    systemBuiltin: false,
+  }))
+}
 
 const DRAFT_PREFIX = 'process-start-draft:'
 
@@ -107,17 +151,18 @@ export function StartApplyDialog({
     staleTime: 60_000,
   })
 
-  const usersQuery = useQuery({
-    queryKey: ['users', 'process-start-preview'],
-    queryFn: () => usersApi.list(),
-    enabled: open,
-    staleTime: 60_000,
-  })
-
-  const rolesQuery = useQuery({
-    queryKey: ['roles', 'process-start-preview'],
-    queryFn: () => rolesApi.list(),
-    enabled: open,
+  /** 服务端扫描 DSL 审批人引用并补全展示，替代全量 /api/users、/api/roles。 */
+  const assigneeCatalogQuery = useQuery({
+    queryKey: ['process-definition-assignee-catalog', summary?.id],
+    queryFn: async () => {
+      const catalog = await definitionsApi.assigneeCatalog(summary!.id)
+      const [users, roles] = await Promise.all([
+        mapCatalogUsers(catalog.users ?? []),
+        Promise.resolve(mapCatalogRoles(catalog.roles ?? [])),
+      ])
+      return { users, roles }
+    },
+    enabled: open && Boolean(summary?.id),
     staleTime: 60_000,
   })
 
@@ -125,6 +170,19 @@ export function StartApplyDialog({
     () => parseFormSchema(detailQuery.data?.formSchemaJson),
     [detailQuery.data?.formSchemaJson]
   )
+
+  const needsUserPicker = useMemo(
+    () => Boolean(schema?.fields.some((field) => field.type === 'user')),
+    [schema]
+  )
+
+  /** 仅当表单含 user 控件时才拉用户列表供选择器；预览不再依赖全量用户。 */
+  const usersPickerQuery = useQuery({
+    queryKey: ['users', 'process-start-picker'],
+    queryFn: () => usersApi.list(),
+    enabled: open && needsUserPicker,
+    staleTime: 60_000,
+  })
 
   const profile = profileQuery.data
   const memberships = useMemo(
@@ -204,10 +262,22 @@ export function StartApplyDialog({
     () => ({
       profile,
       departments: departmentsQuery.data ?? [],
-      users: usersQuery.data ?? [],
+      users: usersPickerQuery.data ?? [],
     }),
-    [profile, departmentsQuery.data, usersQuery.data]
+    [profile, departmentsQuery.data, usersPickerQuery.data]
   )
+
+  const previewUsers = useMemo(() => {
+    const catalog = assigneeCatalogQuery.data?.users ?? []
+    if (!needsUserPicker) return catalog
+    const picker = usersPickerQuery.data ?? []
+    if (picker.length === 0) return catalog
+    const byId = new Map(catalog.map((user) => [user.id, user]))
+    for (const user of picker) byId.set(user.id, user)
+    return [...byId.values()]
+  }, [assigneeCatalogQuery.data?.users, needsUserPicker, usersPickerQuery.data])
+
+  const previewRoles = assigneeCatalogQuery.data?.roles ?? []
 
   const startMutation = useMutation({
     mutationFn: async () => {
@@ -476,8 +546,8 @@ export function StartApplyDialog({
             emptyText={t('process.startLoadingDetail')}
             applicant={applicantIdentity}
             applicantCode={profile?.userCode || profile?.username || undefined}
-            users={usersQuery.data ?? []}
-            roles={rolesQuery.data ?? []}
+            users={previewUsers}
+            roles={previewRoles}
             departments={departmentsQuery.data ?? []}
             formValues={values}
             starterDepartmentId={starterDepartmentId}

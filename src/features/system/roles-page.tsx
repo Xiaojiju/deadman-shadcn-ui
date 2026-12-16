@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+import { AppPagination } from '@/components/business/app-pagination'
 import { DemoMark } from '@/components/business/demo-mark'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
@@ -147,7 +148,6 @@ export function RolesPage() {
   const { open: openAudit } = useAuditDrawer()
   const { can, canOpen, isPending: authPending } = useAuthority()
   const queryClient = useQueryClient()
-  const query = useQuery({ queryKey: ['roles'], queryFn: rolesApi.list })
   const catalog = useQuery({
     queryKey: ['permissions', 'catalog'],
     queryFn: rolesApi.permissions,
@@ -158,13 +158,32 @@ export function RolesPage() {
   const [assignOpen, setAssignOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [keyword, setKeyword] = useState('')
+  const [appliedKeyword, setAppliedKeyword] = useState('')
+  const [page, setPage] = useState(1)
+  const [pageSize] = useState(20)
   const [saveIntent, setSaveIntent] = useState<'profile' | 'permissions'>()
-  const rolesSeeded = withSeed(query.data, SEED_ROLES, {
+  const query = useQuery({
+    queryKey: ['roles', 'page', page, pageSize, appliedKeyword],
+    queryFn: () =>
+      rolesApi.page({
+        current: page,
+        size: pageSize,
+        keyword: appliedKeyword || undefined,
+      }),
+  })
+  const rolesSeeded = withSeed(query.data?.records, SEED_ROLES, {
     error: query.error,
     pending: query.isPending,
   })
+  const listSelectedId = selectedId ?? rolesSeeded.items[0]?.id
+  const detail = useQuery({
+    queryKey: ['roles', 'detail', listSelectedId],
+    queryFn: () => rolesApi.detail(listSelectedId!),
+    enabled: Boolean(listSelectedId) && !rolesSeeded.seeded,
+  })
   const selected =
-    rolesSeeded.items.find((role) => role.id === selectedId) ??
+    detail.data ??
+    rolesSeeded.items.find((role) => role.id === listSelectedId) ??
     rolesSeeded.items[0]
   const [draft, setDraft] = useState<Role | undefined>()
   const current =
@@ -186,12 +205,10 @@ export function RolesPage() {
   const { data: catalogGroups } = catalog
   const groups = useMemo(() => catalogGroups ?? [], [catalogGroups])
   const allCodes = useMemo(() => catalogCodes(groups), [groups])
-  const filtered = useMemo(() => {
-    const q = keyword.trim().toLowerCase()
-    return rolesSeeded.items.filter((role) =>
-      q ? `${role.name} ${role.code}`.toLowerCase().includes(q) : true
-    )
-  }, [rolesSeeded.items, keyword])
+  const filtered = rolesSeeded.items
+  const rolesTotal = rolesSeeded.seeded
+    ? filtered.length
+    : Number(query.data?.total ?? 0)
 
   const save = useMutation({
     mutationFn: (role: Role) => rolesApi.save(role, true),
@@ -363,6 +380,11 @@ export function RolesPage() {
                   value={keyword}
                   placeholder={t('roles.search')}
                   onChange={(event) => setKeyword(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key !== 'Enter') return
+                    setAppliedKeyword(keyword.trim())
+                    setPage(1)
+                  }}
                 />
               </div>
             </SurfaceCard>
@@ -380,19 +402,22 @@ export function RolesPage() {
                   const active = current?.id === role.id
                   const isSuper = role.code === 'SUPER_ADMIN'
                   const builtin = role.systemBuiltin || isSuper
-                  const granted = grantedCodes(role.permissions, allCodes)
-                  const total = allCodes.length
+                  const catalogTotal = allCodes.length
+                  const selectedCount =
+                    role.permissionCount ??
+                    grantedCodes(role.permissions, allCodes).length
                   const coversAll =
                     (role.permissions ?? []).includes('*') ||
-                    (total > 0 && granted.length === total)
+                    (isSuper && catalogTotal > 0) ||
+                    (catalogTotal > 0 && selectedCount >= catalogTotal)
                   const permissionSummary = coversAll
                     ? t('roles.allPermissions', {
-                        selected: total || granted.length,
-                        total: total || granted.length,
+                        selected: catalogTotal || selectedCount,
+                        total: catalogTotal || selectedCount,
                       })
                     : t('roles.authorizedShort', {
-                        selected: granted.length,
-                        total: total || granted.length,
+                        selected: selectedCount,
+                        total: catalogTotal || selectedCount,
                       })
                   return (
                     <button
@@ -454,6 +479,15 @@ export function RolesPage() {
                   )
                 })
               )}
+              {!rolesSeeded.seeded && rolesTotal > pageSize ? (
+                <AppPagination
+                  page={page}
+                  pageSize={pageSize}
+                  total={rolesTotal}
+                  onPageChange={setPage}
+                  className='rounded-xl bg-surface-container-lowest px-2'
+                />
+              ) : null}
             </div>
           </section>
           {current ? (

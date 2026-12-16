@@ -58,8 +58,11 @@ export function useAuthority() {
     canOpen: (route: string) =>
       !Object.prototype.hasOwnProperty.call(routePermissions, route) ||
       routePermissions[route].every(can),
+    /** 权限尚未拉到时不要按空集过滤侧栏，避免切号瞬间菜单被滤空 */
     isPending: backend && query.isPending,
+    isReady: !backend || query.isSuccess,
     error: backend ? query.error : null,
+    refetch: query.refetch,
     superAdmin: query.data?.superAdmin === true,
   }
 }

@@ -33,6 +33,8 @@ interface UserRecord {
   primaryDepartment?: OrgRef
   departments: OrgRef[]
   positionBindings: Binding[]
+  /** 服务端已拼接的角色引用（含名称） */
+  roles?: OrgRef[]
   roleCodes: string[]
   status: number
   createTime: string
@@ -47,6 +49,7 @@ interface RoleRecord {
   status: number
   systemBuiltin: boolean
   userCount?: string | number
+  permissionCount?: string | number
   permissionCodes?: string[]
 }
 interface DepartmentRecord {
@@ -57,8 +60,10 @@ interface DepartmentRecord {
   sortOrder: number
   status: number
   memberCount?: number
+  positionCount?: number
   managerUserId?: string | number | null
   manager?: OrgRef | null
+  managerJobTitle?: string | null
   phone?: string | null
   description?: string | null
   capacity?: number | null
@@ -67,6 +72,7 @@ interface DepartmentRecord {
 interface PositionRecord {
   id: string
   departmentId?: string | null
+  departmentName?: string | null
   positionCode: string
   positionName: string
   sortOrder: number
@@ -78,13 +84,16 @@ interface PositionRecord {
   createTime?: string | null
 }
 
-function asUser(
-  user: UserRecord,
-  avatarUrl?: string,
-  roleNames?: ReadonlyMap<string, string>
-): User {
-  const roleCodes = user.roleCodes ?? []
-  const names = roleCodes.map((code) => roleNames?.get(code) ?? code)
+function asUser(user: UserRecord, avatarUrl?: string): User {
+  const roleRefs = user.roles ?? []
+  const roleCodes =
+    user.roleCodes?.length > 0
+      ? user.roleCodes
+      : roleRefs.map((role) => role.code)
+  const names =
+    roleRefs.length > 0
+      ? roleRefs.map((role) => role.name)
+      : roleCodes
   const bindings = user.positionBindings ?? []
   const primary =
     bindings.find(
@@ -120,17 +129,61 @@ function asUser(
 
 const roleRecords = () => request<RoleRecord[]>('/api/roles')
 
+export type UserPageQuery = {
+  current?: number
+  size?: number
+  keyword?: string
+  status?: number
+  /** 部门 ID（含子孙时由调用方展开后传入） */
+  departmentIds?: string[]
+}
+
+export type UserPage = {
+  records: User[]
+  total: number
+  current: number
+  size: number
+}
+
+async function mapUsers(records: UserRecord[]): Promise<User[]> {
+  // 角色名称由列表接口服务端拼接（roles），不再全量拉取 /api/roles 做客户端匹配
+  const avatars = await avatarUrls(records.map((user) => user.avatarFileId))
+  return records.map((record) =>
+    asUser(record, avatars.get(record.avatarFileId ?? ''))
+  )
+}
+
 export const usersApi = {
+  /** 全量拉取（选择器等场景）；分页上限与后端 PageParam.MAX_SIZE 一致。 */
   list: async (): Promise<User[]> => {
-    const [records, catalog] = await Promise.all([
-      listPages<UserRecord>('/api/users'),
-      roleRecords().catch(() => []),
-    ])
-    const avatars = await avatarUrls(records.map((user) => user.avatarFileId))
-    const names = new Map(catalog.map((role) => [role.roleCode, role.roleName]))
-    return records.map((record) =>
-      asUser(record, avatars.get(record.avatarFileId ?? ''), names)
-    )
+    const records = await listPages<UserRecord>('/api/users')
+    return mapUsers(records)
+  },
+  /** 服务端分页列表（用户管理页）。 */
+  page: async (query: UserPageQuery = {}): Promise<UserPage> => {
+    const current = query.current ?? 1
+    const size = Math.min(Math.max(query.size ?? 20, 1), 100)
+    const params = new URLSearchParams({
+      current: String(current),
+      size: String(size),
+    })
+    if (query.keyword?.trim()) params.set('keyword', query.keyword.trim())
+    if (query.status != null) params.set('status', String(query.status))
+    for (const id of query.departmentIds ?? []) {
+      if (id) params.append('departmentIds', id)
+    }
+    const page = await request<{
+      records: UserRecord[]
+      total: string | number
+      current?: string | number
+      size?: string | number
+    }>(`/api/users?${params}`)
+    return {
+      records: await mapUsers(page.records ?? []),
+      total: Number(page.total) || 0,
+      current: Number(page.current) || current,
+      size: Number(page.size) || size,
+    }
   },
   async save(user: User, existing: User | undefined, password?: string) {
     const avatarFileId =
@@ -205,19 +258,39 @@ export const usersApi = {
     if (existing) {
       return request<UserRecord>(`/api/users/${existing.id}`, 'PUT', body)
     }
-    const catalog = user.role ? await roleRecords() : []
-    const roleId = catalog.find((role) => role.roleName === user.role)?.id
+    const roleTokens =
+      user.roleCodes?.length > 0
+        ? user.roleCodes
+        : user.role
+          ? [user.role]
+          : []
+    const catalog = roleTokens.length > 0 ? await roleRecords() : []
+    const roleIds = roleTokens
+      .map(
+        (token) =>
+          catalog.find(
+            (role) => role.roleCode === token || role.roleName === token
+          )?.id
+      )
+      .filter((id): id is string => Boolean(id))
     return request<UserRecord>('/api/users', 'POST', {
       ...body,
       username: user.username,
       password,
-      roleIds: roleId ? [roleId] : undefined,
+      roleIds: roleIds.length > 0 ? roleIds : undefined,
     })
   },
   async assignRoles(user: User) {
     const catalog = await roleRecords()
-    const ids = (user.roleNames ?? []).map(
-      (name) => catalog.find((role) => role.roleName === name)?.id
+    const codes =
+      user.roleCodes?.length > 0
+        ? user.roleCodes
+        : (user.roleNames ?? [])
+    const ids = codes.map(
+      (token) =>
+        catalog.find(
+          (role) => role.roleCode === token || role.roleName === token
+        )?.id
     )
     if (ids.some((id) => !id)) throw new Error('所选角色已不可用，请刷新重试。')
     await request(`/api/users/${user.id}/roles`, 'PUT', { roleIds: ids })
@@ -251,24 +324,70 @@ export interface PermissionGroup {
   permissions: { code: string; label: string }[]
 }
 
+function asRoleSummary(role: RoleRecord): Role {
+  const permissionCodes = role.permissionCodes
+  return {
+    id: role.id,
+    name: role.roleName,
+    code: role.roleCode,
+    members: Number(role.userCount ?? 0),
+    enabled: role.status === 1,
+    description: role.description ?? '',
+    permissions: permissionCodes,
+    permissionCount:
+      permissionCodes?.length ??
+      (role.permissionCount == null ? undefined : Number(role.permissionCount)),
+    systemBuiltin: role.systemBuiltin,
+  }
+}
+
+export type RolePageQuery = {
+  current?: number
+  size?: number
+  keyword?: string
+  status?: number
+}
+
+export type RolePage = {
+  records: Role[]
+  total: number
+  current: number
+  size: number
+}
+
 export const rolesApi = {
+  /** 全量角色摘要（选择器等）；不含逐条权限码。 */
   list: async (): Promise<Role[]> => {
     const records = await roleRecords()
-    return Promise.all(
-      records.map(async (role) => {
-        const detail = await request<RoleRecord>(`/api/roles/${role.id}`)
-        return {
-          id: role.id,
-          name: role.roleName,
-          code: role.roleCode,
-          members: Number(role.userCount ?? 0),
-          enabled: role.status === 1,
-          description: role.description ?? '',
-          permissions: detail.permissionCodes,
-          systemBuiltin: role.systemBuiltin,
-        }
-      })
-    )
+    return records.map(asRoleSummary)
+  },
+  /** 角色分页摘要。 */
+  page: async (query: RolePageQuery = {}): Promise<RolePage> => {
+    const current = query.current ?? 1
+    const size = Math.min(Math.max(query.size ?? 20, 1), 100)
+    const params = new URLSearchParams({
+      current: String(current),
+      size: String(size),
+    })
+    if (query.keyword?.trim()) params.set('keyword', query.keyword.trim())
+    if (query.status != null) params.set('status', String(query.status))
+    const page = await request<{
+      records: RoleRecord[]
+      total: string | number
+      current?: string | number
+      size?: string | number
+    }>(`/api/roles/page?${params}`)
+    return {
+      records: (page.records ?? []).map(asRoleSummary),
+      total: Number(page.total) || 0,
+      current: Number(page.current) || current,
+      size: Number(page.size) || size,
+    }
+  },
+  /** 单个角色详情（含 permissionCodes）。 */
+  detail: async (id: string): Promise<Role> => {
+    const detail = await request<RoleRecord>(`/api/roles/${id}`)
+    return asRoleSummary(detail)
   },
   permissions: () => request<PermissionGroup[]>('/api/permissions/catalog'),
   save: (role: Role, existing: boolean) =>
@@ -376,11 +495,13 @@ export const departmentsApi = {
       sortOrder: item.sortOrder,
       enabled: item.status === 1,
       members: item.memberCount ?? 0,
+      positionCount: item.positionCount ?? 0,
       managerUserId:
         item.managerUserId == null || item.managerUserId === ''
           ? undefined
           : String(item.managerUserId),
       manager: item.manager ?? undefined,
+      managerJobTitle: item.managerJobTitle ?? undefined,
       phone: item.phone ?? undefined,
       description: item.description ?? undefined,
       capacity: item.capacity ?? undefined,
@@ -418,30 +539,82 @@ export const departmentsApi = {
   remove: (id: string) => request(`/api/departments/${id}`, 'DELETE'),
 }
 
+function asPosition(
+  item: PositionRecord,
+  departmentNames?: ReadonlyMap<string, string>
+): Position {
+  const departmentName =
+    item.departmentName ??
+    (item.departmentId
+      ? (departmentNames?.get(item.departmentId) ?? '')
+      : undefined)
+  return {
+    id: item.id,
+    code: item.positionCode,
+    name: item.positionName,
+    scope: item.departmentId ? 'department' : 'global',
+    departmentId: item.departmentId ?? undefined,
+    department: item.departmentId
+      ? (departmentName ?? '')
+      : '全集团通用',
+    members: Number(item.memberCount ?? 0),
+    sortOrder: item.sortOrder,
+    enabled: item.status === 1,
+    grade: item.grade ?? undefined,
+    description: item.description ?? undefined,
+    capacity: item.capacity ?? undefined,
+    createdAt: item.createTime ?? undefined,
+  }
+}
+
+export type PositionPageQuery = {
+  current?: number
+  size?: number
+  keyword?: string
+  departmentId?: string
+  globalOnly?: boolean
+  status?: number
+  scope?: 'all' | 'global' | 'department'
+}
+
+export type PositionPage = {
+  records: Position[]
+  total: number
+  current: number
+  size: number
+}
+
 export const positionsApi = {
+  /** 全量职位（表单选择器等）。 */
   list: async (): Promise<Position[]> => {
-    const [records, departments] = await Promise.all([
-      request<PositionRecord[]>('/api/positions'),
-      request<DepartmentRecord[]>('/api/departments').catch(() => []),
-    ])
-    const names = new Map(departments.map((item) => [item.id, item.deptName]))
-    return records.map((item) => ({
-      id: item.id,
-      code: item.positionCode,
-      name: item.positionName,
-      scope: item.departmentId ? 'department' : 'global',
-      departmentId: item.departmentId ?? undefined,
-      department: item.departmentId
-        ? (names.get(item.departmentId) ?? '')
-        : '全集团通用',
-      members: Number(item.memberCount ?? 0),
-      sortOrder: item.sortOrder,
-      enabled: item.status === 1,
-      grade: item.grade ?? undefined,
-      description: item.description ?? undefined,
-      capacity: item.capacity ?? undefined,
-      createdAt: item.createTime ?? undefined,
-    }))
+    const records = await request<PositionRecord[]>('/api/positions')
+    return records.map((item) => asPosition(item))
+  },
+  /** 职位服务端分页。 */
+  page: async (query: PositionPageQuery = {}): Promise<PositionPage> => {
+    const current = query.current ?? 1
+    const size = Math.min(Math.max(query.size ?? 10, 1), 100)
+    const params = new URLSearchParams({
+      current: String(current),
+      size: String(size),
+    })
+    if (query.keyword?.trim()) params.set('keyword', query.keyword.trim())
+    if (query.departmentId) params.set('departmentId', query.departmentId)
+    if (query.globalOnly) params.set('globalOnly', 'true')
+    if (query.status != null) params.set('status', String(query.status))
+    if (query.scope && query.scope !== 'all') params.set('scope', query.scope)
+    const page = await request<{
+      records: PositionRecord[]
+      total: string | number
+      current?: string | number
+      size?: string | number
+    }>(`/api/positions/page?${params}`)
+    return {
+      records: (page.records ?? []).map((item) => asPosition(item)),
+      total: Number(page.total) || 0,
+      current: Number(page.current) || current,
+      size: Number(page.size) || size,
+    }
   },
   save: (item: Position, existing: boolean) => {
     const body: Record<string, unknown> = {
@@ -521,6 +694,21 @@ export interface PositionAssignment {
   dutyType: 'PRIMARY' | 'SECONDARY'
   effectiveAt?: string | null
   assignedAt?: string | null
+}
+
+export type OverviewStats = {
+  userTotal: number
+  userActive: number
+  userDisabled: number
+  deptTotal: number
+  roleTotal: number
+  roleBuiltin: number
+  roleCustom: number
+}
+
+export const overviewApi = {
+  /** 系统概览聚合统计（用户 / 部门 / 角色）。 */
+  stats: () => request<OverviewStats>('/api/overview/stats'),
 }
 
 export const profileApi = {

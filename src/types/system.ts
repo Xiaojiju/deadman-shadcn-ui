@@ -40,7 +40,10 @@ export interface Role {
   members: number
   enabled: boolean
   description: string
+  /** 详情接口返回的权限码；列表摘要可为空 */
   permissions?: string[]
+  /** 列表摘要中的权限点数量（无需拉详情） */
+  permissionCount?: number
   systemBuiltin: boolean
 }
 
@@ -53,8 +56,12 @@ export interface Department {
   sortOrder: number
   enabled: boolean
   members: number
+  /** 部门专属职位数（服务端拼接，不含全局职位） */
+  positionCount?: number
   managerUserId?: string | null
   manager?: OrgRef | null
+  /** 主管主职位名称（服务端拼接） */
+  managerJobTitle?: string | null
   phone?: string | null
   description?: string | null
   capacity?: number | null

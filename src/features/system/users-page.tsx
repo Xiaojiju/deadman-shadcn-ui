@@ -61,16 +61,10 @@ export function UsersPage() {
   const { t, i18n } = useTranslation()
   const { canOpen, isPending: authPending } = useAuthority()
   const queryClient = useQueryClient()
-  const users = useQuery({ queryKey: ['users'], queryFn: usersApi.list })
   const departments = useQuery({
     queryKey: ['departments'],
     queryFn: departmentsApi.list,
   })
-  const positions = useQuery({
-    queryKey: ['positions'],
-    queryFn: positionsApi.list,
-  })
-  const roles = useQuery({ queryKey: ['roles'], queryFn: rolesApi.list })
   const [keyword, setKeyword] = useState('')
   const [appliedKeyword, setAppliedKeyword] = useState('')
   const [editing, setEditing] = useState<User | 'new'>()
@@ -88,11 +82,99 @@ export function UsersPage() {
   const [pageSize, setPageSize] = useState(20)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const importRef = useRef<HTMLInputElement>(null)
-  const exportUsers = useMutation({
-    mutationFn: () => usersApi.exportCsv(),
-    onSuccess: () => toast.success(t('common.success')),
-    onError: (error: Error) => toast.error(error.message || t('common.error')),
+  // 列表职位/角色已由用户接口服务端拼接；目录仅表单/分配弹窗需要时再拉
+  const positions = useQuery({
+    queryKey: ['positions'],
+    queryFn: positionsApi.list,
+    enabled: Boolean(editing),
   })
+  const roles = useQuery({
+    queryKey: ['roles'],
+    queryFn: rolesApi.list,
+    enabled: Boolean(accessUser),
+  })
+
+  const departmentsSeeded = withSeed(departments.data, SEED_DEPARTMENTS, {
+    error: departments.error,
+    pending: departments.isPending,
+  })
+  const positionsSeeded = withSeed(positions.data, SEED_POSITIONS, {
+    error: positions.error,
+    pending: positions.isPending,
+  })
+  const rolesSeeded = withSeed(roles.data, SEED_ROLES, {
+    error: roles.error,
+    pending: roles.isPending,
+  })
+
+  const departmentIds = useMemo(() => {
+    if (!departmentId) return undefined
+    return [...collectDepartmentDescendantIds(departmentId, departmentsSeeded.items)]
+  }, [departmentId, departmentsSeeded.items])
+
+  const statusParam =
+    status === 'enabled' ? 1 : status === 'disabled' ? 0 : undefined
+
+  const users = useQuery({
+    queryKey: [
+      'users',
+      'page',
+      page,
+      pageSize,
+      appliedKeyword,
+      status,
+      departmentId,
+    ],
+    queryFn: async () => {
+      // 「受保护」无独立后端状态：先拉一页较大结果再在前端筛 SUPER_ADMIN。
+      if (status === 'protected') {
+        const batch = await usersApi.page({
+          current: 1,
+          size: 100,
+          keyword: appliedKeyword.trim() || undefined,
+          departmentIds,
+        })
+        const protectedUsers = batch.records.filter((user) => user.protected)
+        const start = (page - 1) * pageSize
+        return {
+          records: protectedUsers.slice(start, start + pageSize),
+          total: protectedUsers.length,
+          current: page,
+          size: pageSize,
+        }
+      }
+      const result = await usersApi.page({
+        current: page,
+        size: pageSize,
+        keyword: appliedKeyword.trim() || undefined,
+        status: statusParam,
+        departmentIds,
+      })
+      // 「正常」筛选沿用旧交互：启用中但排除受保护账号。
+      if (status === 'enabled') {
+        return {
+          ...result,
+          records: result.records.filter((user) => !user.protected),
+        }
+      }
+      return result
+    },
+  })
+
+  const usersSeeded = withSeed(users.data?.records, SEED_USERS, {
+    error: users.error,
+    pending: users.isPending,
+  })
+  const total = usersSeeded.seeded
+    ? usersSeeded.items.length
+    : (users.data?.total ?? usersSeeded.items.length)
+  const pageRows = usersSeeded.items
+  const pageCount = Math.max(1, Math.ceil(total / pageSize) || 1)
+  const currentPage = Math.min(page, pageCount)
+  const pageIds = pageRows.map((row) => row.id)
+  const allPageSelected =
+    pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id))
+
   const importUsers = useMutation({
     mutationFn: (file: File) => usersApi.importCsv(file),
     onSuccess: (result) => {
@@ -112,72 +194,11 @@ export function UsersPage() {
     },
     onError: (error: Error) => toast.error(error.message || t('common.error')),
   })
-
-  const usersSeeded = withSeed(users.data, SEED_USERS, {
-    error: users.error,
-    pending: users.isPending,
+  const exportUsers = useMutation({
+    mutationFn: () => usersApi.exportCsv(),
+    onSuccess: () => toast.success(t('common.success')),
+    onError: (error: Error) => toast.error(error.message || t('common.error')),
   })
-  const departmentsSeeded = withSeed(departments.data, SEED_DEPARTMENTS, {
-    error: departments.error,
-    pending: departments.isPending,
-  })
-  const positionsSeeded = withSeed(positions.data, SEED_POSITIONS, {
-    error: positions.error,
-    pending: positions.isPending,
-  })
-  const rolesSeeded = withSeed(roles.data, SEED_ROLES, {
-    error: roles.error,
-    pending: roles.isPending,
-  })
-
-  const filtered = useMemo(() => {
-    const q = appliedKeyword.trim().toLowerCase()
-    const deptScope = departmentId
-      ? collectDepartmentDescendantIds(departmentId, departmentsSeeded.items)
-      : null
-    return usersSeeded.items.filter((user) => {
-      if (status === 'enabled' && (!user.enabled || user.protected))
-        return false
-      if (status === 'disabled' && user.enabled) return false
-      if (status === 'protected' && !user.protected) return false
-      if (deptScope) {
-        const hitPrimary =
-          user.departmentId != null && deptScope.has(user.departmentId)
-        const hitAny = (user.departmentIds ?? []).some((id) =>
-          deptScope.has(id)
-        )
-        if (!hitPrimary && !hitAny) return false
-      }
-      if (!q) return true
-      return [
-        user.name,
-        user.username,
-        user.code,
-        user.phone,
-        user.department,
-        user.role,
-      ]
-        .join(' ')
-        .toLowerCase()
-        .includes(q)
-    })
-  }, [
-    usersSeeded.items,
-    departmentsSeeded.items,
-    appliedKeyword,
-    status,
-    departmentId,
-  ])
-
-  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize) || 1)
-  const currentPage = Math.min(page, pageCount)
-  const pageRows = filtered.slice(
-    (currentPage - 1) * pageSize,
-    currentPage * pageSize
-  )
-  const pageIds = pageRows.map((row) => row.id)
-  const allPageSelected =
-    pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id))
 
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: ['users'] })
@@ -232,7 +253,7 @@ export function UsersPage() {
         status={
           <Badge tone='brand'>
             {t('users.countBadge', {
-              count: usersSeeded.items.length.toLocaleString(),
+              count: total.toLocaleString(),
             })}
           </Badge>
         }
@@ -330,7 +351,7 @@ export function UsersPage() {
         <div className='flex flex-wrap items-center justify-between gap-2'>
           <p className='font-body-sm text-muted-foreground'>
             {t('users.filterResult', {
-              count: filtered.length.toLocaleString(),
+              count: total.toLocaleString(),
             })}
           </p>
           <div className='flex items-center gap-1'>
@@ -612,7 +633,7 @@ export function UsersPage() {
             <AppPagination
               page={currentPage}
               pageSize={pageSize}
-              total={filtered.length}
+              total={total}
               onPageChange={setPage}
               onPageSizeChange={(size) => {
                 setPageSize(size)

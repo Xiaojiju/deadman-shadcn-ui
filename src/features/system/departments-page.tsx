@@ -1,12 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import type { Department, User } from '@/types/system'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useAuthority } from '@/api/authority'
-import { departmentsApi, positionsApi, usersApi } from '@/api/system'
-import { SEED_DEPARTMENTS, SEED_POSITIONS, SEED_USERS } from '@/lib/demo-seed'
+import { departmentsApi, usersApi } from '@/api/system'
+import { SEED_DEPARTMENTS } from '@/lib/demo-seed'
 import { withSeed } from '@/lib/seeded-list'
 import { cn, formatDateTime } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
@@ -38,7 +38,20 @@ import { UserIdentity } from '@/components/business/user-identity'
 import {
   toUserIdentity,
   userDisplayName,
+  type UserIdentityData,
 } from '@/components/business/user-identity-data'
+
+/** 用部门接口已拼接的主管摘要组装展示身份，避免再全量拉用户。 */
+function departmentManagerIdentity(
+  department: Department | undefined
+): UserIdentityData | undefined {
+  if (!department?.manager) return undefined
+  return {
+    name: department.manager.name,
+    code: department.manager.code,
+    position: department.managerJobTitle ?? undefined,
+  }
+}
 
 type DeptNode = Department & { children: DeptNode[] }
 
@@ -154,11 +167,6 @@ export function DepartmentsPage() {
   const [childQuery, setChildQuery] = useState('')
   const [childStatus, setChildStatus] = useState<ChildStatus>('all')
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
-  const users = useQuery({ queryKey: ['users'], queryFn: usersApi.list })
-  const positions = useQuery({
-    queryKey: ['positions'],
-    queryFn: positionsApi.list,
-  })
 
   const departmentsSeeded = withSeed(query.data, SEED_DEPARTMENTS, {
     error: query.error,
@@ -192,29 +200,7 @@ export function DepartmentsPage() {
       ? `${item.name} ${item.code}`.toLowerCase().includes(childKeyword)
       : true
   })
-  const usersSeeded = withSeed(users.data, SEED_USERS, {
-    error: users.error,
-    pending: users.isPending,
-  })
-  const positionsSeeded = withSeed(positions.data, SEED_POSITIONS, {
-    error: positions.error,
-    pending: positions.isPending,
-  })
-  const userById = useMemo(
-    () => new Map(usersSeeded.items.map((user) => [user.id, user])),
-    [usersSeeded.items]
-  )
-  const positionCounts = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const position of positionsSeeded.items) {
-      if (!position.departmentId) continue
-      counts.set(
-        position.departmentId,
-        (counts.get(position.departmentId) ?? 0) + 1
-      )
-    }
-    return counts
-  }, [positionsSeeded.items])
+  const selectedManager = departmentManagerIdentity(selected)
   const enabledCount = flat.filter((item) => item.enabled).length
   const maxLevel = maxDeptLevel(roots)
 
@@ -273,10 +259,6 @@ export function DepartmentsPage() {
   if (authPending) return <PageStatus loading />
   if (!canOpen('/system/departments')) return <Forbidden />
 
-  const managerUser = selected?.managerUserId
-    ? userById.get(selected.managerUserId)
-    : undefined
-  const managerTitle = managerUser?.jobTitle
   const selectedDepth = selected ? deptDepth(selected.id, flat) + 1 : 1
   const selectedMembers = selected ? subtreeMemberCount(selected.id, flat) : 0
   const selectedCapacity = selected ? capacityState(selected) : 'none'
@@ -462,19 +444,11 @@ export function DepartmentsPage() {
                           <span className='shrink-0'>
                             {t('departments.leader')}：
                           </span>
-                          {managerUser || selected.manager ? (
+                          {selectedManager ? (
                             <UserIdentity
                               size='sm'
-                              user={
-                                managerUser
-                                  ? toUserIdentity(managerUser)
-                                  : {
-                                      name: selected.manager?.name,
-                                      code: selected.manager?.code,
-                                      position: managerTitle,
-                                    }
-                              }
-                              showDepartment={Boolean(managerUser)}
+                              user={selectedManager}
+                              showDepartment={false}
                               showPosition
                               className='gap-2'
                             />
@@ -578,19 +552,11 @@ export function DepartmentsPage() {
                       {t('departments.leaderField')}
                     </div>
                     <div className='font-medium'>
-                      {managerUser || selected.manager ? (
+                      {selectedManager ? (
                         <UserIdentity
                           size='sm'
-                          user={
-                            managerUser
-                              ? toUserIdentity(managerUser)
-                              : {
-                                  name: selected.manager?.name,
-                                  code: selected.manager?.code,
-                                  position: managerTitle,
-                                }
-                          }
-                          showDepartment={Boolean(managerUser)}
+                          user={selectedManager}
+                          showDepartment={false}
                           showPosition
                         />
                       ) : (
@@ -772,9 +738,7 @@ export function DepartmentsPage() {
                     </thead>
                     <tbody className='font-body-sm'>
                       {visibleChildren.map((item) => {
-                        const ownerUser = item.managerUserId
-                          ? userById.get(item.managerUserId)
-                          : undefined
+                        const ownerManager = departmentManagerIdentity(item)
                         return (
                           <tr
                             key={item.id}
@@ -803,19 +767,12 @@ export function DepartmentsPage() {
                               {item.code}
                             </TableTd>
                             <TableTd>
-                              {ownerUser || item.manager ? (
+                              {ownerManager ? (
                                 <UserIdentity
                                   size='sm'
-                                  user={
-                                    ownerUser
-                                      ? toUserIdentity(ownerUser)
-                                      : {
-                                          name: item.manager?.name,
-                                          code: item.manager?.code,
-                                        }
-                                  }
-                                  showDepartment={Boolean(ownerUser)}
-                                  showPosition={Boolean(ownerUser)}
+                                  user={ownerManager}
+                                  showDepartment={false}
+                                  showPosition
                                 />
                               ) : (
                                 t('common.dash')
@@ -824,7 +781,7 @@ export function DepartmentsPage() {
                             <TableTd>
                               {t('departments.headcountCell', {
                                 people: item.members,
-                                positions: positionCounts.get(item.id) ?? 0,
+                                positions: item.positionCount ?? 0,
                               })}
                             </TableTd>
                             <TableTd className='text-center font-code-sm'>
@@ -1292,11 +1249,6 @@ function DepartmentForm({
 }) {
   const { t } = useTranslation()
   useDialogDismiss(onClose)
-  const users = useQuery({ queryKey: ['users'], queryFn: usersApi.list })
-  const usersSeeded = withSeed(users.data, SEED_USERS, {
-    error: users.error,
-    pending: users.isPending,
-  })
   const [draft, setDraft] = useState<Department>(
     existing ?? {
       id: '',
@@ -1316,6 +1268,20 @@ function DepartmentForm({
   const [treeOpen, setTreeOpen] = useState(true)
   const [managerOpen, setManagerOpen] = useState(false)
   const [managerQuery, setManagerQuery] = useState('')
+  const [pickedManager, setPickedManager] = useState<User | undefined>()
+  const deferredManagerQuery = useDeferredValue(managerQuery.trim())
+  const managerSearch = useQuery({
+    queryKey: ['users', 'department-manager-search', deferredManagerQuery],
+    queryFn: () =>
+      usersApi.page({
+        current: 1,
+        size: 20,
+        keyword: deferredManagerQuery || undefined,
+        status: 1,
+      }),
+    enabled: managerOpen,
+    staleTime: 30_000,
+  })
   const blocked = useMemo(
     () => descendantIds(draft.id, items),
     [draft.id, items]
@@ -1339,23 +1305,14 @@ function DepartmentForm({
     draft.name.trim().length <= NAME_MAX &&
     draft.code.trim().length > 0 &&
     (codeLocked || (codeValid && !codeTaken))
-  const selectedUser = usersSeeded.items.find(
-    (user) => user.id === draft.managerUserId
-  )
+  const selectedUser =
+    pickedManager?.id === draft.managerUserId ? pickedManager : undefined
   const managerLabel = selectedUser
     ? formatUser(selectedUser)
     : existing?.manager && existing.managerUserId === draft.managerUserId
       ? `${existing.manager.name} (${existing.manager.code})`
       : ''
-  const managerMatches = usersSeeded.items
-    .filter((user) => {
-      const query = managerQuery.trim().toLowerCase()
-      if (!query) return true
-      return `${user.name} ${user.username} ${user.code} ${user.jobTitle ?? ''}`
-        .toLowerCase()
-        .includes(query)
-    })
-    .slice(0, 20)
+  const managerMatches = managerSearch.data?.records ?? []
   const save = useMutation({
     mutationFn: () =>
       departmentsApi.save(
@@ -1692,7 +1649,6 @@ function DepartmentForm({
                 <Label className='font-label-sm'>
                   {t('departments.managerLabel')}
                 </Label>
-                {usersSeeded.seeded ? <DemoMark /> : null}
               </div>
               <div className='relative'>
                 <MaterialIcon
@@ -1719,16 +1675,17 @@ function DepartmentForm({
                     type='button'
                     className='absolute top-1/2 right-2 -translate-y-1/2 text-muted-foreground'
                     aria-label={t('departments.clearManager')}
-                    onClick={() =>
+                    onClick={() => {
                       setDraft({ ...draft, managerUserId: undefined })
-                    }
+                      setPickedManager(undefined)
+                    }}
                   >
                     <MaterialIcon name='close' size={16} />
                   </button>
                 ) : null}
                 {managerOpen ? (
                   <div className='absolute z-20 mt-1 max-h-40 w-full overflow-y-auto rounded-lg border border-border bg-popover text-popover-foreground shadow-md'>
-                    {users.isPending && !usersSeeded.seeded ? (
+                    {managerSearch.isPending ? (
                       <p className='px-3 py-2 font-body-sm text-muted-foreground'>
                         {t('common.loading')}
                       </p>
@@ -1745,6 +1702,7 @@ function DepartmentForm({
                           onMouseDown={(event) => event.preventDefault()}
                           onClick={() => {
                             setDraft({ ...draft, managerUserId: user.id })
+                            setPickedManager(user)
                             setManagerOpen(false)
                             setManagerQuery('')
                           }}
@@ -1898,15 +1856,26 @@ function DepartmentCascadeDialog({
 }) {
   const { t } = useTranslation()
   useDialogDismiss(onClose)
-  const users = useQuery({ queryKey: ['users'], queryFn: usersApi.list })
-  const usersSeeded = withSeed(users.data, SEED_USERS, {
-    error: users.error,
-    pending: users.isPending,
-  })
   const [mode, setMode] = useState(initialMode)
   const [typed, setTyped] = useState('')
   const [targetId, setTargetId] = useState('')
   const [approverId, setApproverId] = useState('')
+  const [approverOpen, setApproverOpen] = useState(false)
+  const [approverQuery, setApproverQuery] = useState('')
+  const [pickedApprover, setPickedApprover] = useState<User | undefined>()
+  const deferredApproverQuery = useDeferredValue(approverQuery.trim())
+  const approverSearch = useQuery({
+    queryKey: ['users', 'department-approver-search', deferredApproverQuery],
+    queryFn: () =>
+      usersApi.page({
+        current: 1,
+        size: 20,
+        keyword: deferredApproverQuery || undefined,
+        status: 1,
+      }),
+    enabled: approverOpen,
+    staleTime: 30_000,
+  })
   const blocked = useMemo(
     () => descendantIds(department.id, items),
     [department.id, items]
@@ -1930,7 +1899,10 @@ function DepartmentCascadeDialog({
   const canConfirm =
     !pending && (mode === 'disable' || (!deleteBlocked && nameMatches))
   const target = targets.find((item) => item.id === targetId)
-  const approver = usersSeeded.items.find((user) => user.id === approverId)
+  const approver =
+    pickedApprover?.id === approverId ? pickedApprover : undefined
+  const approverLabel = approver ? formatUser(approver) : ''
+  const approverMatches = approverSearch.data?.records ?? []
   const managerName = department.manager
     ? `${department.manager.name} (${department.manager.code})`
     : ''
@@ -2267,36 +2239,74 @@ function DepartmentCascadeDialog({
                   <span>{t('departments.approver')}</span>
                   <RequiredMark />
                 </Label>
-                <Select
-                  value={approverId || '__unset__'}
-                  onValueChange={(value) =>
-                    setApproverId(value === '__unset__' ? '' : value)
-                  }
-                >
-                  <SelectTrigger className='h-9 w-full border-input bg-transparent shadow-none'>
-                    <SelectValue
-                      placeholder={t('departments.approverPlaceholder')}
-                    />
-                  </SelectTrigger>
-                  <SelectContent position='popper'>
-                    <SelectGroup>
-                      <SelectItem value='__unset__'>
-                        {usersSeeded.items.length
-                          ? t('departments.approverPlaceholder')
-                          : t('departments.approverNone')}
-                      </SelectItem>
-                      {usersSeeded.items.map((user) => (
-                        <SelectItem key={user.id} value={user.id}>
-                          <UserIdentity
-                            size='sm'
-                            user={toUserIdentity(user)}
-                            emptyMeta={t('common.dash')}
-                          />
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
+                <div className='relative'>
+                  <MaterialIcon
+                    name='search'
+                    size={18}
+                    className='pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted-foreground'
+                  />
+                  <Input
+                    value={approverOpen ? approverQuery : approverLabel}
+                    placeholder={t('departments.approverPlaceholder')}
+                    className='h-9 border-input bg-transparent pr-8 pl-8 shadow-none'
+                    onFocus={() => {
+                      setApproverOpen(true)
+                      setApproverQuery('')
+                    }}
+                    onBlur={() => setApproverOpen(false)}
+                    onChange={(event) => {
+                      setApproverQuery(event.target.value)
+                      setApproverOpen(true)
+                    }}
+                  />
+                  {approverId && !approverOpen ? (
+                    <button
+                      type='button'
+                      className='absolute top-1/2 right-2 -translate-y-1/2 text-muted-foreground'
+                      aria-label={t('departments.clearManager')}
+                      onClick={() => {
+                        setApproverId('')
+                        setPickedApprover(undefined)
+                      }}
+                    >
+                      <MaterialIcon name='close' size={16} />
+                    </button>
+                  ) : null}
+                  {approverOpen ? (
+                    <div className='absolute z-20 mt-1 max-h-40 w-full overflow-y-auto rounded-lg border border-border bg-popover text-popover-foreground shadow-md'>
+                      {approverSearch.isPending ? (
+                        <p className='px-3 py-2 font-body-sm text-muted-foreground'>
+                          {t('common.loading')}
+                        </p>
+                      ) : approverMatches.length === 0 ? (
+                        <p className='px-3 py-2 font-body-sm text-muted-foreground'>
+                          {t('departments.approverNone')}
+                        </p>
+                      ) : (
+                        approverMatches.map((user) => (
+                          <button
+                            key={user.id}
+                            type='button'
+                            className='flex w-full px-3 py-2 text-left hover:bg-muted'
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={() => {
+                              setApproverId(user.id)
+                              setPickedApprover(user)
+                              setApproverOpen(false)
+                              setApproverQuery('')
+                            }}
+                          >
+                            <UserIdentity
+                              size='sm'
+                              user={toUserIdentity(user)}
+                              emptyMeta={t('common.dash')}
+                            />
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  ) : null}
+                </div>
               </div>
             </div>
             <p className='font-label-sm text-muted-foreground'>

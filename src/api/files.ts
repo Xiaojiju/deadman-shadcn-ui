@@ -19,6 +19,8 @@ export type FileMetadata = {
   accessUrl?: string | null
   bizType?: string | null
   uploaderUserId?: string | null
+  /** 上传人展示名（服务端拼接） */
+  uploaderNickname?: string | null
   accessLevel?: string | null
   watermarkEnabled?: boolean
   lockCopy?: boolean

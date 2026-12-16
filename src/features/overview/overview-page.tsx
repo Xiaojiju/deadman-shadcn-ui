@@ -2,19 +2,11 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { tasksApi } from '@/api/process'
-import { departmentsApi, profileApi, rolesApi, usersApi } from '@/api/system'
-import {
-  SEED_DEPARTMENTS,
-  SEED_OVERVIEW_AUDITS,
-  SEED_OVERVIEW_TODOS,
-  SEED_ROLES,
-  SEED_USERS,
-} from '@/lib/demo-seed'
-import { withSeed } from '@/lib/seeded-list'
+import { overviewApi, profileApi } from '@/api/system'
+import { SEED_OVERVIEW_AUDITS, SEED_OVERVIEW_TODOS } from '@/lib/demo-seed'
 import { cn, formatDateTime } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { DemoMark } from '@/components/business/demo-mark'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { RefreshButton } from '@/components/business/refresh-button'
@@ -84,56 +76,31 @@ export function OverviewPage() {
   const { t } = useTranslation()
   const { open: openAudit } = useAuditDrawer()
   const profile = useQuery({ queryKey: ['profile'], queryFn: profileApi.get })
-  const users = useQuery({ queryKey: ['users'], queryFn: usersApi.list })
-  const departments = useQuery({
-    queryKey: ['departments'],
-    queryFn: departmentsApi.list,
+  const stats = useQuery({
+    queryKey: ['overview', 'stats'],
+    queryFn: overviewApi.stats,
   })
-  const roles = useQuery({ queryKey: ['roles'], queryFn: rolesApi.list })
-  const processPending = useQuery({
-    queryKey: ['process-tasks', 'PENDING', 'overview'],
-    queryFn: () => tasksApi.mine({ status: 'PENDING', current: 1, size: 1 }),
-  })
-
-  const usersSeeded = withSeed(users.data, SEED_USERS, {
-    error: users.error,
-    pending: users.isPending,
-  })
-  const deptsSeeded = withSeed(departments.data, SEED_DEPARTMENTS, {
-    error: departments.error,
-    pending: departments.isPending,
-  })
-  const rolesSeeded = withSeed(roles.data, SEED_ROLES, {
-    error: roles.error,
-    pending: roles.isPending,
+  const processStats = useQuery({
+    queryKey: ['process-tasks', 'stats', 'overview'],
+    queryFn: tasksApi.mineStats,
+    retry: false,
   })
 
   const name = profile.data?.nickname || profile.data?.username || t('brand')
-  const userCount = usersSeeded.items.length
-  const active = usersSeeded.items.filter((user) => user.enabled).length
-  const disabled = usersSeeded.items.filter((user) => !user.enabled).length
-  const deptCount = deptsSeeded.items.length
-  const roleCount = rolesSeeded.items.length
-  const builtin = rolesSeeded.items.filter((role) => role.systemBuiltin).length
-  const custom = rolesSeeded.items.filter((role) => !role.systemBuiltin).length
-  const processTodoCount = Number(processPending.data?.total ?? 0)
-  const processUrgentCount = 0
+  const userCount = Number(stats.data?.userTotal ?? 0)
+  const active = Number(stats.data?.userActive ?? 0)
+  const disabled = Number(stats.data?.userDisabled ?? 0)
+  const deptCount = Number(stats.data?.deptTotal ?? 0)
+  const roleCount = Number(stats.data?.roleTotal ?? 0)
+  const builtin = Number(stats.data?.roleBuiltin ?? 0)
+  const custom = Number(stats.data?.roleCustom ?? 0)
+  const processTodoCount = Number(processStats.data?.pendingCount ?? 0)
+  const processUrgentCount = Number(processStats.data?.urgentCount ?? 0)
   const todos = SEED_OVERVIEW_TODOS
   const audits = SEED_OVERVIEW_AUDITS
-  const anySeeded =
-    usersSeeded.seeded || deptsSeeded.seeded || rolesSeeded.seeded
 
   return (
     <div className='space-y-space-lg'>
-      {anySeeded ? (
-        <div className='flex flex-wrap items-center gap-2 font-body-sm text-foreground-muted-light'>
-          <DemoMark />
-          <span>
-            统计区在接口无数据时已注入演示种子，便于对照设计稿查看版式。
-          </span>
-        </div>
-      ) : null}
-
       <section className='rounded-xl border border-border-light/60 bg-surface-container-lowest p-space-lg shadow-sm'>
         <div className='flex flex-wrap items-start justify-between gap-space-md'>
           <div className='space-y-space-xs'>
@@ -166,13 +133,15 @@ export function OverviewPage() {
           <div className='flex flex-wrap items-center gap-2'>
             <RefreshButton
               spinning={
-                users.isFetching || departments.isFetching || roles.isFetching
+                stats.isFetching ||
+                processStats.isFetching ||
+                profile.isFetching
               }
               label={t('common.refresh')}
               onClick={() => {
-                void users.refetch()
-                void departments.refetch()
-                void roles.refetch()
+                void stats.refetch()
+                void processStats.refetch()
+                void profile.refetch()
               }}
             />
             <div className='relative'>

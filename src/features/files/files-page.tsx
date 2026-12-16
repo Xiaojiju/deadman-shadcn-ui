@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useAuthority } from '@/api/authority'
 import { filesApi, type FileDirectory, type FileMetadata } from '@/api/files'
-import { departmentsApi, rolesApi, usersApi } from '@/api/system'
+import { departmentsApi, rolesApi } from '@/api/system'
 import { type DemoFile } from '@/lib/demo-seed'
 import { cn, formatDateTime } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -165,23 +165,17 @@ function shortFileCode(code?: string | null) {
   return `${clean.slice(0, 6)}...${clean.slice(-4)}`
 }
 
-/** 上传人展示名：优先通讯录昵称，否则 UID。 */
-function uploaderLabel(
-  uploaderUserId?: string | number | null,
-  nameById?: Map<string, string>
-) {
-  if (uploaderUserId == null || uploaderUserId === '') return '—'
-  const id = String(uploaderUserId)
-  return nameById?.get(id) || `UID ${id}`
+/** 上传人展示名：优先服务端昵称，否则 UID。 */
+function uploaderLabel(item: FileMetadata) {
+  const nickname = item.uploaderNickname?.trim()
+  if (nickname) return nickname
+  if (item.uploaderUserId == null || item.uploaderUserId === '') return '—'
+  return `UID ${String(item.uploaderUserId)}`
 }
 
-function toFileRow(
-  item: FileMetadata,
-  locale: string,
-  nameById?: Map<string, string>
-): FileRow {
+function toFileRow(item: FileMetadata, locale: string): FileRow {
   const policy = policyFromMeta(item)
-  const creator = uploaderLabel(item.uploaderUserId, nameById)
+  const creator = uploaderLabel(item)
   return {
     id: String(item.id),
     name: item.originalFilename,
@@ -384,22 +378,6 @@ export function FilesPage() {
     staleTime: 30_000,
   })
 
-  /** 解析上传人昵称；无用户列表权限时回退 UID。 */
-  const uploadersQuery = useQuery({
-    queryKey: ['users', 'file-uploader-labels'],
-    queryFn: () => usersApi.list(),
-    staleTime: 60_000,
-    retry: false,
-  })
-  const uploaderNameById = useMemo(() => {
-    const map = new Map<string, string>()
-    for (const user of uploadersQuery.data ?? []) {
-      const label = user.name || user.username || user.code
-      if (label) map.set(String(user.id), label)
-    }
-    return map
-  }, [uploadersQuery.data])
-
   const listQuery = useQuery({
     queryKey: [
       'files',
@@ -427,11 +405,8 @@ export function FilesPage() {
   })
 
   const files = useMemo(
-    () =>
-      (listQuery.data?.records ?? []).map((item) =>
-        toFileRow(item, locale, uploaderNameById)
-      ),
-    [listQuery.data?.records, locale, uploaderNameById]
+    () => (listQuery.data?.records ?? []).map((item) => toFileRow(item, locale)),
+    [listQuery.data?.records, locale]
   )
   const totalRecords = Number(listQuery.data?.total ?? files.length)
   const totalAll = Number(totalAllQuery.data?.total ?? totalRecords)

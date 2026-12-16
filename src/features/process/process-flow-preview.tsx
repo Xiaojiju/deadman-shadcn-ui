@@ -251,6 +251,7 @@ export function ProcessFlowPreview({
                 applicantCode={applicantCode}
                 users={users}
                 roles={roles}
+                departments={departments}
               />
             </div>
           </div>
@@ -260,6 +261,28 @@ export function ProcessFlowPreview({
   )
 }
 
+/** 优先用用户列表，其次用部门主管 OrgRef，拼出展示身份。 */
+function resolveIdentity(
+  ref: string,
+  users: User[],
+  departments: Department[]
+): UserIdentityData {
+  const user = findUser(users, ref)
+  if (user) return toUserIdentity(user)
+  const manager = departments.find(
+    (dept) =>
+      String(dept.managerUserId ?? '') === ref ||
+      String(dept.manager?.id ?? '') === ref
+  )?.manager
+  if (manager) {
+    return {
+      name: manager.name,
+      code: manager.code || ref,
+    }
+  }
+  return { name: ref, code: ref }
+}
+
 /** 节点下方：发起人 / 审批人 / 角色 / 主管文案。 */
 function NodeAssigneeMeta({
   item,
@@ -267,12 +290,14 @@ function NodeAssigneeMeta({
   applicantCode,
   users,
   roles,
+  departments,
 }: {
   item: Extract<FlowPreviewItem, { kind: 'node' }>
   applicant?: UserIdentityData
   applicantCode?: string
   users: User[]
   roles: Role[]
+  departments: Department[]
 }) {
   const { t } = useTranslation()
 
@@ -334,17 +359,13 @@ function NodeAssigneeMeta({
           {t('copy.assignee.manager')}
         </p>
         {resolvedIds.map((ref) => {
-          const user = findUser(users, ref)
+          const identity = resolveIdentity(ref, users, departments)
           return (
             <UserIdentity
               key={ref}
               size='sm'
-              user={
-                user
-                  ? toUserIdentity(user)
-                  : ({ name: ref, code: ref } satisfies UserIdentityData)
-              }
-              showDepartment={Boolean(user?.department)}
+              user={identity}
+              showDepartment={Boolean(identity.department)}
               showPosition={false}
               className='rounded-md border border-border-light/50 bg-surface-container-lowest/70 px-1.5 py-1'
             />
@@ -377,15 +398,10 @@ function NodeAssigneeMeta({
 
   if (resolvedIds.length > 0 || assigneeRef) {
     const refs = resolvedIds.length > 0 ? resolvedIds : parseAssigneeIds(assigneeRef)
-    const resolved = refs.map((ref) => {
-      const user = findUser(users, ref)
-      return user
-        ? { key: ref, user: toUserIdentity(user) }
-        : {
-            key: ref,
-            user: { name: ref, code: ref } satisfies UserIdentityData,
-          }
-    })
+    const resolved = refs.map((ref) => ({
+      key: ref,
+      user: resolveIdentity(ref, users, departments),
+    }))
     if (resolved.length > 0) {
       return (
         <div className='mt-1.5 flex flex-col gap-1.5'>

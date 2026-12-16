@@ -33,7 +33,7 @@ export function AppShell() {
     select: (state) => state.location.pathname,
   })
   const { appearance, setMode, setLocale, prefs } = useAppearance()
-  const { canOpen } = useAuthority()
+  const { canOpen, isPending, isReady, error, refetch } = useAuthority()
   const session = readSession()
   const profile = useQuery({
     queryKey: [
@@ -82,18 +82,23 @@ export function AppShell() {
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-color-scheme: dark)').matches)
 
-  const groups = useMemo(
-    () =>
-      navGroups
-        .map((group) => ({
-          ...group,
-          items: group.items.filter(
-            (item) => !item.permissionRoute || canOpen(item.permissionRoute)
-          ),
-        }))
-        .filter((group) => group.items.length > 0),
-    [canOpen]
-  )
+  const groups = useMemo(() => {
+    // 加载中暂不按空权限过滤，避免切账号瞬间侧栏被滤空；失败则不展示业务菜单
+    if (isPending) {
+      return navGroups
+    }
+    if (!isReady || error) {
+      return []
+    }
+    return navGroups
+      .map((group) => ({
+        ...group,
+        items: group.items.filter(
+          (item) => !item.permissionRoute || canOpen(item.permissionRoute)
+        ),
+      }))
+      .filter((group) => group.items.length > 0)
+  }, [canOpen, error, isPending, isReady])
 
   const crumbs = crumbsFor(pathname).map((item) => ({
     label: t(item.labelKey),
@@ -142,7 +147,31 @@ export function AppShell() {
           />
         </button>
       </div>
-      <nav className='flex-1 space-y-space-md overflow-y-auto px-space-sm py-space-sm'>
+      <nav
+        className={cn(
+          'flex-1 space-y-space-md overflow-y-auto px-space-sm py-space-sm',
+          isPending && 'opacity-60'
+        )}
+      >
+        {error && !isPending ? (
+          <div className='space-y-2 rounded-lg border border-status-destructive/30 bg-status-destructive/5 px-space-sm py-space-sm'>
+            {!collapsed ? (
+              <p className='font-body-sm text-status-destructive'>
+                {t('nav.authorityError', {
+                  defaultValue: '权限加载失败，菜单暂不可用',
+                })}
+              </p>
+            ) : null}
+            <button
+              type='button'
+              className='inline-flex items-center gap-1 font-label-sm text-secondary hover:underline'
+              onClick={() => void refetch()}
+            >
+              <MaterialIcon name='refresh' size={16} />
+              {!collapsed ? t('common.retry', { defaultValue: '重试' }) : null}
+            </button>
+          </div>
+        ) : null}
         {groups.map((group) => (
           <div key={group.id}>
             {!collapsed ? (
@@ -165,7 +194,8 @@ export function AppShell() {
                       'flex items-center gap-space-sm rounded-lg border-l-4 px-space-sm py-space-xs font-body-md-medium transition-colors',
                       active
                         ? 'border-secondary bg-secondary-fixed text-on-secondary-fixed'
-                        : 'border-transparent text-on-surface-variant hover:bg-surface-container-low'
+                        : 'border-transparent text-on-surface-variant hover:bg-surface-container-low',
+                      isPending && 'pointer-events-none'
                     )}
                     title={collapsed ? t(item.labelKey) : undefined}
                   >

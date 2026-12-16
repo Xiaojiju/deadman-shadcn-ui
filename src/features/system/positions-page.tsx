@@ -87,10 +87,6 @@ export function PositionsPage() {
   const { t } = useTranslation()
   const { canOpen, isPending: authPending } = useAuthority()
   const queryClient = useQueryClient()
-  const query = useQuery({
-    queryKey: ['positions'],
-    queryFn: positionsApi.list,
-  })
   const departments = useQuery({
     queryKey: ['departments'],
     queryFn: departmentsApi.list,
@@ -112,48 +108,50 @@ export function PositionsPage() {
   const [pageSize, setPageSize] = useState(10)
   const [compact, setCompact] = useState(false)
   const [hiddenColumns, setHiddenColumns] = useState<TableColumn[]>([])
-  const positionsSeeded = withSeed(query.data, SEED_POSITIONS, {
-    error: query.error,
-    pending: query.isPending,
+  const query = useQuery({
+    queryKey: [
+      'positions',
+      'page',
+      page,
+      pageSize,
+      appliedKeyword,
+      appliedDepartmentId,
+      appliedStatus,
+      scope,
+    ],
+    queryFn: () =>
+      positionsApi.page({
+        current: page,
+        size: pageSize,
+        keyword: appliedKeyword || undefined,
+        scope: scope === 'all' ? undefined : scope,
+        departmentId:
+          appliedDepartmentId && appliedDepartmentId !== '__global__'
+            ? appliedDepartmentId
+            : undefined,
+        globalOnly: appliedDepartmentId === '__global__' ? true : undefined,
+        status:
+          appliedStatus === 'enabled'
+            ? 1
+            : appliedStatus === 'disabled'
+              ? 0
+              : undefined,
+      }),
   })
   const departmentsSeeded = withSeed(departments.data, SEED_DEPARTMENTS, {
     error: departments.error,
     pending: departments.isPending,
   })
-  const items = positionsSeeded.items
-  const visible = items.filter((item) => {
-    if (scope === 'global' && item.scope !== 'global') return false
-    if (scope === 'department' && item.scope === 'global') return false
-    if (appliedDepartmentId === '__global__' && item.scope !== 'global') {
-      return false
-    }
-    if (
-      appliedDepartmentId &&
-      appliedDepartmentId !== '__global__' &&
-      item.departmentId !== appliedDepartmentId
-    ) {
-      return false
-    }
-    if (appliedStatus === 'enabled' && !item.enabled) return false
-    if (appliedStatus === 'disabled' && item.enabled) return false
-    if (appliedKeyword) {
-      const haystack = `${item.name} ${item.code}`.toLowerCase()
-      if (!haystack.includes(appliedKeyword.toLowerCase())) return false
-    }
-    return true
+  const positionsSeeded = withSeed(query.data?.records, SEED_POSITIONS, {
+    error: query.error,
+    pending: query.isPending,
   })
-  const globalCount = items.filter((item) => item.scope === 'global').length
-  const departmentCount = items.length - globalCount
-  const memberTotal = items.reduce((sum, item) => sum + (item.members ?? 0), 0)
-  const centerCount = new Set(
-    items
-      .filter((item) => item.scope !== 'global')
-      .map((item) => item.departmentId || item.department)
-      .filter(Boolean)
-  ).size
-  const pageCount = Math.max(1, Math.ceil(visible.length / pageSize) || 1)
+  const pageRows = positionsSeeded.items
+  const total = positionsSeeded.seeded
+    ? pageRows.length
+    : Number(query.data?.total ?? 0)
+  const pageCount = Math.max(1, Math.ceil(total / pageSize) || 1)
   const safePage = Math.min(page, pageCount)
-  const pageRows = visible.slice((safePage - 1) * pageSize, safePage * pageSize)
   const pageIds = pageRows.map((item) => item.id)
   const allPageSelected =
     pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id))
@@ -162,6 +160,16 @@ export function PositionsPage() {
     (column) => !hiddenColumns.includes(column)
   )
   const departmentChoices = departmentOptions(departmentsSeeded.items)
+  // 顶部卡片统计：当前筛选结果规模（服务端 total），成员数仅当前页合计
+  const globalCount = pageRows.filter((item) => item.scope === 'global').length
+  const departmentCount = pageRows.length - globalCount
+  const memberTotal = pageRows.reduce((sum, item) => sum + (item.members ?? 0), 0)
+  const centerCount = new Set(
+    pageRows
+      .filter((item) => item.scope !== 'global')
+      .map((item) => item.departmentId || item.department)
+      .filter(Boolean)
+  ).size
 
   function runQuery() {
     setAppliedKeyword(keyword.trim())
@@ -335,7 +343,7 @@ export function PositionsPage() {
       <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4'>
         <MetricCard
           label={t('positions.total')}
-          value={pendingStats ? '—' : items.length}
+          value={pendingStats ? '—' : total}
           unit={t('positions.totalUnit')}
           icon='badge'
           iconClass='bg-secondary-fixed/50 text-secondary'
@@ -377,11 +385,11 @@ export function PositionsPage() {
           <div className='inline-flex flex-wrap gap-1 rounded-lg bg-surface-container-low p-1'>
             {(
               [
-                ['all', t('positions.filterAll'), items.length],
-                ['global', t('positions.filterGlobal'), globalCount],
-                ['department', t('positions.filterDept'), departmentCount],
+                ['all', t('positions.filterAll')],
+                ['global', t('positions.filterGlobal')],
+                ['department', t('positions.filterDept')],
               ] as const
-            ).map(([id, label, count]) => (
+            ).map(([id, label]) => (
               <button
                 key={id}
                 type='button'
@@ -398,7 +406,7 @@ export function PositionsPage() {
               >
                 {label}
                 <span className='ml-1 rounded-full bg-surface-container px-1.5 font-label-sm font-normal text-foreground-muted-light'>
-                  {count}
+                  {scope === id ? total : '·'}
                 </span>
               </button>
             ))}
@@ -452,96 +460,79 @@ export function PositionsPage() {
             </Button>
           </div>
         </div>
-        <div className='flex flex-wrap items-end gap-2'>
-          <div className='flex w-50 shrink-0 flex-col gap-1.5'>
-            <Label className='font-label-sm text-foreground-muted-light'>
-              {t('positions.searchLabel')}
-            </Label>
-            <div className='relative'>
-              <MaterialIcon
-                name='search'
-                size={18}
-                className='pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-foreground-muted-light'
-              />
-              <Input
-                className={cn(FIELD, 'w-full pl-9')}
-                value={keyword}
-                placeholder={t('positions.searchPlaceholder')}
-                onChange={(event) => setKeyword(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') runQuery()
-                }}
-              />
-            </div>
+        <div className='flex flex-wrap items-center gap-2'>
+          <div className='relative w-50 shrink-0'>
+            <MaterialIcon
+              name='search'
+              size={16}
+              className='pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted-foreground'
+            />
+            <Input
+              className='h-9 w-full pl-8'
+              value={keyword}
+              placeholder={t('positions.searchPlaceholder')}
+              onChange={(event) => setKeyword(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') runQuery()
+              }}
+            />
           </div>
-          <div className='flex w-50 shrink-0 flex-col gap-1.5'>
-            <Label className='font-label-sm text-foreground-muted-light'>
-              {t('positions.filterDeptLabel')}
-            </Label>
-            <Select
-              value={departmentId || '__all__'}
-              onValueChange={(value) =>
-                setDepartmentId(!value || value === '__all__' ? '' : value)
-              }
-            >
-              <SelectTrigger className={cn(FIELD, 'w-full')}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectItem value='__all__'>
-                    {t('positions.deptAll')}
+          <Select
+            value={departmentId || '__all__'}
+            onValueChange={(value) =>
+              setDepartmentId(!value || value === '__all__' ? '' : value)
+            }
+          >
+            <SelectTrigger className='h-9 w-50 min-w-0 overflow-hidden'>
+              <SelectValue placeholder={t('positions.filterDeptLabel')} />
+            </SelectTrigger>
+            <SelectContent position='popper'>
+              <SelectGroup>
+                <SelectItem value='__all__'>
+                  {t('positions.deptAll')}
+                </SelectItem>
+                <SelectItem value='__global__'>
+                  {t('positions.deptGlobal')}
+                </SelectItem>
+                {departmentChoices.map((item) => (
+                  <SelectItem key={item.id} value={item.id}>
+                    {item.label}
                   </SelectItem>
-                  <SelectItem value='__global__'>
-                    {t('positions.deptGlobal')}
-                  </SelectItem>
-                  {departmentChoices.map((item) => (
-                    <SelectItem key={item.id} value={item.id}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className='flex w-50 shrink-0 flex-col gap-1.5'>
-            <Label className='font-label-sm text-foreground-muted-light'>
-              {t('positions.statusLabel')}
-            </Label>
-            <Select
-              value={status}
-              onValueChange={(value) => setStatus(value as StatusFilter)}
-            >
-              <SelectTrigger className={cn(FIELD, 'w-full')}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectItem value='all'>
-                    {t('positions.statusAll')}
-                  </SelectItem>
-                  <SelectItem value='enabled'>
-                    {t('positions.statusEnabled')}
-                  </SelectItem>
-                  <SelectItem value='disabled'>
-                    {t('positions.statusDisabled')}
-                  </SelectItem>
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className='flex items-end gap-2'>
-            <Button
-              className='h-9'
-              leftIcon={<MaterialIcon name='filter_alt' size={16} />}
-              onClick={runQuery}
-            >
-              {t('positions.query')}
-            </Button>
-            <Button variant='outline' className='h-9' onClick={resetFilters}>
-              {t('positions.reset')}
-            </Button>
-          </div>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          <Select
+            value={status}
+            onValueChange={(value) => setStatus(value as StatusFilter)}
+          >
+            <SelectTrigger className='h-9 w-50 min-w-0 overflow-hidden'>
+              <SelectValue placeholder={t('positions.statusLabel')} />
+            </SelectTrigger>
+            <SelectContent position='popper'>
+              <SelectGroup>
+                <SelectItem value='all'>{t('positions.statusAll')}</SelectItem>
+                <SelectItem value='enabled'>
+                  {t('positions.statusEnabled')}
+                </SelectItem>
+                <SelectItem value='disabled'>
+                  {t('positions.statusDisabled')}
+                </SelectItem>
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          <Button type='button' className='h-9' onClick={runQuery}>
+            <MaterialIcon name='filter_alt' size={16} />
+            {t('positions.query')}
+          </Button>
+          <Button
+            type='button'
+            variant='outline'
+            className='h-9'
+            onClick={resetFilters}
+          >
+            {t('positions.reset')}
+          </Button>
         </div>
       </div>
 
@@ -866,7 +857,7 @@ export function PositionsPage() {
           <AppPagination
             page={safePage}
             pageSize={pageSize}
-            total={visible.length}
+            total={total}
             pageSizeOptions={[10, 20, 50]}
             onPageChange={setPage}
             onPageSizeChange={(size) => {
@@ -945,7 +936,7 @@ export function PositionsPage() {
         <PositionDeleteDialog
           key={removing.id}
           position={removing}
-          peers={items.filter((item) => item.id !== removing.id)}
+          peers={pageRows.filter((item) => item.id !== removing.id)}
           placement={
             removing.scope === 'global'
               ? t('positions.disposePlaceGlobal')
