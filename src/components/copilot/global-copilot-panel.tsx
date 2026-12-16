@@ -364,18 +364,20 @@ export function GlobalCopilotPanel({
       aria-hidden={!open}
       aria-label='全能业务助手'
       className={cn(
-        'fixed top-0 right-0 z-40 flex h-dvh w-[420px] max-w-[100vw] flex-col border-l border-border bg-surface-container-lowest shadow-[-12px_0_32px_rgba(15,23,42,0.08)] transition-transform duration-300 ease-out',
+        'fixed top-0 right-0 z-40 flex h-dvh w-105 max-w-[100vw] flex-col border-l border-border bg-surface-container-lowest shadow-[-12px_0_32px_rgba(15,23,42,0.08)] transition-transform duration-300 ease-out',
         open ? 'translate-x-0' : 'pointer-events-none translate-x-full'
       )}
     >
-      <header className='flex shrink-0 items-center justify-between gap-3 border-b border-border bg-gradient-to-r from-secondary-fixed/80 via-surface-container-low/70 to-surface-container-lowest px-4 py-3.5'>
+      <header className='g-linear-to-r flex shrink-0 items-center justify-between gap-3 border-b border-border from-secondary-fixed/80 via-surface-container-low/70 to-surface-container-lowest px-4 py-3.5'>
         <div className='flex min-w-0 items-center gap-2.5'>
           <span className='flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-secondary-foreground shadow-sm'>
             <MaterialIcon name='smart_toy' size={18} />
           </span>
           <div className='min-w-0'>
             <div className='flex items-center gap-1.5'>
-              <h2 className='font-body-md-medium text-on-surface'>全能业务助手</h2>
+              <h2 className='font-body-md-medium text-on-surface'>
+                全能业务助手
+              </h2>
               <span className='rounded bg-secondary-fixed px-1.5 py-0.5 font-label-sm text-on-secondary-fixed'>
                 Copilot
               </span>
@@ -433,7 +435,11 @@ export function GlobalCopilotPanel({
 
           <div className='flex flex-col gap-2 pl-9'>
             <p className='flex items-center gap-1 font-label-sm text-muted-foreground'>
-              <MaterialIcon name='bolt' size={14} className='text-status-warning' />
+              <MaterialIcon
+                name='bolt'
+                size={14}
+                className='text-status-warning'
+              />
               本页面用户常问问题：
             </p>
             {FAQS.map((item) => (
@@ -488,9 +494,7 @@ export function GlobalCopilotPanel({
                   <button
                     type='button'
                     className='inline-flex shrink-0 items-center gap-1 rounded bg-status-warning px-2 py-1 font-label-sm text-white'
-                    onClick={() =>
-                      setHint('名单为演示数据，未查询用户接口。')
-                    }
+                    onClick={() => setHint('名单为演示数据，未查询用户接口。')}
                   >
                     查看该部14人名单
                     <MaterialIcon name='open_in_new' size={12} />
@@ -739,10 +743,12 @@ function NavThread() {
           </Link>
         </div>
         <div className='flex items-start gap-1.5 rounded-xl border border-secondary/20 bg-secondary-fixed/50 p-2.5 font-label-sm text-on-secondary-fixed'>
-          <MaterialIcon name='info' size={16} className='mt-0.5 text-secondary' />
-          <span>
-            也可以在后台预填授权。当前为本地演示，不会调出真实弹窗。
-          </span>
+          <MaterialIcon
+            name='info'
+            size={16}
+            className='mt-0.5 text-secondary'
+          />
+          <span>也可以在后台预填授权。当前为本地演示，不会调出真实弹窗。</span>
         </div>
       </AssistantBlock>
     </div>
@@ -755,7 +761,9 @@ function AssistantBlock({ children }: { children: ReactNode }) {
       <span className='mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-secondary-foreground'>
         <MaterialIcon name='robot_2' size={14} />
       </span>
-      <div className='flex min-w-0 max-w-[92%] flex-1 flex-col gap-2'>{children}</div>
+      <div className='flex max-w-[92%] min-w-0 flex-1 flex-col gap-2'>
+        {children}
+      </div>
     </div>
   )
 }

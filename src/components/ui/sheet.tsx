@@ -30,7 +30,7 @@ export function Sheet({
       />
       <aside
         className={cn(
-          'absolute inset-y-0 right-0 flex w-full max-w-[420px] flex-col border-l border-border bg-card shadow-lg',
+          'absolute inset-y-0 right-0 flex w-full max-w-105 flex-col border-l border-border bg-card shadow-lg',
           className
         )}
       >
