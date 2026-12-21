@@ -10,11 +10,12 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
+import { BlockSkeleton } from '@/components/business/block-skeleton'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MarkdownBody } from '@/components/business/markdown-body'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
-import { Forbidden, PageStatus } from '@/components/business/page-state'
+import { Forbidden } from '@/components/business/page-state'
 import { RefreshButton } from '@/components/business/refresh-button'
 import { SurfaceCard } from '@/components/business/surface-card'
 
@@ -75,8 +76,7 @@ export function DraftsPage() {
 
   const active = items.find((item) => item.id === activeId) ?? items[0]
 
-  if (authPending) return <PageStatus loading />
-  if (!allowed) return <Forbidden />
+  if (!authPending && !allowed) return <Forbidden />
 
   return (
     <div className='flex flex-col gap-space-lg'>
@@ -126,7 +126,7 @@ export function DraftsPage() {
           </div>
           <div className='flex flex-col gap-1.5 p-2'>
             {query.isPending ? (
-              <EmptyPanel dense title={t('common.loading')} />
+              <BlockSkeleton rows={5} className='p-2' />
             ) : items.length === 0 ? (
               <EmptyPanel
                 dense
@@ -172,7 +172,9 @@ export function DraftsPage() {
         </SurfaceCard>
 
         <SurfaceCard className='min-h-105 lg:col-span-8'>
-          {!active ? (
+          {query.isPending && !active ? (
+            <BlockSkeleton rows={8} />
+          ) : !active ? (
             <EmptyPanel
               title={t('messages.draftsEmpty')}
               description={t('messages.draftsEmptyHint')}

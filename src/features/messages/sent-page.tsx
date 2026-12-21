@@ -18,11 +18,12 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { AppPagination } from '@/components/business/app-pagination'
+import { BlockSkeleton } from '@/components/business/block-skeleton'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MarkdownBody } from '@/components/business/markdown-body'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
-import { Forbidden, PageStatus } from '@/components/business/page-state'
+import { Forbidden } from '@/components/business/page-state'
 import { RefreshButton } from '@/components/business/refresh-button'
 import { StatCard } from '@/components/business/stat-card'
 import { SurfaceCard } from '@/components/business/surface-card'
@@ -298,6 +299,7 @@ export function SentPage() {
     filtered.find((item) => item.id === activeId) ?? pageItems[0] ?? filtered[0]
 
   const waiting = query.isPending && stats.isPending && !sentSeeded.seeded
+  const listPending = query.isPending && !sentSeeded.seeded
   const sentCount = stats.data?.sentCount ?? sentSeeded.items.length
   const coverage =
     stats.data?.coverageCount ??
@@ -333,8 +335,7 @@ export function SentPage() {
   const selectClass =
     'h-9 rounded-lg border-input bg-transparent px-3 font-body-sm text-on-surface shadow-none transition-colors'
 
-  if (authPending) return <PageStatus loading />
-  if (!allowed) return <Forbidden />
+  if (!authPending && !allowed) return <Forbidden />
 
   return (
     <div className='flex flex-col gap-space-lg'>
@@ -522,7 +523,11 @@ export function SentPage() {
           </div>
 
           <div className='flex flex-col gap-3'>
-            {pageItems.length === 0 ? (
+            {listPending ? (
+              <SurfaceCard>
+                <BlockSkeleton rows={4} />
+              </SurfaceCard>
+            ) : pageItems.length === 0 ? (
               <SurfaceCard>
                 <EmptyPanel
                   dense
@@ -589,7 +594,11 @@ export function SentPage() {
         </div>
 
         <div className='flex flex-col gap-space-md lg:col-span-8'>
-          {active ? (
+          {listPending && !active ? (
+            <SurfaceCard className='p-space-lg'>
+              <BlockSkeleton rows={8} />
+            </SurfaceCard>
+          ) : active ? (
             <>
               <SurfaceCard className='flex flex-col gap-space-md p-space-lg'>
                 <div className='flex flex-col justify-between gap-space-sm md:flex-row md:items-start'>

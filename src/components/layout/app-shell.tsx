@@ -147,12 +147,7 @@ export function AppShell() {
           />
         </button>
       </div>
-      <nav
-        className={cn(
-          'flex-1 space-y-space-md overflow-y-auto px-space-sm py-space-sm',
-          isPending && 'opacity-60'
-        )}
-      >
+      <nav className='flex-1 space-y-space-md overflow-y-auto px-space-sm py-space-sm'>
         {error && !isPending ? (
           <div className='space-y-2 rounded-lg border border-status-destructive/30 bg-status-destructive/5 px-space-sm py-space-sm'>
             {!collapsed ? (
@@ -194,8 +189,7 @@ export function AppShell() {
                       'flex items-center gap-space-sm rounded-lg border-l-4 px-space-sm py-space-xs font-body-md-medium transition-colors',
                       active
                         ? 'border-secondary bg-secondary-fixed text-on-secondary-fixed'
-                        : 'border-transparent text-on-surface-variant hover:bg-surface-container-low',
-                      isPending && 'pointer-events-none'
+                        : 'border-transparent text-on-surface-variant hover:bg-surface-container-low'
                     )}
                     title={collapsed ? t(item.labelKey) : undefined}
                   >

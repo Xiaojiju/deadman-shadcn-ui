@@ -1,6 +1,7 @@
 import { type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
+import { BlockSkeleton } from '@/components/business/block-skeleton'
 
 export function PageStatus({
   loading,
@@ -17,13 +18,11 @@ export function PageStatus({
 }) {
   const { t } = useTranslation()
   if (loading) {
-    return (
-      <p className='p-6 text-sm text-muted-foreground'>{t('common.loading')}</p>
-    )
+    return <BlockSkeleton />
   }
   if (error) {
     return (
-      <div className='space-y-3 p-6'>
+      <div className='flex flex-col gap-3 p-6'>
         <p className='text-sm text-destructive'>{t('common.error')}</p>
         {onRetry ? (
           <Button variant='outline' size='sm' onClick={onRetry}>

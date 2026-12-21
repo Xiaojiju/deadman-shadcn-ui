@@ -17,10 +17,11 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog } from '@/components/ui/dialog'
 import { Textarea } from '@/components/ui/textarea'
+import { BlockSkeleton } from '@/components/business/block-skeleton'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
-import { Forbidden, PageStatus } from '@/components/business/page-state'
+import { Forbidden } from '@/components/business/page-state'
 import { RefreshButton } from '@/components/business/refresh-button'
 import { SurfaceCard } from '@/components/business/surface-card'
 import { UserAssigneePicker } from '@/features/process/assignee-pickers'
@@ -352,8 +353,25 @@ export function ProcessTasksPage() {
     { id: 'cc', label: '抄送我的', count: ccItems.length },
   ]
 
-  if (authPending) return <PageStatus loading />
-  if (!allowed) return <Forbidden />
+  const listPending =
+    tab === 'todo' || tab === 'urgent'
+      ? pendingQuery.isPending
+      : tab === 'done'
+        ? approvedQuery.isPending ||
+          rejectedQuery.isPending ||
+          transferredQuery.isPending
+        : tab === 'start'
+          ? startedQuery.isPending
+          : tab === 'cc'
+            ? ccQuery.isPending
+            : pendingQuery.isPending ||
+              approvedQuery.isPending ||
+              rejectedQuery.isPending ||
+              transferredQuery.isPending ||
+              startedQuery.isPending ||
+              ccQuery.isPending
+
+  if (!authPending && !allowed) return <Forbidden />
 
   return (
     <div className='space-y-space-lg'>
@@ -514,7 +532,11 @@ export function ProcessTasksPage() {
               队列（当前 {filtered.length} 条）
             </span>
           </div>
-          {filtered.length === 0 ? (
+          {listPending ? (
+            <SurfaceCard>
+              <BlockSkeleton rows={6} />
+            </SurfaceCard>
+          ) : filtered.length === 0 ? (
             <SurfaceCard>
               <EmptyPanel
                 dense
@@ -567,7 +589,11 @@ export function ProcessTasksPage() {
         </div>
 
         <div className='flex flex-col gap-5 lg:col-span-8'>
-          {selected ? (
+          {listPending && !selected ? (
+            <SurfaceCard>
+              <BlockSkeleton rows={8} />
+            </SurfaceCard>
+          ) : selected ? (
             <TaskDetailPanel
               item={selected}
               detail={detailQuery.data}
@@ -819,7 +845,7 @@ function TaskDetailPanel({
       <SurfaceCard className='border border-border-light/70 p-6 shadow-xs'>
         <h3 className='mb-3 font-headline-sm'>审批时间轴</h3>
         {loading ? (
-          <p className='font-body-sm text-foreground-muted-light'>加载中…</p>
+          <BlockSkeleton rows={4} className='p-0' />
         ) : !detail?.timeline?.length ? (
           <p className='font-body-sm text-foreground-muted-light'>
             暂无任务记录

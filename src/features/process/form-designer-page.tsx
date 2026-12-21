@@ -33,9 +33,10 @@ import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { useAuthority } from '@/api/authority'
+import { BlockSkeleton } from '@/components/business/block-skeleton'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
-import { Forbidden, PageStatus } from '@/components/business/page-state'
+import { Forbidden } from '@/components/business/page-state'
 import { SurfaceCard } from '@/components/business/surface-card'
 import {
   emptyFormSchema,
@@ -251,8 +252,7 @@ export function ProcessFormDesignerPage() {
   })
   const detail = detailQuery.data
 
-  if (authPending) return <PageStatus loading />
-  if (!allowed) return <Forbidden />
+  if (!authPending && !allowed) return <Forbidden />
 
   if (!definitionId) {
     return (
@@ -288,9 +288,7 @@ export function ProcessFormDesignerPage() {
         hintTone='pending'
       >
         <SurfaceCard className='border border-border-light p-space-md'>
-          <p className='font-body-sm text-foreground-muted-light'>
-            正在加载流程定义…
-          </p>
+          <BlockSkeleton rows={8} />
         </SurfaceCard>
       </DesignerFrame>
     )

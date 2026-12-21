@@ -80,8 +80,7 @@ export function DictionariesPage() {
     void queryClient.invalidateQueries({ queryKey: ['dict-items'] })
   }
 
-  if (authPending) return <PageStatus loading />
-  if (!allowed) return <Forbidden />
+  if (!authPending && !allowed) return <Forbidden />
 
   return (
     <div className='space-y-space-lg'>

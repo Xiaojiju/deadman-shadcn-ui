@@ -46,10 +46,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { BlockSkeleton } from '@/components/business/block-skeleton'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
-import { Forbidden, PageStatus } from '@/components/business/page-state'
+import { Forbidden } from '@/components/business/page-state'
 import { SurfaceCard } from '@/components/business/surface-card'
 import { UserIdentity } from '@/components/business/user-identity'
 import { toUserIdentity } from '@/components/business/user-identity-data'
@@ -1169,8 +1170,7 @@ export function ProcessModelsPage({
     (item) => item.status === 'DRAFT'
   )
 
-  if (authPending) return <PageStatus loading />
-  if (!allowed) return <Forbidden />
+  if (!authPending && !allowed) return <Forbidden />
 
   return (
     <DndContext
@@ -2711,11 +2711,7 @@ function StartDeptPicker({
   }
 
   if (pending) {
-    return (
-      <p className={cn('font-body-sm text-foreground-muted-light', className)}>
-        部门加载中…
-      </p>
-    )
+    return <BlockSkeleton rows={5} className={className} />
   }
 
   return (
@@ -2805,11 +2801,7 @@ function StartPositionPicker({
   }
 
   if (pending) {
-    return (
-      <p className={cn('font-body-sm text-foreground-muted-light', className)}>
-        岗位加载中…
-      </p>
-    )
+    return <BlockSkeleton rows={5} className={className} />
   }
 
   return (

@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { FlowFormFieldView } from '@/api/process'
 import { cn } from '@/lib/utils'
+import { BlockSkeleton } from '@/components/business/block-skeleton'
 import { MaterialIcon } from '@/components/business/material-icon'
 import type { ProcessFormSchema } from '@/features/process/form-schema'
 import {
@@ -48,9 +49,7 @@ export function FormValuesPanel({
     <div className={cn('space-y-3', className)}>
       <h3 className='font-headline-sm'>{title ?? t('copy.formVal.title')}</h3>
       {loading ? (
-        <p className='font-body-sm text-foreground-muted-light'>
-          {t('copy.formVal.loading')}
-        </p>
+        <BlockSkeleton rows={4} className='p-0' />
       ) : entries.length === 0 ? (
         <p className='font-body-sm text-foreground-muted-light'>
           {t('copy.formVal.empty')}

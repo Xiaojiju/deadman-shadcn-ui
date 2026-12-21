@@ -14,7 +14,7 @@ import { cn } from '@/lib/utils'
  * px-2.5 py-1、rounded、激活态 bg-secondary。
  */
 const paginationItemClass =
-  'inline-flex h-auto min-w-0 items-center justify-center rounded border px-2.5 py-1 font-body-sm transition-colors select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary/30 disabled:pointer-events-none disabled:cursor-not-allowed disabled:border-border-light disabled:text-foreground-muted-light/50 disabled:hover:bg-transparent'
+  'inline-flex h-auto min-w-0 cursor-pointer items-center justify-center rounded border px-2.5 py-1 font-body-sm transition-colors select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary/30 disabled:pointer-events-none disabled:cursor-not-allowed disabled:border-border-light disabled:text-foreground-muted-light/50 disabled:hover:bg-transparent'
 
 export function Pagination({
   className,

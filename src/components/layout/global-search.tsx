@@ -54,7 +54,7 @@ export function GlobalSearchPalette({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { open: openAudit } = useAuditDrawer()
-  const { canOpen } = useAuthority()
+  const { canOpen, isPending } = useAuthority()
   const inputRef = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
@@ -63,7 +63,12 @@ export function GlobalSearchPalette({ onClose }: { onClose: () => void }) {
     const rows: SearchEntry[] = []
     for (const group of navGroups) {
       for (const item of group.items) {
-        if (item.permissionRoute && !canOpen(item.permissionRoute)) continue
+        if (
+          !isPending &&
+          item.permissionRoute &&
+          !canOpen(item.permissionRoute)
+        )
+          continue
         const label = t(item.labelKey)
         const groupLabel = t(group.labelKey)
         rows.push({
@@ -77,7 +82,12 @@ export function GlobalSearchPalette({ onClose }: { onClose: () => void }) {
       }
     }
     for (const item of EXTRA_ITEMS) {
-      if (item.permissionRoute && !canOpen(item.permissionRoute)) continue
+      if (
+        !isPending &&
+        item.permissionRoute &&
+        !canOpen(item.permissionRoute)
+      )
+        continue
       if (rows.some((row) => row.to === item.to)) continue
       const label = t(item.labelKey)
       const groupLabel = t(item.groupKey)
@@ -91,7 +101,12 @@ export function GlobalSearchPalette({ onClose }: { onClose: () => void }) {
       })
     }
     for (const item of settingsNav) {
-      if (item.permissionRoute && !canOpen(item.permissionRoute)) continue
+      if (
+        !isPending &&
+        item.permissionRoute &&
+        !canOpen(item.permissionRoute)
+      )
+        continue
       const label = t(item.labelKey)
       const groupLabel = t('nav.settings')
       rows.push({
@@ -104,7 +119,7 @@ export function GlobalSearchPalette({ onClose }: { onClose: () => void }) {
       })
     }
     return rows
-  }, [canOpen, t])
+  }, [canOpen, isPending, t])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()

@@ -24,7 +24,7 @@ import { DepartmentMultiPicker } from '@/components/business/department-multi-pi
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
-import { Forbidden, PageStatus } from '@/components/business/page-state'
+import { Forbidden } from '@/components/business/page-state'
 import { RefreshButton } from '@/components/business/refresh-button'
 import {
   ScrollTable,
@@ -625,8 +625,7 @@ export function FilesPage() {
     selectedDirectory && !selectedDirectory.systemBuiltin && canDirectoryDelete
   )
 
-  if (authPending) return <PageStatus loading />
-  if (!allowed) return <Forbidden />
+  if (!authPending && !allowed) return <Forbidden />
 
   return (
     <div className='flex flex-col gap-space-lg'>

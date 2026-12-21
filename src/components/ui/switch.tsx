@@ -23,7 +23,7 @@ export function Switch({
       disabled={disabled}
       onClick={() => onCheckedChange(!checked)}
       className={cn(
-        'inline-flex shrink-0 items-center rounded-full p-0.5 transition-colors disabled:opacity-50',
+        'inline-flex shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors disabled:cursor-not-allowed disabled:opacity-50',
         accent ? 'h-6 w-10' : 'h-5 w-9',
         checked
           ? accent

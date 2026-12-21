@@ -19,7 +19,6 @@ export function AuditPage() {
     void navigate({ to: '/overview', replace: true })
   }, [allowed, isPending, navigate, open])
 
-  if (isPending) return <PageStatus loading />
-  if (!allowed) return <Forbidden />
+  if (!isPending && !allowed) return <Forbidden />
   return <PageStatus loading />
 }

@@ -9,9 +9,10 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { AvatarUploader } from '@/components/business/avatar-uploader'
+import { BlockSkeleton } from '@/components/business/block-skeleton'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
-import { Forbidden, PageStatus } from '@/components/business/page-state'
+import { Forbidden } from '@/components/business/page-state'
 import { RefreshButton } from '@/components/business/refresh-button'
 import { useAppearance } from '@/components/providers/appearance-context'
 
@@ -52,8 +53,7 @@ export function AccountPage() {
     onError: () => toast.error(t('common.error')),
   })
 
-  if (authPending) return <PageStatus loading />
-  if (!canOpen('/settings/account')) return <Forbidden />
+  if (!authPending && !canOpen('/settings/account')) return <Forbidden />
 
   const roles = profile.data?.roleCodes ?? []
   const accounts = profile.data?.accounts ?? []
@@ -345,9 +345,7 @@ export function AccountPage() {
           </p>
         </div>
         {profile.isPending ? (
-          <p className='font-body-sm text-muted-foreground'>
-            {t('common.loading')}
-          </p>
+          <BlockSkeleton rows={3} className='p-0' />
         ) : accounts.length === 0 ? (
           <EmptyPanel
             dense

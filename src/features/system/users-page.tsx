@@ -242,8 +242,7 @@ export function UsersPage() {
     setSelectedIds([])
   }
 
-  if (authPending) return <PageStatus loading />
-  if (!canOpen('/system/users')) return <Forbidden />
+  if (!authPending && !canOpen('/system/users')) return <Forbidden />
 
   return (
     <div className='space-y-4'>

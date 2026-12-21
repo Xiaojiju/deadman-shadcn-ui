@@ -10,10 +10,11 @@ import { cn, formatDateTime } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { AppPagination } from '@/components/business/app-pagination'
 import { ConfirmDialog } from '@/components/business/confirm-dialog'
+import { BlockSkeleton } from '@/components/business/block-skeleton'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MarkdownBody } from '@/components/business/markdown-body'
 import { MaterialIcon } from '@/components/business/material-icon'
-import { Forbidden, PageStatus } from '@/components/business/page-state'
+import { Forbidden } from '@/components/business/page-state'
 import { RefreshButton } from '@/components/business/refresh-button'
 import { SurfaceCard } from '@/components/business/surface-card'
 import { UserIdentity } from '@/components/business/user-identity'
@@ -409,8 +410,7 @@ export function InboxPage() {
     mark.mutate({ id: mail.id, read: mail.unread })
   }
 
-  if (authPending) return <PageStatus loading />
-  if (!canOpen('/messages/inbox')) return <Forbidden />
+  if (!authPending && !canOpen('/messages/inbox')) return <Forbidden />
 
   return (
     <div className='w-full space-y-space-md'>
@@ -545,9 +545,7 @@ export function InboxPage() {
           </div>
           <div className='min-h-0 flex-1 overflow-y-auto p-space-sm'>
             {query.isPending ? (
-              <p className='px-2 py-10 text-center font-body-sm text-foreground-muted-light'>
-                {t('common.loading')}
-              </p>
+              <BlockSkeleton rows={6} className='px-2 py-2' />
             ) : pageItems.length === 0 ? (
               <EmptyPanel
                 dense
@@ -677,11 +675,7 @@ export function InboxPage() {
 
         <SurfaceCard className='flex h-160 flex-col overflow-hidden p-space-lg shadow-sm lg:col-span-8 lg:h-185'>
           {query.isPending ? (
-            <EmptyPanel
-              className='flex-1'
-              icon='mail'
-              title={t('common.loading')}
-            />
+            <BlockSkeleton rows={8} className='flex-1' />
           ) : !active ? (
             <EmptyPanel
               className='flex-1'

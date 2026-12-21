@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { filesApi, type FileDirectory } from '@/api/files'
 import { cn } from '@/lib/utils'
+import { BlockSkeleton } from '@/components/business/block-skeleton'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { SurfaceCard } from '@/components/business/surface-card'
@@ -215,14 +216,7 @@ export function FileDirectoryTree({
 
       <div className='flex max-h-[min(70vh,640px)] flex-col gap-1 overflow-y-auto p-space-sm font-body-sm'>
         {directoriesQuery.isPending ? (
-          <div className='flex items-center justify-center gap-2 py-8 text-muted-foreground'>
-            <MaterialIcon
-              name='progress_activity'
-              size={18}
-              className='animate-spin'
-            />
-            <span>{t('common.loading')}</span>
-          </div>
+          <BlockSkeleton rows={8} className='p-1' />
         ) : directoriesQuery.isError ? (
           <EmptyPanel
             dense

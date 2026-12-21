@@ -264,8 +264,7 @@ export function PositionsPage() {
     }
   }
 
-  if (authPending) return <PageStatus loading />
-  if (!canOpen('/system/positions')) return <Forbidden />
+  if (!authPending && !canOpen('/system/positions')) return <Forbidden />
 
   const pendingStats = query.isPending && !positionsSeeded.seeded
   const cellY = compact ? 'py-2' : 'py-3'
@@ -586,8 +585,10 @@ export function PositionsPage() {
                           ? 'indeterminate'
                           : false
                     }
-                    disabled={query.isPending && !positionsSeeded.seeded}
-                    disabled={pageIds.length === 0}
+                    disabled={
+                      (query.isPending && !positionsSeeded.seeded) ||
+                      pageIds.length === 0
+                    }
                     onCheckedChange={(value) => togglePage(value === true)}
                   />
                 </StickySelectTh>

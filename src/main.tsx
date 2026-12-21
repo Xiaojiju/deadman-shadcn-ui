@@ -37,3 +37,16 @@ createRoot(document.getElementById('root')!).render(
     </QueryClientProvider>
   </StrictMode>
 )
+
+/** HTML 内联启动层：等首帧画完再淡出，避免刷新白屏。 */
+function dismissBootSplash() {
+  const splash = document.getElementById('boot-splash')
+  if (!splash || splash.dataset.leaving === '1') return
+  splash.dataset.leaving = '1'
+  splash.classList.add('is-leaving')
+  window.setTimeout(() => splash.remove(), 320)
+}
+
+requestAnimationFrame(() => {
+  requestAnimationFrame(dismissBootSplash)
+})

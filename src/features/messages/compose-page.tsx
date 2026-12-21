@@ -52,10 +52,11 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { BlockSkeleton } from '@/components/business/block-skeleton'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MarkdownBody } from '@/components/business/markdown-body'
 import { MaterialIcon } from '@/components/business/material-icon'
-import { Forbidden, PageStatus } from '@/components/business/page-state'
+import { Forbidden } from '@/components/business/page-state'
 import { SurfaceCard } from '@/components/business/surface-card'
 import { createDraftSaveStore } from '@/features/messages/draft-save-store'
 import { UserAssigneePicker } from '@/features/process/assignee-pickers'
@@ -1009,8 +1010,7 @@ export function ComposePage({ draftId: initialDraftId }: { draftId?: string }) {
       (audience === 'departments' && departmentIds.length > 0) ||
       (audience === 'positions' && positionIds.length > 0))
 
-  if (authPending) return <PageStatus loading />
-  if (!allowed) return <Forbidden />
+  if (!authPending && !allowed) return <Forbidden />
 
   return (
     <DndContext
@@ -3019,8 +3019,8 @@ function DepartmentPicker({
 }) {
   if (pending) {
     return (
-      <div className='rounded-lg bg-surface-container-lowest px-3 py-4 font-body-sm text-foreground-muted-light'>
-        {t('common.loading')}
+      <div className='rounded-lg bg-surface-container-lowest'>
+        <BlockSkeleton rows={5} />
       </div>
     )
   }
@@ -3241,8 +3241,8 @@ function PositionPicker({
 }) {
   if (pending) {
     return (
-      <div className='rounded-lg bg-surface-container-lowest px-3 py-4 font-body-sm text-foreground-muted-light'>
-        {t('common.loading')}
+      <div className='rounded-lg bg-surface-container-lowest'>
+        <BlockSkeleton rows={5} />
       </div>
     )
   }

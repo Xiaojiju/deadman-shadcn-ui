@@ -8,7 +8,7 @@ import { profileApi } from '@/api/system'
 import { cn, formatDateTime } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { MaterialIcon } from '@/components/business/material-icon'
-import { Forbidden, PageStatus } from '@/components/business/page-state'
+import { Forbidden } from '@/components/business/page-state'
 import { PasswordField } from '@/components/business/password-field'
 import { useAppearance } from '@/components/providers/appearance-context'
 
@@ -58,8 +58,7 @@ export function PasswordPage() {
     onError: () => toast.error(t('common.error')),
   })
 
-  if (isPending) return <PageStatus loading />
-  if (!canOpen('/settings/password')) return <Forbidden />
+  if (!isPending && !canOpen('/settings/password')) return <Forbidden />
 
   const tips = [
     ['repeat_on', 'settings.tipReuse', 'settings.tipReuseHint'],

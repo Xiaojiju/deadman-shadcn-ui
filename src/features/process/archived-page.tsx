@@ -12,10 +12,11 @@ import {
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { BlockSkeleton } from '@/components/business/block-skeleton'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
-import { Forbidden, PageStatus } from '@/components/business/page-state'
+import { Forbidden } from '@/components/business/page-state'
 import { RefreshButton } from '@/components/business/refresh-button'
 import { SurfaceCard } from '@/components/business/surface-card'
 import { FormValuesPanel } from '@/features/process/form-values'
@@ -60,8 +61,7 @@ export function ProcessArchivedPage() {
     [records]
   )
 
-  if (authPending) return <PageStatus loading />
-  if (!allowed) return <Forbidden />
+  if (!authPending && !allowed) return <Forbidden />
 
   return (
     <div className='space-y-space-lg'>
@@ -181,11 +181,7 @@ export function ProcessArchivedPage() {
           </div>
           {listQuery.isLoading ? (
             <SurfaceCard>
-              <EmptyPanel
-                dense
-                icon='hourglass_empty'
-                title={t('copy.arc.loading')}
-              />
+              <BlockSkeleton rows={5} />
             </SurfaceCard>
           ) : records.length === 0 ? (
             <SurfaceCard>

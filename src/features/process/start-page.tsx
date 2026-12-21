@@ -8,10 +8,11 @@ import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
 import { Input } from '@/components/ui/input'
+import { BlockSkeleton } from '@/components/business/block-skeleton'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
-import { Forbidden, PageStatus } from '@/components/business/page-state'
+import { Forbidden } from '@/components/business/page-state'
 import { RefreshButton } from '@/components/business/refresh-button'
 import { StartApplyDialog } from '@/features/process/start-apply-dialog'
 
@@ -92,8 +93,7 @@ export function ProcessStartPage() {
     return key === '__uncategorized__' ? t('process.startUncategorized') : key
   }
 
-  if (authPending) return <PageStatus loading />
-  if (!canOpen('/process/start')) return <Forbidden />
+  if (!authPending && !canOpen('/process/start')) return <Forbidden />
 
   return (
     <div className='space-y-space-lg'>
@@ -149,9 +149,7 @@ export function ProcessStartPage() {
       </div>
 
       {listQuery.isPending ? (
-        <p className='px-1 py-10 font-body-sm text-foreground-muted-light'>
-          {t('common.loading')}
-        </p>
+        <BlockSkeleton rows={6} className='px-1 py-2' />
       ) : listQuery.isError ? (
         <EmptyPanel
           icon='error'

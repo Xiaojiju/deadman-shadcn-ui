@@ -19,6 +19,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { AppPagination } from '@/components/business/app-pagination'
 import { DemoMark } from '@/components/business/demo-mark'
+import { BlockSkeleton } from '@/components/business/block-skeleton'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { Forbidden, PageStatus } from '@/components/business/page-state'
@@ -270,8 +271,7 @@ export function RolesPage() {
     setDraft(undefined)
   }
 
-  if (authPending) return <PageStatus loading />
-  if (!canOpen('/system/roles')) return <Forbidden />
+  if (!authPending && !canOpen('/system/roles')) return <Forbidden />
 
   const locked = Boolean(
     current?.systemBuiltin || current?.code === 'SUPER_ADMIN'
@@ -349,7 +349,6 @@ export function RolesPage() {
         </div>
       ) : null}
       <PageStatus
-        loading={query.isPending && !rolesSeeded.seeded}
         error={Boolean(query.error) && !rolesSeeded.seeded}
         onRetry={() => void query.refetch()}
       >
@@ -389,7 +388,11 @@ export function RolesPage() {
               </div>
             </SurfaceCard>
             <div className='flex flex-col gap-3'>
-              {filtered.length === 0 ? (
+              {query.isPending && !rolesSeeded.seeded ? (
+                <SurfaceCard>
+                  <BlockSkeleton rows={5} />
+                </SurfaceCard>
+              ) : filtered.length === 0 ? (
                 <SurfaceCard>
                   <EmptyPanel
                     dense
@@ -490,7 +493,11 @@ export function RolesPage() {
               ) : null}
             </div>
           </section>
-          {current ? (
+          {query.isPending && !rolesSeeded.seeded ? (
+            <SurfaceCard className='border border-border-light/80 p-space-lg shadow-xs lg:col-span-8'>
+              <BlockSkeleton rows={8} />
+            </SurfaceCard>
+          ) : current ? (
             <div className='flex flex-col gap-space-lg lg:col-span-8'>
               <SurfaceCard className='overflow-hidden border border-border-light/80 shadow-xs'>
                 <div className='flex flex-wrap items-center justify-between gap-space-sm border-b border-border-light/60 bg-surface-muted-light/40 px-space-lg py-space-md'>

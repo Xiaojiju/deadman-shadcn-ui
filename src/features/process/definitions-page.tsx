@@ -34,9 +34,10 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { AppPagination } from '@/components/business/app-pagination'
+import { BlockSkeleton } from '@/components/business/block-skeleton'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
-import { Forbidden, PageStatus } from '@/components/business/page-state'
+import { Forbidden } from '@/components/business/page-state'
 import { RefreshButton } from '@/components/business/refresh-button'
 import { SurfaceCard } from '@/components/business/surface-card'
 import { ProcessFlowPreview } from '@/features/process/process-flow-preview'
@@ -313,8 +314,7 @@ export function DefinitionsPage() {
     window.setTimeout(() => setRefreshSpin(false), 600)
   }
 
-  if (authPending) return <PageStatus loading />
-  if (!allowed) return <Forbidden />
+  if (!authPending && !allowed) return <Forbidden />
 
   return (
     <div className='flex w-full flex-col gap-6 pb-16'>
@@ -585,9 +585,7 @@ export function DefinitionsPage() {
 
           <div className='divide-y divide-surface-container'>
             {definitionsQuery.isPending ? (
-              <p className='px-4 py-10 font-body-sm text-foreground-muted-light'>
-                加载中…
-              </p>
+              <BlockSkeleton rows={6} />
             ) : definitionsQuery.isError ? (
               <EmptyPanel
                 icon='error'

@@ -14,10 +14,11 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { DemoMark } from '@/components/business/demo-mark'
+import { BlockSkeleton } from '@/components/business/block-skeleton'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
-import { Forbidden, PageStatus } from '@/components/business/page-state'
+import { Forbidden } from '@/components/business/page-state'
 import { RefreshButton } from '@/components/business/refresh-button'
 import { SurfaceCard } from '@/components/business/surface-card'
 
@@ -462,10 +463,7 @@ export function PermissionsPage() {
   const mapped = Math.max(total - unassigned, 0)
   const ratio = total === 0 ? 0 : Math.round((mapped / total) * 1000) / 10
 
-  if (authPending) return <PageStatus loading />
-  if (!allowed) return <Forbidden />
-  if (catalog.isPending && !seeded.seeded) return <PageStatus loading />
-
+  if (!authPending && !allowed) return <Forbidden />
   return (
     <div className='space-y-space-md'>
       <PageHeader
@@ -534,7 +532,11 @@ export function PermissionsPage() {
             </div>
           </SurfaceCard>
           <div className='flex flex-col gap-3'>
-            {filtered.length === 0 ? (
+            {catalog.isPending && !seeded.seeded ? (
+              <SurfaceCard>
+                <BlockSkeleton rows={5} />
+              </SurfaceCard>
+            ) : filtered.length === 0 ? (
               <SurfaceCard>
                 <EmptyPanel
                   dense
@@ -603,7 +605,9 @@ export function PermissionsPage() {
           </SurfaceCard>
         </div>
         <SurfaceCard className='p-5 lg:col-span-8'>
-          {current ? (
+          {catalog.isPending && !seeded.seeded ? (
+            <BlockSkeleton rows={8} className='p-0' />
+          ) : current ? (
             <>
               <div className='flex flex-wrap items-start justify-between gap-3'>
                 <div className='flex items-start gap-3'>

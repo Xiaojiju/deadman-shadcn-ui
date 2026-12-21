@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { DemoMark } from '@/components/business/demo-mark'
+import { BlockSkeleton } from '@/components/business/block-skeleton'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { Forbidden, PageStatus } from '@/components/business/page-state'
@@ -256,8 +257,7 @@ export function DepartmentsPage() {
     )
   }
 
-  if (authPending) return <PageStatus loading />
-  if (!canOpen('/system/departments')) return <Forbidden />
+  if (!authPending && !canOpen('/system/departments')) return <Forbidden />
 
   const selectedDepth = selected ? deptDepth(selected.id, flat) + 1 : 1
   const selectedMembers = selected ? subtreeMemberCount(selected.id, flat) : 0
@@ -310,7 +310,6 @@ export function DepartmentsPage() {
         </div>
       ) : null}
       <PageStatus
-        loading={query.isPending && !departmentsSeeded.seeded}
         error={Boolean(query.error) && !departmentsSeeded.seeded}
         onRetry={() => void query.refetch()}
       >
@@ -370,7 +369,9 @@ export function DepartmentsPage() {
               </div>
             </div>
             <div className='max-h-160 overflow-y-auto p-2'>
-              {visibleRoots.length === 0 ? (
+              {query.isPending && !departmentsSeeded.seeded ? (
+                <BlockSkeleton rows={8} className='p-2' />
+              ) : visibleRoots.length === 0 ? (
                 <EmptyPanel
                   dense
                   title={t('common.empty')}
@@ -405,7 +406,11 @@ export function DepartmentsPage() {
               </span>
             </div>
           </SurfaceCard>
-          {selected ? (
+          {query.isPending && !departmentsSeeded.seeded ? (
+            <SurfaceCard className='p-6 lg:col-span-8'>
+              <BlockSkeleton rows={8} />
+            </SurfaceCard>
+          ) : selected ? (
             <div className='flex flex-col gap-6 lg:col-span-8'>
               <SurfaceCard className='flex flex-col gap-4 p-6'>
                 <div className='-mt-1 flex flex-col justify-between gap-3 rounded-lg bg-surface-muted-light/30 p-3 sm:flex-row sm:items-center'>

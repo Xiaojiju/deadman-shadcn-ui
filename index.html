@@ -14,6 +14,187 @@
       href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200"
       rel="stylesheet"
     />
+    <style>
+      /* From Uiverse.io by vinodjangid07 - https://uiverse.io/vinodjangid07/sweet-jellyfish-62 */
+      /* MIT License, Copyright (c) vinodjangid07 (Vinod Jangid) */
+      html,
+      body {
+        min-height: 100%;
+        margin: 0;
+        background: var(--boot-surface, #f8f9ff);
+        color: var(--boot-on-surface, #0b1c30);
+      }
+      html.dark,
+      html.dark body {
+        background: var(--boot-surface, #090d16);
+        color: var(--boot-on-surface, #f8fafc);
+      }
+      #boot-splash {
+        --boot-cat-body: #212121;
+        --boot-cat-tail: #191919;
+        --boot-cat-wall: #7c7c7c;
+        --boot-cat-zzz: #000000;
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: var(--boot-surface, #f8f9ff);
+        color: var(--boot-on-surface, #0b1c30);
+        opacity: 1;
+        transition: opacity 280ms ease;
+      }
+      html.dark #boot-splash {
+        --boot-cat-body: #e2e8f0;
+        --boot-cat-tail: #cbd5e1;
+        --boot-cat-wall: #94a3b8;
+        --boot-cat-zzz: #f8fafc;
+        background: var(--boot-surface, #090d16);
+        color: var(--boot-on-surface, #f8fafc);
+      }
+      #boot-splash.is-leaving {
+        opacity: 0;
+        pointer-events: none;
+      }
+      .boot-splash-bg {
+        position: absolute;
+        inset: 0;
+        background:
+          radial-gradient(
+            1100px 620px at 12% -8%,
+            color-mix(in srgb, var(--boot-brand, #2563eb) 28%, transparent),
+            transparent 62%
+          ),
+          radial-gradient(
+            900px 520px at 108% 108%,
+            color-mix(in srgb, var(--boot-brand, #2563eb) 20%, transparent),
+            transparent 58%
+          );
+        animation: boot-wash 1.2s ease-out both;
+      }
+      .boot-cat-loader {
+        position: relative;
+        width: fit-content;
+        height: fit-content;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .boot-cat-wrapper {
+        width: fit-content;
+        height: fit-content;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+      }
+      .boot-cat-container {
+        width: 100%;
+        height: fit-content;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+      }
+      .boot-cat-body {
+        width: 80px;
+      }
+      .boot-cat-body path {
+        fill: var(--boot-cat-body);
+      }
+      .boot-cat-tail {
+        position: absolute;
+        width: 17px;
+        top: 50%;
+        animation: boot-cat-tail 0.5s ease-in infinite alternate-reverse;
+        transform-origin: top;
+      }
+      .boot-cat-tail path {
+        fill: var(--boot-cat-tail);
+      }
+      @keyframes boot-cat-tail {
+        0% {
+          transform: rotateZ(60deg);
+        }
+        50% {
+          transform: rotateZ(0deg);
+        }
+        100% {
+          transform: rotateZ(-20deg);
+        }
+      }
+      .boot-cat-wall {
+        width: 300px;
+      }
+      .boot-cat-wall line {
+        stroke: var(--boot-cat-wall);
+      }
+      .boot-cat-text {
+        display: flex;
+        flex-direction: column;
+        width: 50px;
+        position: absolute;
+        margin: 0 0 100px 120px;
+      }
+      .boot-cat-zzz {
+        color: var(--boot-cat-zzz);
+        font-weight: 700;
+        font-size: 15px;
+        animation: boot-cat-zzz 2s linear infinite;
+      }
+      .boot-cat-zzz-lg {
+        color: var(--boot-cat-zzz);
+        font-weight: 700;
+        font-size: 25px;
+        margin-left: 10px;
+        animation: boot-cat-zzz 2.3s linear infinite;
+      }
+      @keyframes boot-cat-zzz {
+        0% {
+          color: transparent;
+        }
+        50% {
+          color: var(--boot-cat-zzz);
+        }
+        100% {
+          color: transparent;
+        }
+      }
+      .boot-sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+      @keyframes boot-wash {
+        from {
+          opacity: 0;
+          transform: scale(1.06);
+        }
+        to {
+          opacity: 1;
+          transform: scale(1);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-splash-bg,
+        .boot-cat-tail,
+        .boot-cat-zzz,
+        .boot-cat-zzz-lg {
+          animation: none;
+        }
+        #boot-splash {
+          transition: none;
+        }
+      }
+    </style>
     <script>
       ;(function () {
         try {
@@ -23,12 +204,158 @@
             mode === 'dark' ||
             (mode === 'system' &&
               window.matchMedia('(prefers-color-scheme: dark)').matches)
-          if (dark) document.documentElement.classList.add('dark')
+          var brand =
+            raw &&
+            typeof raw.brandColor === 'string' &&
+            /^#[0-9A-Fa-f]{6}$/.test(raw.brandColor)
+              ? raw.brandColor
+              : '#2563eb'
+          var root = document.documentElement
+          if (dark) root.classList.add('dark')
+          root.style.colorScheme = dark ? 'dark' : 'light'
+          root.style.setProperty('--boot-brand', brand)
+          root.style.setProperty('--boot-surface', dark ? '#090d16' : '#f8f9ff')
+          root.style.setProperty('--boot-on-surface', dark ? '#f8fafc' : '#0b1c30')
         } catch (e) {}
       })()
     </script>
   </head>
   <body class="bg-surface font-body-md text-on-surface antialiased">
+    <div id="boot-splash" aria-busy="true" aria-live="polite">
+      <div class="boot-splash-bg"></div>
+      <!-- From Uiverse.io by vinodjangid07 - https://uiverse.io/vinodjangid07/sweet-jellyfish-62 -->
+      <!-- MIT License, Copyright (c) vinodjangid07 (Vinod Jangid) -->
+      <div class="boot-cat-loader" aria-hidden="true">
+        <div class="boot-cat-wrapper">
+          <div class="boot-cat-container">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              fill="none"
+              viewBox="0 0 733 673"
+              class="boot-cat-body"
+            >
+              <path
+                d="M111.002 139.5C270.502 -24.5001 471.503 2.4997 621.002 139.5C770.501 276.5 768.504 627.5 621.002 649.5C473.5 671.5 246 687.5 111.002 649.5C-23.9964 611.5 -48.4982 303.5 111.002 139.5Z"
+              ></path>
+              <path d="M184 9L270.603 159H97.3975L184 9Z"></path>
+              <path d="M541 0L627.603 150H454.397L541 0Z"></path>
+            </svg>
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              fill="none"
+              viewBox="0 0 158 564"
+              class="boot-cat-tail"
+            >
+              <path
+                d="M5.97602 76.066C-11.1099 41.6747 12.9018 0 51.3036 0V0C71.5336 0 89.8636 12.2558 97.2565 31.0866C173.697 225.792 180.478 345.852 97.0691 536.666C89.7636 553.378 73.0672 564 54.8273 564V564C16.9427 564 -5.4224 521.149 13.0712 488.085C90.2225 350.15 87.9612 241.089 5.97602 76.066Z"
+              ></path>
+            </svg>
+            <div class="boot-cat-text">
+              <span class="boot-cat-zzz-lg">Z</span>
+              <span class="boot-cat-zzz">Z</span>
+            </div>
+          </div>
+          <div class="boot-cat-wall-wrap">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              fill="none"
+              viewBox="0 0 500 126"
+              class="boot-cat-wall"
+            >
+              <line stroke-width="6" y2="3" x2="450" y1="3" x1="50"></line>
+              <line stroke-width="6" y2="85" x2="400" y1="85" x1="100"></line>
+              <line stroke-width="6" y2="122" x2="375" y1="122" x1="125"></line>
+              <line stroke-width="6" y2="43" x2="500" y1="43"></line>
+              <line
+                stroke-width="6"
+                y2="1.99391"
+                x2="115.5"
+                y1="43.0061"
+                x1="115.5"
+              ></line>
+              <line
+                stroke-width="6"
+                y2="2.00002"
+                x2="189"
+                y1="43.0122"
+                x1="189"
+              ></line>
+              <line
+                stroke-width="6"
+                y2="2.00612"
+                x2="262.5"
+                y1="43.0183"
+                x1="262.5"
+              ></line>
+              <line
+                stroke-width="6"
+                y2="2.01222"
+                x2="336"
+                y1="43.0244"
+                x1="336"
+              ></line>
+              <line
+                stroke-width="6"
+                y2="2.01833"
+                x2="409.5"
+                y1="43.0305"
+                x1="409.5"
+              ></line>
+              <line
+                stroke-width="6"
+                y2="43"
+                x2="153"
+                y1="84.0122"
+                x1="153"
+              ></line>
+              <line
+                stroke-width="6"
+                y2="43"
+                x2="228"
+                y1="84.0122"
+                x1="228"
+              ></line>
+              <line
+                stroke-width="6"
+                y2="43"
+                x2="303"
+                y1="84.0122"
+                x1="303"
+              ></line>
+              <line
+                stroke-width="6"
+                y2="43"
+                x2="378"
+                y1="84.0122"
+                x1="378"
+              ></line>
+              <line
+                stroke-width="6"
+                y2="84"
+                x2="192"
+                y1="125.012"
+                x1="192"
+              ></line>
+              <line
+                stroke-width="6"
+                y2="84"
+                x2="267"
+                y1="125.012"
+                x1="267"
+              ></line>
+              <line
+                stroke-width="6"
+                y2="84"
+                x2="342"
+                y1="125.012"
+                x1="342"
+              ></line>
+            </svg>
+          </div>
+        </div>
+      </div>
+      <span class="boot-sr">加载中</span>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

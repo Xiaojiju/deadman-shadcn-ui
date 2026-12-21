@@ -1,7 +1,6 @@
 import { type ReactNode } from 'react'
-import { LoaderCircle } from 'lucide-react'
-import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
+import { BlockSkeleton } from '@/components/business/block-skeleton'
 
 /** 宽表横向滚动容器；配合 sticky 勾选列与操作列使用。 */
 export function ScrollTable({
@@ -16,7 +15,6 @@ export function ScrollTable({
   loading?: boolean
   children: ReactNode
 }) {
-  const { t } = useTranslation()
   return (
     <div
       className={cn(
@@ -33,15 +31,8 @@ export function ScrollTable({
         {children}
       </table>
       {loading ? (
-        <div
-          className='absolute inset-x-0 top-10 bottom-0 z-30 flex min-h-48 items-center justify-center bg-card/75 backdrop-blur-[1px]'
-          role='status'
-          aria-live='polite'
-        >
-          <div className='flex flex-col items-center gap-2 text-muted-foreground'>
-            <LoaderCircle className='size-8 animate-spin text-secondary' />
-            <span className='font-body-sm'>{t('common.loading')}</span>
-          </div>
+        <div className='absolute inset-x-0 top-10 bottom-0 z-30 min-h-48 bg-card/80 backdrop-blur-[1px]'>
+          <BlockSkeleton rows={5} />
         </div>
       ) : null}
     </div>
