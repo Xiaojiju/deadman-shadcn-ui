@@ -221,6 +221,14 @@ export function crumbsFor(
     ]
   }
   if (pathname.startsWith('/process/')) {
+    if (pathname.startsWith('/process/start/drafts')) {
+      return [
+        { labelKey: 'nav.workbench', to: '/overview' },
+        { labelKey: 'nav.process' },
+        { labelKey: 'nav.processStart', to: '/process/start' },
+        { labelKey: 'process.draftsTitle' },
+      ]
+    }
     if (pathname.startsWith('/process/models/workbench')) {
       return [
         { labelKey: 'nav.workbench', to: '/overview' },

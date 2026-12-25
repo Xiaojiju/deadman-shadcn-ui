@@ -15,6 +15,7 @@ import {
 import { DemoMark } from '@/components/business/demo-mark'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
+import { PageHeader } from '@/components/business/page-header'
 import {
   CODE_DIFF,
   CONFIG_MATRIX,
@@ -47,58 +48,50 @@ export function KnowledgePreviewPage() {
 
   return (
     <div className='space-y-space-md'>
-      <header className='space-y-space-md rounded-lg bg-surface-container-lowest p-space-md shadow-xs'>
-        <div className='flex flex-col justify-between gap-space-md lg:flex-row lg:items-center'>
-          <div className='space-y-space-xs'>
-            <div className='flex flex-wrap items-center gap-space-sm font-body-sm text-foreground-muted-light'>
-              <Link
-                to='/knowledge'
-                className='inline-flex items-center gap-1 font-body-md-medium text-on-surface hover:text-secondary'
-              >
-                <MaterialIcon name='arrow_back' size={16} />
-                返回知识空间
-              </Link>
-              <span>·</span>
-              <span>产研技术与微服务架构规范库</span>
-              <DemoMark />
-            </div>
-            <div className='flex flex-wrap items-center gap-space-sm pt-0.5'>
-              <h1 className='font-headline-lg tracking-tight text-on-surface'>
-                Spring Boot 3.x 企业级微服务开发脚手架与代码规范
-              </h1>
-              <span className='inline-flex items-center gap-1 rounded-full bg-status-warning-bg-light px-2 py-0.5 font-label-sm font-medium text-status-warning'>
-                <span className='size-1.5 rounded-full bg-status-warning' />
-                L2 部门受控
-              </span>
-              <span className='inline-flex items-center gap-1 rounded-full bg-status-success-bg-light px-2 py-0.5 font-label-sm font-medium text-status-success'>
-                <span className='size-1.5 rounded-full bg-status-success' />
-                已发布生效
-              </span>
-              <span className='rounded bg-surface-subtle-light px-2 py-0.5 font-code-sm text-foreground-muted-light'>
-                v2.4.0 (2026-10-18)
-              </span>
-            </div>
-            <div className='flex flex-wrap items-center gap-x-space-md gap-y-1 font-body-sm text-foreground-muted-light'>
-              <span className='inline-flex items-center gap-1'>
-                <MaterialIcon name='person' size={15} />
-                维护人：
-                <strong className='font-medium text-on-surface'>张三 (架构组)</strong>
-              </span>
-              <span className='inline-flex items-center gap-1'>
-                <MaterialIcon name='description' size={15} />
-                字数：14,820 字
-              </span>
-              <span className='inline-flex items-center gap-1'>
-                <MaterialIcon name='visibility' size={15} />
-                阅读热度：1,420 次
-              </span>
-              <span className='inline-flex items-center gap-1'>
-                <MaterialIcon name='verified_user' size={15} />
-                基线安全审计已通过 · {t('knowledge.noReviewResult')}
-              </span>
-            </div>
+      <div className='space-y-space-md'>
+      <PageHeader
+        back={{ to: '/knowledge', label: '返回知识空间' }}
+        crumbs={[{ label: '产研技术与微服务架构规范库' }]}
+        title='Spring Boot 3.x 企业级微服务开发脚手架与代码规范'
+        badge={
+          <>
+            <DemoMark />
+            <span className='inline-flex items-center gap-1 rounded-full bg-status-warning-bg-light px-2 py-0.5 font-label-sm font-medium text-status-warning'>
+              <span className='size-1.5 rounded-full bg-status-warning' />
+              L2 部门受控
+            </span>
+            <span className='inline-flex items-center gap-1 rounded-full bg-status-success-bg-light px-2 py-0.5 font-label-sm font-medium text-status-success'>
+              <span className='size-1.5 rounded-full bg-status-success' />
+              已发布生效
+            </span>
+            <span className='rounded bg-surface-subtle-light px-2 py-0.5 font-code-sm text-foreground-muted-light'>
+              v2.4.0 (2026-10-18)
+            </span>
+          </>
+        }
+        description={
+          <div className='flex flex-wrap items-center gap-x-space-md gap-y-1'>
+            <span className='inline-flex items-center gap-1'>
+              <MaterialIcon name='person' size={15} />
+              维护人：
+              <strong className='font-medium text-on-surface'>张三 (架构组)</strong>
+            </span>
+            <span className='inline-flex items-center gap-1'>
+              <MaterialIcon name='description' size={15} />
+              字数：14,820 字
+            </span>
+            <span className='inline-flex items-center gap-1'>
+              <MaterialIcon name='visibility' size={15} />
+              阅读热度：1,420 次
+            </span>
+            <span className='inline-flex items-center gap-1'>
+              <MaterialIcon name='verified_user' size={15} />
+              基线安全审计已通过 · {t('knowledge.noReviewResult')}
+            </span>
           </div>
-          <div className='flex flex-wrap items-center gap-2 self-start lg:self-center'>
+        }
+        actions={
+          <>
             <Button variant='secondary' size='sm' disabled title={t('common.unsupported')}>
               <MaterialIcon name='download' size={16} /> 导出
             </Button>
@@ -119,9 +112,11 @@ export function KnowledgePreviewPage() {
               <MaterialIcon name='edit_square' size={18} />
               {t('knowledge.editDraft')}
             </Link>
-          </div>
-        </div>
-        <div className='flex flex-col justify-between gap-space-sm border-t border-border-light/40 pt-space-xs sm:flex-row sm:items-center'>
+          </>
+        }
+      />
+      <div className='rounded-xl border border-border-light bg-surface-container-lowest p-space-md shadow-[0_1px_8px_rgba(0,0,0,0.04)]'>
+        <div className='flex flex-col justify-between gap-space-sm sm:flex-row sm:items-center'>
           <div className='inline-flex rounded-lg bg-surface-subtle-light p-1'>
             {(
               [
@@ -154,7 +149,8 @@ export function KnowledgePreviewPage() {
             <span className='hidden font-code-sm md:inline'>SHA: {current.sha}</span>
           </div>
         </div>
-      </header>
+      </div>
+      </div>
 
       {tab === 'diff' ? (
         <section className='rounded-lg bg-surface-container-lowest p-space-md shadow-xs'>

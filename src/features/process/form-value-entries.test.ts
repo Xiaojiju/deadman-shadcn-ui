@@ -84,4 +84,31 @@ describe('parseFormEntries', () => {
     expect(byKey.__urgency?.value).not.toBe('URGENT')
     expect(byKey.__starterDepartmentId).toBeUndefined()
   })
+
+  it('maps environment option labels and joins host tags', () => {
+    const entries = parseFormEntries(
+      JSON.stringify({
+        env: 'PROD',
+        hosts: ['prod-k8s-node-01', 'rds-mysql-core-ro'],
+      }),
+      {
+        title: '特权账号申请',
+        fields: [
+          {
+            key: 'env',
+            label: '目标环境',
+            type: 'environment',
+            options: [
+              { label: '生产环境 (PROD)', value: 'PROD' },
+              { label: '预发布环境 (STAGING)', value: 'STAGING' },
+            ],
+          },
+          { key: 'hosts', label: '目标主机', type: 'hosts' },
+        ],
+      }
+    )
+    const byKey = Object.fromEntries(entries.map((item) => [item.key, item]))
+    expect(byKey.env?.value).toBe('生产环境 (PROD)')
+    expect(byKey.hosts?.value).toBe('prod-k8s-node-01、rds-mysql-core-ro')
+  })
 })

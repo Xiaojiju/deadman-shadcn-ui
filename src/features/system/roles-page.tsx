@@ -22,9 +22,18 @@ import { DemoMark } from '@/components/business/demo-mark'
 import { BlockSkeleton } from '@/components/business/block-skeleton'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
+import { PageHeader } from '@/components/business/page-header'
 import { Forbidden, PageStatus } from '@/components/business/page-state'
 import { RefreshButton } from '@/components/business/refresh-button'
 import { SurfaceCard } from '@/components/business/surface-card'
+import {
+  SplitLayout,
+  SplitListBody,
+  SplitListHeader,
+  SplitListPanel,
+  SplitMain,
+} from '@/components/business/split-pane'
+import { splitListItemClass } from '@/components/business/split-pane-style'
 import { useAuditDrawer } from '@/components/providers/audit-drawer-context'
 import { RoleAssignUsersDialog } from '@/features/system/role-assign-users-dialog'
 
@@ -285,61 +294,44 @@ export function RolesPage() {
 
   return (
     <div className='flex flex-col'>
-      <div className='mb-space-md flex flex-wrap items-center justify-between gap-space-sm border-b border-border-light/60 pt-space-md pb-space-md'>
-        <div className='flex items-center gap-space-xs font-body-sm text-foreground-muted-light'>
-          <Link
-            to='/overview'
-            className='transition-colors hover:text-on-surface'
-          >
-            {t('nav.workbench')}
-          </Link>
-          <span className='font-label-sm text-outline-variant'>/</span>
-          <span>{t('nav.system')}</span>
-          <span className='font-label-sm text-outline-variant'>/</span>
-          <span className='font-body-md-medium text-on-surface'>
-            {t('nav.roles')}
+      <PageHeader
+        className='mb-space-lg'
+        title={t('roles.title')}
+        badge={
+          <span className='rounded bg-surface-container-high px-2 py-0.5 font-code-sm font-label-md text-secondary'>
+            {t('roles.badge')}
           </span>
-        </div>
-        <div className='flex items-center gap-space-xs font-label-sm text-foreground-muted-light'>
-          <span className='inline-block size-2 rounded-full bg-status-success' />
-          <span>{t('roles.synced')}</span>
-          <span className='ml-1 rounded bg-surface-subtle-light px-1.5 py-0.5 font-code-sm text-on-surface-variant'>
-            {t('roles.version')}
-          </span>
-        </div>
-      </div>
-      <div className='mb-space-lg flex flex-col justify-between gap-space-md border-b border-border-light/60 pb-space-lg lg:flex-row lg:items-center'>
-        <div className='space-y-1'>
-          <div className='flex flex-wrap items-center gap-space-sm'>
-            <h1 className='font-headline-lg tracking-tight text-on-surface'>
-              {t('roles.title')}
-            </h1>
-            <span className='rounded bg-surface-container-high px-2 py-0.5 font-code-sm font-label-md text-secondary'>
-              {t('roles.badge')}
+        }
+        description={t('roles.subtitle')}
+        status={
+          <span className='inline-flex items-center gap-space-xs font-label-sm text-foreground-muted-light'>
+            <span className='inline-block size-2 rounded-full bg-status-success' />
+            <span>{t('roles.synced')}</span>
+            <span className='ml-1 rounded bg-surface-subtle-light px-1.5 py-0.5 font-code-sm text-on-surface-variant'>
+              {t('roles.version')}
             </span>
-          </div>
-          <p className='max-w-4xl font-body-md text-foreground-muted-light'>
-            {t('roles.subtitle')}
-          </p>
-        </div>
-        <div className='flex shrink-0 items-center gap-space-sm self-start lg:self-center'>
-          <button
-            type='button'
-            className='inline-flex items-center gap-space-xs rounded-lg border border-border-light bg-surface-container-lowest px-3 py-2 font-label-md text-on-surface shadow-sm transition-all hover:bg-surface-subtle-light'
-            onClick={() => openAudit()}
-          >
-            <MaterialIcon name='history' size={18} />
-            <span>{t('roles.audit')}</span>
-          </button>
-          <Button
-            className='h-auto px-3.5 py-2 font-label-md shadow-sm'
-            onClick={() => setCreating(true)}
-          >
-            <MaterialIcon name='add' size={18} />
-            {t('roles.create')}
-          </Button>
-        </div>
-      </div>
+          </span>
+        }
+        actions={
+          <>
+            <button
+              type='button'
+              className='inline-flex items-center gap-space-xs rounded-lg border border-border-light bg-surface-container-lowest px-3 py-2 font-label-md text-on-surface shadow-sm transition-all hover:bg-surface-subtle-light'
+              onClick={() => openAudit()}
+            >
+              <MaterialIcon name='history' size={18} />
+              <span>{t('roles.audit')}</span>
+            </button>
+            <Button
+              className='h-auto px-3.5 py-2 font-label-md shadow-sm'
+              onClick={() => setCreating(true)}
+            >
+              <MaterialIcon name='add' size={18} />
+              {t('roles.create')}
+            </Button>
+          </>
+        }
+      />
       {rolesSeeded.seeded ? (
         <div className='mb-space-md flex flex-wrap items-center gap-2 font-body-sm text-foreground-muted-light'>
           <DemoMark />
@@ -352,22 +344,21 @@ export function RolesPage() {
         error={Boolean(query.error) && !rolesSeeded.seeded}
         onRetry={() => void query.refetch()}
       >
-        <div className='grid grid-cols-1 items-start gap-space-lg lg:grid-cols-12'>
-          <section className='flex flex-col gap-3 lg:col-span-4'>
-            <SurfaceCard className='p-4'>
-              <div className='mb-3 flex items-center justify-between gap-2'>
-                <div className='flex items-center gap-2'>
-                  <h2 className='font-headline-sm'>{t('roles.dictionary')}</h2>
-                  <Badge>
-                    {t('roles.listCount', { count: rolesSeeded.items.length })}
-                  </Badge>
-                </div>
-                <RefreshButton
-                  spinning={query.isFetching}
-                  label={t('common.refresh')}
-                  onClick={() => void query.refetch()}
-                />
-              </div>
+        <SplitLayout>
+          <SplitListPanel>
+            <SplitListHeader
+              title={t('roles.dictionary')}
+              extra={
+                <span className='inline-flex items-center gap-2'>
+                  {t('roles.listCount', { count: rolesSeeded.items.length })}
+                  <RefreshButton
+                    spinning={query.isFetching}
+                    label={t('common.refresh')}
+                    onClick={() => void query.refetch()}
+                  />
+                </span>
+              }
+            >
               <div className='relative'>
                 <MaterialIcon
                   name='search'
@@ -375,7 +366,7 @@ export function RolesPage() {
                   className='absolute top-2.5 left-3 text-muted-foreground'
                 />
                 <Input
-                  className='bg-transparent pl-9'
+                  className='h-9 bg-surface-light pl-9'
                   value={keyword}
                   placeholder={t('roles.search')}
                   onChange={(event) => setKeyword(event.target.value)}
@@ -386,20 +377,20 @@ export function RolesPage() {
                   }}
                 />
               </div>
-            </SurfaceCard>
-            <div className='flex flex-col gap-3'>
+            </SplitListHeader>
+            <SplitListBody>
               {query.isPending && !rolesSeeded.seeded ? (
-                <SurfaceCard>
+                <div className='p-4'>
                   <BlockSkeleton rows={5} />
-                </SurfaceCard>
+                </div>
               ) : filtered.length === 0 ? (
-                <SurfaceCard>
+                <div className='p-4'>
                   <EmptyPanel
                     dense
                     title={t('common.empty')}
                     description={t('common.noResult')}
                   />
-                </SurfaceCard>
+                </div>
               ) : (
                 filtered.map((role) => {
                   const active = current?.id === role.id
@@ -428,16 +419,20 @@ export function RolesPage() {
                       type='button'
                       onClick={() => chooseRole(role.id)}
                       className={cn(
-                        'w-full rounded-xl bg-surface-container-lowest p-4 text-left shadow-xs transition-all',
-                        active
-                          ? 'border-2 border-secondary shadow-sm ring-4 ring-secondary/10'
-                          : 'border border-border-light/80 hover:border-outline-variant hover:shadow-sm',
+                        splitListItemClass(active),
                         !role.enabled && 'opacity-80'
                       )}
                     >
-                      <span className='mb-2 flex items-center justify-between gap-2'>
-                        <span className='min-w-0 truncate font-code-sm text-xs font-semibold text-foreground-muted-light'>
-                          {role.code}
+                      <span className='mb-1.5 flex items-start justify-between gap-2'>
+                        <span
+                          className={cn(
+                            'line-clamp-1 font-body-md-medium',
+                            role.enabled
+                              ? 'text-foreground-light'
+                              : 'text-foreground-muted-light'
+                          )}
+                        >
+                          {role.name}
                         </span>
                         <Badge
                           tone={
@@ -455,17 +450,12 @@ export function RolesPage() {
                               : t('roles.statusStopped')}
                         </Badge>
                       </span>
-                      <h2
-                        className={cn(
-                          'mb-2 font-body-md-medium leading-snug',
-                          role.enabled
-                            ? 'text-on-surface'
-                            : 'text-foreground-muted-light'
-                        )}
-                      >
-                        {role.name}
-                      </h2>
-                      <span className='flex items-center justify-between gap-2 border-t border-border-light/60 pt-2 font-body-sm text-on-surface-variant'>
+                      <span className='mb-2.5 flex items-center gap-2 font-body-sm text-foreground-muted-light'>
+                        <span className='rounded border border-border-light bg-surface-light px-1.5 py-0.5 font-label-sm'>
+                          {role.code}
+                        </span>
+                      </span>
+                      <span className='flex items-center justify-between gap-2 font-label-sm text-foreground-muted-light'>
                         <span className='truncate'>
                           {t('roles.memberCount', { count: role.members })}
                           {isSuper
@@ -482,23 +472,25 @@ export function RolesPage() {
                   )
                 })
               )}
-              {!rolesSeeded.seeded && rolesTotal > pageSize ? (
-                <AppPagination
-                  page={page}
-                  pageSize={pageSize}
-                  total={rolesTotal}
-                  onPageChange={setPage}
-                  className='rounded-xl bg-surface-container-lowest px-2'
-                />
-              ) : null}
-            </div>
-          </section>
+            </SplitListBody>
+            {!rolesSeeded.seeded && rolesTotal > pageSize ? (
+              <AppPagination
+                page={page}
+                pageSize={pageSize}
+                total={rolesTotal}
+                onPageChange={setPage}
+                className='border-t border-border-light px-2 py-2'
+              />
+            ) : null}
+          </SplitListPanel>
           {query.isPending && !rolesSeeded.seeded ? (
-            <SurfaceCard className='border border-border-light/80 p-space-lg shadow-xs lg:col-span-8'>
+            <SplitMain>
+            <SurfaceCard className='border border-border-light/80 p-space-lg shadow-xs'>
               <BlockSkeleton rows={8} />
             </SurfaceCard>
+            </SplitMain>
           ) : current ? (
-            <div className='flex flex-col gap-space-lg lg:col-span-8'>
+            <SplitMain className='flex flex-col gap-space-lg'>
               <SurfaceCard className='overflow-hidden border border-border-light/80 shadow-xs'>
                 <div className='flex flex-wrap items-center justify-between gap-space-sm border-b border-border-light/60 bg-surface-muted-light/40 px-space-lg py-space-md'>
                   <div className='flex items-center gap-space-sm'>
@@ -709,16 +701,18 @@ export function RolesPage() {
                   onSave={() => publish('permissions')}
                 />
               </SurfaceCard>
-            </div>
+            </SplitMain>
           ) : (
-            <SurfaceCard className='border border-border-light/80 p-space-lg shadow-xs lg:col-span-8'>
+            <SplitMain>
+            <SurfaceCard className='border border-border-light/80 p-space-lg shadow-xs'>
               <EmptyPanel
                 title={t('common.empty')}
                 description={t('common.noResult')}
               />
             </SurfaceCard>
+            </SplitMain>
           )}
-        </div>
+        </SplitLayout>
       </PageStatus>
       {creating ? (
         <CreateRoleDialog

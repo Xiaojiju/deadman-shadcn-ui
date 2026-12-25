@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { useAuthority } from '@/api/authority'
 import { inboxApi, type InboxMessage } from '@/api/notifications'
 import { withSeed } from '@/lib/seeded-list'
-import { cn, formatDateTime } from '@/lib/utils'
+import { cn, formatDateTime, parseApiDateTime } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -228,7 +228,7 @@ function matchesScope(item: InboxMessage, scope: ScopeFilter) {
 }
 
 function matchesTime(item: InboxMessage, days: TimeFilter) {
-  const created = new Date(item.createdAt).getTime()
+  const created = parseApiDateTime(item.createdAt)?.getTime() ?? Number.NaN
   if (Number.isNaN(created)) return true
   const windowMs = Number(days) * 24 * 60 * 60 * 1000
   return Date.now() - created <= windowMs

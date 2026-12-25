@@ -5,7 +5,7 @@ import type { Position } from '@/types/system'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { auditApi, type AdminChange } from '@/api/audit'
-import { cn, formatDateTime } from '@/lib/utils'
+import { cn, formatDateTime, parseApiDateTime } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -171,12 +171,12 @@ function rangeStartParam(range: RangeKey) {
   const days = range === '30' ? 30 : range === '90' ? 90 : 180
   const date = new Date(Date.now() - days * 86_400_000)
   const pad = (part: number) => String(part).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
 }
 
 function withinRange(at: string, range: RangeKey) {
   if (range === 'all' || !at) return true
-  const time = new Date(at).getTime()
+  const time = parseApiDateTime(at)?.getTime() ?? Number.NaN
   if (Number.isNaN(time)) return true
   const days = range === '30' ? 30 : range === '90' ? 90 : 180
   return Date.now() - time <= days * 86_400_000
@@ -711,8 +711,8 @@ function TimelineCard({
 }
 
 function formatStamp(value: string) {
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
+  const date = parseApiDateTime(value)
+  if (!date) return value
   const pad = (part: number) => String(part).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
 }

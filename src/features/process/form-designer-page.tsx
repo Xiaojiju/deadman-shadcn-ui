@@ -36,9 +36,15 @@ import { useAuthority } from '@/api/authority'
 import { BlockSkeleton } from '@/components/business/block-skeleton'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
+import { PageHeader } from '@/components/business/page-header'
 import { Forbidden } from '@/components/business/page-state'
 import { SurfaceCard } from '@/components/business/surface-card'
 import {
+  EnvironmentPills,
+  HostTagInput,
+} from '@/features/process/form-choice-controls'
+import {
+  DEFAULT_ENVIRONMENT_OPTIONS,
   emptyFormSchema,
   parseFormSchema,
   SYSTEM_FIELD_META,
@@ -85,6 +91,8 @@ const TYPE_LABEL: Record<ProcessFormFieldType, string> = {
   department: 'copy.field.department',
   user: 'copy.field.user',
   file: 'copy.field.file',
+  environment: 'copy.field.environment',
+  hosts: 'copy.field.hosts',
   system_starter: 'copy.field.starter',
   system_dept: 'copy.field.dept',
   system_biz_no: 'copy.field.bizNo',
@@ -104,6 +112,8 @@ const TYPE_HINT: Partial<Record<ProcessFormFieldType, string>> = {
   department: 'copy.field.departmentHint',
   user: 'copy.field.userHint',
   file: 'copy.field.fileHint',
+  environment: 'copy.field.environmentHint',
+  hosts: 'copy.field.hostsHint',
   system_starter: 'copy.field.starterHint',
   system_dept: 'copy.field.deptHint',
   system_biz_no: 'copy.field.bizNoHint',
@@ -123,6 +133,8 @@ const TYPE_GLYPH: Record<ProcessFormFieldType, string> = {
   department: 'account_tree',
   user: 'group',
   file: 'upload_file',
+  environment: 'public',
+  hosts: 'dns',
   system_starter: SYSTEM_FIELD_META.STARTER.glyph,
   system_dept: SYSTEM_FIELD_META.DEPT.glyph,
   system_biz_no: SYSTEM_FIELD_META.BIZ_NO.glyph,
@@ -160,6 +172,12 @@ const PALETTE: {
         hint: TYPE_HINT.amount ?? '',
         glyph: 'payments',
       },
+      {
+        type: 'hosts',
+        label: TYPE_LABEL.hosts,
+        hint: TYPE_HINT.hosts ?? '',
+        glyph: 'dns',
+      },
     ],
   },
   {
@@ -184,6 +202,12 @@ const PALETTE: {
         label: TYPE_LABEL.checkbox,
         hint: TYPE_HINT.checkbox ?? '',
         glyph: 'check_box',
+      },
+      {
+        type: 'environment',
+        label: TYPE_LABEL.environment,
+        hint: TYPE_HINT.environment ?? '',
+        glyph: 'public',
       },
       {
         type: 'datetime',
@@ -578,7 +602,7 @@ function FormWorkbench({
           已保存的表单结构无法解析，当前从空白画布开始。保存后会覆盖原内容。
         </p>
       ) : null}
-      <div className='grid items-start gap-space-md xl:grid-cols-12'>
+      <div className='flex flex-col items-start gap-space-md xl:flex-row'>
         <PaletteColumn
           count={schema.fields.length}
           disabled={readonly}
@@ -725,84 +749,72 @@ function DesignerHeader({
 }) {
   const { wizard } = useSearch({ from: '/_app/process/models/form' })
   return (
-    <div className='flex flex-wrap items-start justify-between gap-3'>
-      <div className='flex min-w-0 flex-col gap-1.5'>
-        <Link
-          to='/process/models'
-          className='inline-flex w-fit items-center gap-1 font-body-sm text-on-surface hover:text-secondary'
-        >
-          <MaterialIcon name='arrow_back' size={16} />
-          返回流程定义列表
-        </Link>
-        <p className='font-label-sm text-foreground-muted-light'>
-          流程中心
-          <span className='px-1.5 text-outline-variant'>/</span>
-          模型定义
-          <span className='px-1.5 text-outline-variant'>/</span>
-          表单编排
-        </p>
-        <div className='flex flex-wrap items-center gap-2'>
-          <h1 className='font-headline-lg text-foreground-light'>
-            {i18n.t('copy.field.pageTitle')}
-          </h1>
-          <Badge tone='brand'>Form Builder</Badge>
-        </div>
-      </div>
-      <div className='flex flex-wrap items-center gap-2'>
-        <span
-          className={cn(
-            'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-label-sm',
-            hintTone === 'dirty' &&
-              'bg-status-warning-bg-light text-status-warning',
-            hintTone === 'pending' &&
-              'bg-secondary-fixed text-on-secondary-fixed',
-            hintTone === 'saved' &&
-              'bg-status-success-bg-light text-status-success',
-            hintTone === 'muted' &&
-              'bg-surface-container-low text-foreground-muted-light'
-          )}
-        >
+    <PageHeader
+      back={{ to: '/process/models', label: '返回流程定义列表' }}
+      crumbs={[
+        { label: '流程中心' },
+        { label: '模型定义', to: '/process/models' },
+        { label: '表单编排' },
+      ]}
+      title={i18n.t('copy.field.pageTitle')}
+      badge={<Badge tone='brand'>Form Builder</Badge>}
+      actions={
+        <>
           <span
             className={cn(
-              'size-1.5 rounded-full',
-              hintTone === 'dirty' && 'bg-status-warning',
-              hintTone === 'pending' && 'bg-secondary',
-              hintTone === 'saved' && 'bg-status-success',
-              hintTone === 'muted' && 'bg-outline-variant'
+              'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-label-sm',
+              hintTone === 'dirty' &&
+                'bg-status-warning-bg-light text-status-warning',
+              hintTone === 'pending' &&
+                'bg-secondary-fixed text-on-secondary-fixed',
+              hintTone === 'saved' &&
+                'bg-status-success-bg-light text-status-success',
+              hintTone === 'muted' &&
+                'bg-surface-container-low text-foreground-muted-light'
             )}
-          />
-          {saveHint}
-        </span>
-        {wizard === 'new' ? (
-          <Link
-            to='/process/models/workbench'
-            search={
-              definitionId ? { definitionId, mode: 'edit' } : { mode: 'edit' }
-            }
-            className={buttonVariants({ variant: 'outline' })}
           >
-            <MaterialIcon name='account_tree' size={16} />
-            跳过，进入流程编排
-          </Link>
-        ) : null}
-        <Button
-          variant='outline'
-          disabled={previewDisabled}
-          onClick={onPreview}
-        >
-          <MaterialIcon name='visibility' size={16} />
-          预览表单
-        </Button>
-        <Button
-          disabled={saveDisabled}
-          isLoading={saving}
-          onClick={onSave}
-          leftIcon={<MaterialIcon name='save' size={16} />}
-        >
-          保存并关联流程
-        </Button>
-      </div>
-    </div>
+            <span
+              className={cn(
+                'size-1.5 rounded-full',
+                hintTone === 'dirty' && 'bg-status-warning',
+                hintTone === 'pending' && 'bg-secondary',
+                hintTone === 'saved' && 'bg-status-success',
+                hintTone === 'muted' && 'bg-outline-variant'
+              )}
+            />
+            {saveHint}
+          </span>
+          {wizard === 'new' ? (
+            <Link
+              to='/process/models/workbench'
+              search={
+                definitionId ? { definitionId, mode: 'edit' } : { mode: 'edit' }
+              }
+              className={buttonVariants({ variant: 'outline' })}
+            >
+              <MaterialIcon name='account_tree' size={16} />
+              跳过，进入流程编排
+            </Link>
+          ) : null}
+          <Button
+            variant='outline'
+            disabled={previewDisabled}
+            onClick={onPreview}
+          >
+            <MaterialIcon name='visibility' size={16} />
+            预览表单
+          </Button>
+          <Button
+            disabled={saveDisabled}
+            isLoading={saving}
+            onClick={onSave}
+            leftIcon={<MaterialIcon name='save' size={16} />}
+          >
+            保存并关联流程
+          </Button>
+        </>
+      }
+    />
   )
 }
 
@@ -819,7 +831,7 @@ function PaletteColumn({
 }) {
   const capped = count >= FIELD_LIMIT
   return (
-    <SurfaceCard className='flex flex-col gap-space-md border border-border-light p-space-md xl:sticky xl:top-4 xl:col-span-3 xl:max-h-[calc(100vh-6.5rem)] xl:overflow-y-auto'>
+    <SurfaceCard className='flex w-full shrink-0 flex-col gap-space-md border border-border-light p-space-md xl:sticky xl:top-4 xl:w-[330px] xl:max-h-[calc(100vh-6.5rem)] xl:overflow-y-auto'>
       <div className='flex items-center justify-between border-b border-border-light/60 pb-2'>
         <div>
           <h2 className='font-headline-sm'>{i18n.t('copy.field.library')}</h2>
@@ -933,7 +945,7 @@ function CanvasColumn({
   }
 
   return (
-    <div className='flex flex-col gap-space-md xl:col-span-6'>
+    <div className='flex min-w-0 w-full flex-1 flex-col gap-space-md'>
       <SurfaceCard className='flex flex-col gap-space-md border border-border-light p-space-md'>
         <div className='flex flex-wrap items-start justify-between gap-2'>
           <div className='min-w-0'>
@@ -1244,7 +1256,7 @@ function InspectorColumn({
   onRemove: () => void
 }) {
   return (
-    <SurfaceCard className='flex flex-col gap-space-md border border-border-light p-space-md xl:sticky xl:top-4 xl:col-span-3 xl:max-h-[calc(100vh-6.5rem)] xl:overflow-y-auto'>
+    <SurfaceCard className='flex w-full shrink-0 flex-col gap-space-md border border-border-light p-space-md xl:sticky xl:top-4 xl:w-[330px] xl:max-h-[calc(100vh-6.5rem)] xl:overflow-y-auto'>
       <Tabs
         value={tab}
         onValueChange={(value) => onTabChange(value as InspectorTab)}
@@ -1619,6 +1631,25 @@ function FieldControlPreview({ field }: { field: ProcessFormField }) {
       </div>
     )
   }
+  if (field.type === 'environment') {
+    const options = field.options ?? []
+    return (
+      <EnvironmentPills
+        options={options}
+        value={options[0]?.value}
+        disabled
+      />
+    )
+  }
+  if (field.type === 'hosts') {
+    return (
+      <HostTagInput
+        value={['prod-k8s-node-01', 'rds-mysql-core-ro']}
+        placeholder={placeholder}
+        disabled
+      />
+    )
+  }
   if (field.type === 'radio' || field.type === 'checkbox') {
     const options = field.options ?? []
     if (options.length === 0) {
@@ -1731,7 +1762,7 @@ function FormPreview({ schema }: { schema: ProcessFormSchema }) {
   )
 }
 
-/** 新建字段：系统控件带上 systemControl；选项类控件不预填选项，由编排者自行添加。 */
+/** 新建字段：系统控件带上 systemControl；目标环境预填设计稿选项，其余选项类由编排者自行添加。 */
 function createField(
   type: ProcessFormFieldType,
   existing: ProcessFormField[]
@@ -1746,7 +1777,12 @@ function createField(
     placeholder: hintKey ? i18n.t(hintKey) : '',
     width: 'full',
     conditionVar: false,
-    options: needsOptions(type) ? [] : undefined,
+    options:
+      type === 'environment'
+        ? DEFAULT_ENVIRONMENT_OPTIONS.map((option) => ({ ...option }))
+        : needsOptions(type)
+          ? []
+          : undefined,
     systemControl: system,
     triggerEvent: null,
   }
@@ -1778,7 +1814,12 @@ function uniqueOptionValue(options: ProcessFormOption[], start: number) {
 }
 
 function needsOptions(type: ProcessFormFieldType) {
-  return type === 'select' || type === 'radio' || type === 'checkbox'
+  return (
+    type === 'select' ||
+    type === 'radio' ||
+    type === 'checkbox' ||
+    type === 'environment'
+  )
 }
 
 function isSystemType(type: ProcessFormFieldType) {

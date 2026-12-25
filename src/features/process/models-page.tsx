@@ -1,19 +1,12 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
-import type { Department, Position, Role, User } from '@/types/system'
+import type { Department, Position } from '@/types/system'
 import {
   DndContext,
   DragOverlay,
   PointerSensor,
   useDraggable,
-  useDroppable,
   useSensor,
   useSensors,
   type DragEndEvent,
@@ -28,13 +21,12 @@ import {
 } from '@/api/dictionaries'
 import {
   definitionsApi,
-  instancesApi,
+  processDirectoryApi,
   type FlowDefinitionDetail,
 } from '@/api/process'
-import { departmentsApi, positionsApi, rolesApi, usersApi } from '@/api/system'
-import { cn, formatDateTime } from '@/lib/utils'
+import { positionsApi, rolesApi } from '@/api/system'
+import { cn } from '@/lib/utils'
 import { useTreeExpansion } from '@/hooks/use-tree-expansion'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog } from '@/components/ui/dialog'
@@ -52,8 +44,6 @@ import { MaterialIcon } from '@/components/business/material-icon'
 import { PageHeader } from '@/components/business/page-header'
 import { Forbidden } from '@/components/business/page-state'
 import { SurfaceCard } from '@/components/business/surface-card'
-import { UserIdentity } from '@/components/business/user-identity'
-import { toUserIdentity } from '@/components/business/user-identity-data'
 import {
   RoleAssigneePicker,
   UserAssigneePicker,
@@ -71,6 +61,12 @@ import {
   type LinearStage,
 } from '@/features/process/dsl-mapper'
 import { parseFormSchema } from '@/features/process/form-schema'
+import {
+  mapDirectoryDepartments,
+  mapDirectoryUsers,
+} from '@/features/process/process-directory'
+import { ProcessFlowPreview } from '@/features/process/process-flow-preview'
+import { WorkbenchCanvas } from '@/features/process/workbench-canvas'
 
 const STRUCTURE = [
   {
@@ -88,13 +84,6 @@ const STRUCTURE = [
     hint: 'copy.palette.branchHint',
   },
   {
-    id: 'gateway',
-    mark: 'copy.palette.gatewayMark',
-    markClass: 'bg-status-warning-bg-light text-status-warning',
-    label: 'copy.palette.gateway',
-    hint: 'copy.palette.gatewayHint',
-  },
-  {
     id: 'parallel',
     mark: 'copy.palette.parallelMark',
     markClass: 'bg-surface-container-high text-on-surface',
@@ -102,11 +91,11 @@ const STRUCTURE = [
     hint: 'copy.palette.parallelHint',
   },
   {
-    id: 'inclusive',
-    mark: 'copy.palette.inclusiveMark',
-    markClass: 'bg-status-info-bg-light text-status-info',
-    label: 'copy.palette.inclusive',
-    hint: 'copy.palette.inclusiveHint',
+    id: 'subprocess',
+    mark: 'copy.palette.subprocessMark',
+    markClass: 'bg-primary-fixed text-on-primary-fixed',
+    label: 'copy.palette.subprocess',
+    hint: 'copy.palette.subprocessHint',
   },
 ] as const
 
@@ -118,6 +107,14 @@ const NODES = [
     label: 'copy.palette.approve',
     hint: 'copy.palette.approveHint',
     core: true,
+  },
+  {
+    id: 'gateway',
+    mark: 'copy.palette.gatewayMark',
+    markClass: 'bg-status-warning-bg-light text-status-warning',
+    label: 'copy.palette.gateway',
+    hint: 'copy.palette.gatewayHint',
+    core: false,
   },
   {
     id: 'service',
@@ -234,12 +231,13 @@ const DECISIONS = [
   { id: 'SINGLE', icon: 'person', label: 'copy.decision.single' },
   { id: 'ALL', icon: 'group', label: 'copy.decision.all' },
   { id: 'ANY', icon: 'how_to_reg', label: 'copy.decision.any' },
+  { id: 'SEQ', icon: 'low_priority', label: 'copy.decision.seq' },
 ] as const
 
 const ASSIGNEE_SOURCES = [
-  { id: 'USER', label: 'copy.assignee.user' },
-  { id: 'ROLE', label: 'copy.assignee.role' },
   { id: 'MANAGER', label: 'copy.assignee.manager' },
+  { id: 'ROLE', label: 'copy.assignee.role' },
+  { id: 'USER', label: 'copy.assignee.user' },
 ] as const
 
 type ConditionRow = {
@@ -389,10 +387,6 @@ type Stage = Omit<LinearStage, 'kind'> & {
 /** 新建工作台不预置阶段，避免带出默认审批节点。 */
 const INITIAL_STAGES: Stage[] = []
 
-function countNodes(stages: Stage[]) {
-  return stages.length + 2
-}
-
 function toLinearStages(stages: Stage[]): LinearStage[] {
   return stages
     .filter(
@@ -490,7 +484,7 @@ export function ProcessModelsPage({
   initialDefinitionId?: string
   mode?: 'view' | 'edit'
 } = {}) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { canOpen, isPending: authPending } = useAuthority()
   const queryClient = useQueryClient()
@@ -503,7 +497,6 @@ export function ProcessModelsPage({
   const [defStatus, setDefStatus] = useState<string>('DRAFT')
   const [defVersion, setDefVersion] = useState<number>(0)
   const [publishOpen, setPublishOpen] = useState(false)
-  const [publishPick, setPublishPick] = useState<string>()
   const [title, setTitle] = useState('未命名流程')
   const [category, setCategory] = useState('')
   const [urgency, setUrgency] = useState<(typeof URGENCY)[number]>('常规')
@@ -512,7 +505,6 @@ export function ProcessModelsPage({
   const [formSchemaJson, setFormSchemaJson] = useState<string | null>(null)
   const [stages, setStages] = useState<Stage[]>(INITIAL_STAGES)
   const [selected, setSelected] = useState(0)
-  const [folded, setFolded] = useState<Record<string, boolean>>({})
   const [propTab, setPropTab] = useState<'node' | 'global'>('node')
   const [simulator, setSimulator] = useState(false)
   const [caseId, setCaseId] = useState<CaseId>('D')
@@ -530,6 +522,18 @@ export function ProcessModelsPage({
     mail: true,
     webhook: true,
   })
+  const [savedAt, setSavedAt] = useState<Date>()
+  const [savedSnapshot, setSavedSnapshot] = useState(() =>
+    JSON.stringify({
+      title: '未命名流程',
+      category: '',
+      urgency: '常规',
+      scope: 'ALL',
+      startScopeRefs: '',
+      stages: INITIAL_STAGES,
+    })
+  )
+  const [previewOpen, setPreviewOpen] = useState(false)
 
   const categoryDictQuery = useQuery({
     queryKey: ['dict-options', PROCESS_FLOW_CATEGORY_CODE],
@@ -541,13 +545,11 @@ export function ProcessModelsPage({
     queryFn: () => definitionsApi.versions(defKey!),
     enabled: Boolean(defKey),
   })
-  const usersQuery = useQuery({
-    queryKey: ['users'],
-    queryFn: () => usersApi.list(),
-  })
-  const departmentsQuery = useQuery({
-    queryKey: ['departments'],
-    queryFn: () => departmentsApi.list(),
+  /** 选人目录不受用户管理数据权限裁剪，避免点部门后右侧用户列表为空。 */
+  const directoryQuery = useQuery({
+    queryKey: ['process-directory'],
+    queryFn: () => processDirectoryApi.get(),
+    staleTime: 60_000,
   })
   const rolesQuery = useQuery({
     queryKey: ['roles'],
@@ -560,8 +562,14 @@ export function ProcessModelsPage({
   })
   /** 不再默认选中首个用户，审批人由编排者显式配置。 */
   const defaultAssigneeId = ''
-  const users = usersQuery.data ?? []
-  const departments = departmentsQuery.data ?? []
+  const users = useMemo(
+    () => mapDirectoryUsers(directoryQuery.data?.users ?? []),
+    [directoryQuery.data]
+  )
+  const departments = useMemo(
+    () => mapDirectoryDepartments(directoryQuery.data?.departments ?? []),
+    [directoryQuery.data]
+  )
   const roles = rolesQuery.data ?? []
   const positions = positionsQuery.data ?? []
   const flowCategories = categoryDictQuery.data
@@ -576,17 +584,36 @@ export function ProcessModelsPage({
   )
 
   const stage = stages[selected]
-  const nodeTotal = countNodes(stages)
-  const capabilityBadge = useMemo(() => {
-    const tags: string[] = []
-    if (stages.some((item) => item.kind === 'gateway')) tags.push('Gateway')
-    if (stages.some((item) => item.kind === 'inclusive')) tags.push('Inclusive')
-    if (stages.some((item) => item.kind === 'parallel')) tags.push('Parallel')
-    if (stages.some((item) => item.assigneeType === 'MANAGER')) {
-      tags.push('Manager')
+
+  const previewResult = useMemo(() => {
+    try {
+      return {
+        dsl: stagesToDsl({
+          title,
+          category: effectiveCategory,
+          urgency,
+          defKey,
+          startScopeType: scope,
+          startScopeRefs,
+          stages: toLinearStages(stages),
+        }),
+        error: null as string | null,
+      }
+    } catch (error) {
+      return {
+        dsl: null,
+        error: error instanceof Error ? error.message : '当前画布无法预览',
+      }
     }
-    return tags.length ? tags.join(' · ') : 'Serial'
-  }, [stages])
+  }, [
+    title,
+    effectiveCategory,
+    urgency,
+    defKey,
+    scope,
+    startScopeRefs,
+    stages,
+  ])
 
   const buildDsl = () =>
     stagesToDsl({
@@ -606,22 +633,70 @@ export function ProcessModelsPage({
       })),
     })
 
-  const saveMutation = useMutation({
-    mutationFn: async () => {
-      if (readOnly) throw new Error('只读模式下不可保存')
-      if (!title.trim()) throw new Error('请填写流程标题')
-      const dsl = buildDsl()
-      if (definitionId && defStatus === 'DRAFT') {
-        return definitionsApi.update(definitionId, dsl)
+  const canvasSnapshot = useMemo(
+    () =>
+      JSON.stringify({
+        title,
+        category: effectiveCategory,
+        urgency,
+        scope,
+        startScopeRefs,
+        stages,
+      }),
+    [title, effectiveCategory, urgency, scope, startScopeRefs, stages]
+  )
+  const dirty = savedSnapshot !== canvasSnapshot
+
+  /** 把当前画布 DSL 写入草稿：已有草稿则更新，已发布则复用或派生草稿后再写入。 */
+  async function persistDraft() {
+    if (readOnly) throw new Error('只读模式下不可保存')
+    if (!title.trim()) throw new Error('请填写流程标题')
+    const dsl = buildDsl()
+    if (definitionId && defStatus === 'DRAFT') {
+      return definitionsApi.update(definitionId, dsl)
+    }
+    if (defKey) {
+      const versions =
+        versionsQuery.data ?? (await definitionsApi.versions(defKey))
+      const existingDraft = versions.find((item) => item.status === 'DRAFT')
+      if (existingDraft) {
+        return definitionsApi.update(existingDraft.id, dsl)
       }
-      return definitionsApi.create(dsl)
-    },
+      if (definitionId) {
+        const forked = await definitionsApi.forkDraft(definitionId)
+        return definitionsApi.update(forked.id, dsl)
+      }
+    }
+    return definitionsApi.create(dsl)
+  }
+
+  const saveMutation = useMutation({
+    mutationFn: persistDraft,
     onSuccess: (detail) => {
       applyDefinition(detail)
       queryClient.invalidateQueries({ queryKey: ['process-definitions'] })
       queryClient.invalidateQueries({
         queryKey: ['process-definition-versions'],
       })
+      setSavedAt(new Date())
+      setSavedSnapshot(
+        JSON.stringify({
+          title: detail.title || detail.dsl.meta.title,
+          category: detail.category || detail.dsl.meta.category || '',
+          urgency:
+            detail.urgency === 'IMPORTANT'
+              ? '重要关注'
+              : detail.urgency === 'URGENT'
+                ? '紧急阻断'
+                : '常规',
+          scope: normalizeStartScope(detail.dsl.meta.startScopeType),
+          startScopeRefs:
+            normalizeStartScope(detail.dsl.meta.startScopeType) === 'ALL'
+              ? ''
+              : (detail.dsl.meta.startScopeRefs ?? ''),
+          stages: fromDetail(detail).stages,
+        })
+      )
       setLocalNote(`草稿已保存：${detail.defKey}`)
       // 新建首次保存后同步 URL，避免刷新丢定义或标题被空白草稿覆盖
       if (!initialDefinitionId || initialDefinitionId !== detail.id) {
@@ -636,22 +711,14 @@ export function ProcessModelsPage({
   })
 
   const publishMutation = useMutation({
-    mutationFn: async (targetId?: string) => {
+    mutationFn: async () => {
       if (readOnly) throw new Error('只读模式下不可发布')
-      if (!title.trim()) throw new Error('请填写流程标题')
-      const id = targetId ?? definitionId
-      if (!id) {
-        const saved = await definitionsApi.create(buildDsl())
-        return definitionsApi.publish(saved.id)
-      }
-      if (defStatus === 'DRAFT' && id === definitionId) {
-        await definitionsApi.update(id, buildDsl())
-      }
-      return definitionsApi.publish(id)
+      // 发布前必须先把当前画布 DSL 写入草稿，避免只发布了空白/旧快照
+      const saved = await persistDraft()
+      return definitionsApi.publish(saved.id)
     },
     onSuccess: (detail) => {
       setPublishOpen(false)
-      setPublishPick(undefined)
       queryClient.invalidateQueries({ queryKey: ['process-definitions'] })
       queryClient.invalidateQueries({
         queryKey: ['process-definition-versions'],
@@ -661,27 +728,6 @@ export function ProcessModelsPage({
       })
       setLocalNote(`已发布：${detail.defKey} v${detail.version}`)
       void navigate({ to: '/process/models' })
-    },
-    onError: (error: Error) => setLocalNote(error.message),
-  })
-
-  const startMutation = useMutation({
-    mutationFn: async () => {
-      if (!defKey || defStatus !== 'PUBLISHED') {
-        throw new Error('请先发布流程定义后再发起')
-      }
-      return instancesApi.start({
-        defKey,
-        formJson: JSON.stringify({
-          source: 'models-page',
-          title,
-        }),
-      })
-    },
-    onSuccess: (detail) => {
-      queryClient.invalidateQueries({ queryKey: ['process-tasks'] })
-      queryClient.invalidateQueries({ queryKey: ['process-instances'] })
-      setLocalNote(`已发起实例 ${detail.bizNo}`)
     },
     onError: (error: Error) => setLocalNote(error.message),
   })
@@ -708,9 +754,21 @@ export function ProcessModelsPage({
   const applyLoadedDefinition = useCallback(
     (detail: FlowDefinitionDetail) => {
       applyDefinition(detail)
-      setLocalNote(
-        `已加载定义 ${detail.defKey} v${detail.version}（${detail.status}）`
+      const next = fromDetail(detail)
+      const nextScope = normalizeStartScope(detail.dsl.meta.startScopeType)
+      setSavedSnapshot(
+        JSON.stringify({
+          title: next.title,
+          category: next.category,
+          urgency: (next.urgency as (typeof URGENCY)[number]) || '常规',
+          scope: nextScope,
+          startScopeRefs:
+            nextScope === 'ALL' ? '' : (detail.dsl.meta.startScopeRefs ?? ''),
+          stages: next.stages,
+        })
       )
+      setSavedAt(undefined)
+      setLocalNote(undefined)
     },
     [applyDefinition]
   )
@@ -754,6 +812,17 @@ export function ProcessModelsPage({
     setFormSchemaJson(null)
     setStages([])
     setSelected(0)
+    setSavedAt(undefined)
+    setSavedSnapshot(
+      JSON.stringify({
+        title: '未命名流程',
+        category: '',
+        urgency: '常规',
+        scope: 'ALL',
+        startScopeRefs: '',
+        stages: [],
+      })
+    )
     setLocalNote('已新建空白草稿，请从左侧节点库拖入阶段后保存。')
   }
 
@@ -786,15 +855,15 @@ export function ProcessModelsPage({
     }
     const at = insertAt ?? Math.min(selected + 1, stages.length)
     if (kind === 'gateway') {
-      if (stages.some((item) => item.kind === 'gateway')) {
-        setLocalNote('画布已有互斥网关，当前版本仅支持一个。')
-        return
-      }
+      const gatewayIndex =
+        stages.filter((item) => item.kind === 'gateway').length + 1
       const gw: Stage = {
         ...amountGatewayStage(defaultAssigneeId),
         kind: 'gateway',
         preset: false,
         notes: [],
+        title: gatewayIndex > 1 ? `条件路由网关 ${gatewayIndex}` : '条件路由网关',
+        nodeName: '',
       }
       setStages((current) => {
         const next = [...current]
@@ -802,7 +871,7 @@ export function ProcessModelsPage({
         return next
       })
       setSelected(at)
-      setLocalNote('已插入金额互斥网关，可在其后继续追加终审等审批阶段。')
+      setLocalNote('已插入条件路由网关，请填写分支名称、条件和审批人。')
       return
     }
     if (kind === 'parallel') {
@@ -890,10 +959,10 @@ export function ProcessModelsPage({
     const index = stages.length + 1
     const next: Stage = {
       id: nextId('s'),
-      title: label,
+      title: '审批节点',
       kind: 'approve',
       preset: false,
-      nodeName: label,
+      nodeName: '',
       nodeCode: `approve_${index}`,
       notes: [],
       body: hint,
@@ -908,7 +977,7 @@ export function ProcessModelsPage({
       return copy
     })
     setSelected(at)
-    setLocalNote('已追加审批阶段，保存草稿后生效。')
+      setLocalNote('已追加审批节点，请填写节点名称并配置审批人。')
   }
 
   function appendNode(label: string, nodeId?: string, insertAt?: number) {
@@ -957,22 +1026,14 @@ export function ProcessModelsPage({
         setLocalNote(t('copy.palette.startNote'))
         return
       }
+      if (item.id === 'subprocess') {
+        setLocalNote(t('copy.palette.subprocessNote'))
+        return
+      }
       addStage(label, hint, 'approve', insertAt)
       return
     }
     appendNode(t(item.label), item.id, insertAt)
-  }
-
-  function moveStage(index: number, dir: -1 | 1) {
-    const target = index + dir
-    if (target < 0 || target >= stages.length) return
-    setStages((current) => {
-      const next = [...current]
-      const [item] = next.splice(index, 1)
-      next.splice(target, 0, item)
-      return next
-    })
-    setSelected(target)
   }
 
   function removeStage(index: number) {
@@ -1166,10 +1227,6 @@ export function ProcessModelsPage({
       : defStatus === 'DRAFT'
         ? 'DRAFT'
         : `v${defVersion}`
-  const draftVersions = (versionsQuery.data ?? []).filter(
-    (item) => item.status === 'DRAFT'
-  )
-
   if (!authPending && !allowed) return <Forbidden />
 
   return (
@@ -1180,181 +1237,103 @@ export function ProcessModelsPage({
       onDragCancel={() => setPaletteDrag(null)}
     >
       <div className='space-y-space-md'>
-        <div className='flex flex-wrap items-center gap-2 font-body-sm text-foreground-muted-light'>
-          <Link
-            to='/process/models'
-            className='inline-flex items-center gap-1 font-body-md-medium text-secondary hover:text-on-surface'
-          >
-            <MaterialIcon name='arrow_back' size={16} />
-            返回流程定义列表
-          </Link>
-          <span className='text-outline-variant'>/</span>
-          <span>流程中心</span>
-          <span className='text-outline-variant'>/</span>
-          <span className='font-body-md-medium text-on-surface'>
-            编排工作台
-          </span>
-        </div>
         <PageHeader
+          back={{ to: '/process/models', label: '返回流程定义列表' }}
+          crumbs={[{ label: '流程中心' }, { label: '编排工作台' }]}
           title={t('copy.model.title')}
           badge={
-            <>
-              <Badge tone='brand'>{versionLabel} Canvas</Badge>
-              <Badge>{capabilityBadge}</Badge>
-              <Badge>{statusLabel}</Badge>
-            </>
+            <span className='rounded-full bg-secondary-fixed px-2 py-0.5 font-code-sm font-medium text-secondary'>
+              {versionLabel} Canvas
+            </span>
           }
           description='基于 DAG 拓扑执行模型与角色权限池，可视化编排多级审批分支、SLA 流转时限与自动化系统集成接口。'
           actions={
             <>
-              {defKey ? (
-                <Select
-                  value={definitionId}
-                  onValueChange={(id) => {
-                    if (!id) return
-                    void loadDefinition(id)
-                  }}
-                >
-                  <SelectTrigger className='w-55'>
-                    <SelectValue placeholder='切换版本' />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(versionsQuery.data ?? []).map((item) => (
-                      <SelectItem key={item.id} value={item.id}>
-                        {item.status === 'DRAFT' ? '草稿' : `v${item.version}`}{' '}
-                        · {item.status} ·{' '}
-                        {formatDateTime(item.updateTime, i18n.language)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              ) : null}
-              <Link
-                to='/process/models/form'
-                search={{ definitionId }}
-                disabled={!definitionId}
-                className={cn(
-                  'inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-border bg-background px-3 text-sm font-medium transition-colors hover:bg-accent',
-                  !definitionId && 'pointer-events-none opacity-50'
-                )}
+              <div className='flex items-center gap-1.5 rounded-lg border border-border-light bg-surface-muted-light px-3 py-1.5 font-label-sm text-foreground-muted-light'>
+                <span
+                  className={cn(
+                    'h-2 w-2 rounded-full',
+                    dirty
+                      ? 'bg-status-warning'
+                      : savedAt
+                        ? 'animate-pulse bg-status-success'
+                        : 'bg-outline-variant'
+                  )}
+                />
+                <span>
+                  {dirty
+                    ? '有未保存更改'
+                    : savedAt
+                      ? `草稿已保存 ${String(savedAt.getHours()).padStart(2, '0')}:${String(savedAt.getMinutes()).padStart(2, '0')}`
+                      : statusLabel}
+                </span>
+              </div>
+              <button
+                type='button'
+                className='inline-flex items-center gap-1 rounded-lg border border-border-light bg-surface-subtle-light px-3.5 py-1.5 font-label-md text-on-surface hover:bg-surface-container'
+                onClick={() => setPreviewOpen(true)}
               >
-                <MaterialIcon name='dynamic_form' size={16} />
-                表单编排
-              </Link>
-              <Button
-                variant='outline'
+                <MaterialIcon name='visibility' size={18} />
+                预览流程
+              </button>
+              <button
+                type='button'
                 disabled={readOnly || saveMutation.isPending}
+                className='inline-flex items-center gap-1 rounded-lg border border-border-light bg-surface-container-low px-3.5 py-1.5 font-label-md text-on-surface hover:bg-surface-container-high disabled:opacity-50'
                 onClick={() => saveMutation.mutate()}
               >
-                <MaterialIcon name='bookmark' size={16} />
-                存为模板
-              </Button>
-              <Button
-                variant='outline'
-                disabled={
-                  startMutation.isPending ||
-                  defStatus !== 'PUBLISHED' ||
-                  !defKey
-                }
-                onClick={() => startMutation.mutate()}
-              >
-                <MaterialIcon name='play_arrow' size={16} />
-                发起实例
-              </Button>
-              <Button
+                <MaterialIcon name='save' size={18} />
+                保存为草稿
+              </button>
+              <button
+                type='button'
                 disabled={readOnly || publishMutation.isPending}
-                onClick={() => {
-                  setPublishPick(
-                    defStatus === 'DRAFT' ? definitionId : draftVersions[0]?.id
-                  )
-                  setPublishOpen(true)
-                }}
+                className='inline-flex items-center gap-1.5 rounded-lg bg-secondary px-4 py-1.5 font-label-md text-on-secondary shadow-sm hover:bg-secondary-container active:scale-95 disabled:opacity-50'
+                onClick={() => setPublishOpen(true)}
               >
-                <MaterialIcon name='rocket_launch' size={16} />
+                <MaterialIcon name='rocket_launch' size={18} />
                 发布并生效流程
-              </Button>
+              </button>
             </>
           }
         />
-        <p className='font-label-sm text-foreground-muted-light'>
-          {localNote ??
-            (readOnly
-              ? '当前为只读详情，切换到编辑或从列表进入可改草稿。'
-              : t('process.gap'))}
-        </p>
+        {localNote || readOnly ? (
+          <p className='px-1 font-label-sm text-foreground-muted-light'>
+            {localNote ?? '当前为只读详情，切换到编辑或从列表进入可改草稿。'}
+          </p>
+        ) : null}
         <Dialog
           open={publishOpen}
           onClose={() => setPublishOpen(false)}
           title='发布流程版本'
-          description='选择要发布的草稿版本；发布后将覆盖当前已生效版本，历史版本保留为 DEPRECATED。'
+          description='将先保存当前画布草稿，再发布生效；发布后将覆盖当前已生效版本，历史版本保留为 DEPRECATED。'
           footer={
             <>
               <Button variant='outline' onClick={() => setPublishOpen(false)}>
                 取消
               </Button>
               <Button
-                disabled={!publishPick || publishMutation.isPending}
-                onClick={() => publishMutation.mutate(publishPick)}
+                disabled={publishMutation.isPending}
+                onClick={() => publishMutation.mutate()}
               >
                 确认发布
               </Button>
             </>
           }
         >
-          <div className='space-y-2'>
-            {(versionsQuery.data ?? []).length === 0 ? (
-              <p className='font-body-sm text-foreground-muted-light'>
-                暂无版本记录，将发布当前画布为新版本。
-              </p>
-            ) : (
-              (versionsQuery.data ?? []).map((item) => {
-                const disabled = item.status !== 'DRAFT'
-                return (
-                  <label
-                    key={item.id}
-                    className={cn(
-                      'flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5',
-                      publishPick === item.id
-                        ? 'border-secondary bg-secondary-fixed/30'
-                        : 'border-border-light',
-                      disabled && 'cursor-not-allowed opacity-60'
-                    )}
-                  >
-                    <input
-                      type='radio'
-                      className='mt-1'
-                      name='publish-version'
-                      disabled={disabled}
-                      checked={publishPick === item.id}
-                      onChange={() => setPublishPick(item.id)}
-                    />
-                    <span className='min-w-0 flex-1'>
-                      <span className='block font-body-md-medium text-on-surface'>
-                        {item.status === 'DRAFT'
-                          ? '草稿（待发布）'
-                          : `v${item.version}`}{' '}
-                        · {item.status}
-                      </span>
-                      <span className='font-label-sm text-foreground-muted-light'>
-                        更新时间：
-                        {formatDateTime(item.updateTime, i18n.language) || '—'}
-                        {item.publishedAt
-                          ? ` · 发布时间：${formatDateTime(item.publishedAt, i18n.language)}`
-                          : ''}
-                      </span>
-                    </span>
-                  </label>
-                )
-              })
-            )}
-          </div>
+          <p className='font-body-sm text-foreground-muted-light'>
+            确认后将保存当前画布中的流程 DSL，并立即发布生效。
+            {dirty ? ' 当前画布有未保存更改，发布前会先写入草稿。' : ''}
+          </p>
         </Dialog>
 
-        <div className='grid items-start gap-space-md xl:grid-cols-12'>
-          <SurfaceCard className='flex flex-col gap-space-md border border-border-light p-space-md xl:sticky xl:top-4 xl:col-span-3'>
+        <div className='flex flex-col items-start gap-space-md xl:flex-row'>
+          <SurfaceCard className='flex w-full shrink-0 flex-col gap-space-md border border-border-light p-space-md xl:sticky xl:top-4 xl:w-[330px]'>
             <div className='flex items-center justify-between border-b border-border-light/60 pb-2'>
               <div>
-                <h2 className='font-headline-sm'>{t('process.nodeLibrary')}</h2>
+                <h2 className='font-headline-sm font-semibold text-foreground-light'>
+                  节点库 / 流程组件
+                </h2>
                 <p className='mt-0.5 font-label-sm text-foreground-muted-light'>
                   拖拽到中间画布，或点击追加
                 </p>
@@ -1377,10 +1356,11 @@ export function ProcessModelsPage({
               title='流程节点元素 (Nodes)'
               group='nodes'
               items={NODES}
+              className='border-t border-border-light/60 pt-1'
               onPick={(item) => applyPaletteItem('nodes', item)}
             />
             <div className='flex items-center justify-between border-t border-border-light/60 pt-2 font-label-sm text-foreground-muted-light'>
-              <span>节点上限：{nodeTotal} / 20 个</span>
+              <span>节点上限：20 个</span>
               <button
                 type='button'
                 className='text-secondary'
@@ -1391,23 +1371,60 @@ export function ProcessModelsPage({
             </div>
           </SurfaceCard>
 
-          <div className='space-y-space-md xl:col-span-6'>
+          <div className='min-w-0 w-full flex-1 space-y-space-md'>
             <SurfaceCard className='space-y-space-md border border-border-light p-space-md'>
-              <div className='flex items-center justify-between gap-2'>
-                <span className='inline-flex items-center gap-1.5 font-label-sm font-semibold text-on-surface'>
+              <div className='flex flex-wrap items-center justify-between gap-2'>
+                <span className='inline-flex items-center gap-1.5 font-label-md font-semibold text-foreground-light'>
                   <MaterialIcon
                     name='account_tree'
                     size={18}
                     className='text-secondary'
                   />
-                  {t('process.flowBasics')}
+                  流程基础属性与触发策略
                 </span>
-                <span className='font-label-sm text-foreground-muted-light'>
-                  运行时版本:{' '}
-                  <strong className='font-code-sm text-on-surface'>
-                    v3.4-RELEASE
-                  </strong>
-                </span>
+                <div className='flex flex-wrap items-center gap-2'>
+                  {defKey ? (
+                    <Select
+                      value={definitionId}
+                      onValueChange={(id) => {
+                        if (!id) return
+                        void loadDefinition(id)
+                      }}
+                    >
+                      <SelectTrigger className='h-8 w-44 border-border-light/60 bg-surface-subtle-light'>
+                        <SelectValue placeholder='切换版本' />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(versionsQuery.data ?? []).map((item) => (
+                          <SelectItem key={item.id} value={item.id}>
+                            {item.status === 'DRAFT'
+                              ? '草稿'
+                              : `v${item.version}`}{' '}
+                            · {item.status}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : null}
+                  <Link
+                    to='/process/models/form'
+                    search={{ definitionId }}
+                    disabled={!definitionId}
+                    className={cn(
+                      'inline-flex items-center gap-1 rounded-lg border border-border-light bg-surface-subtle-light px-2.5 py-1 font-label-sm text-on-surface hover:bg-surface-container',
+                      !definitionId && 'pointer-events-none opacity-50'
+                    )}
+                  >
+                    <MaterialIcon name='dynamic_form' size={16} />
+                    表单编排
+                  </Link>
+                  <span className='font-label-sm text-foreground-muted-light'>
+                    运行时版本:{' '}
+                    <strong className='font-code-sm text-on-surface'>
+                      {versionLabel === 'DRAFT' ? 'DRAFT' : versionLabel}
+                    </strong>
+                  </span>
+                </div>
               </div>
               <div>
                 <div className='mb-1.5 flex justify-between font-label-sm'>
@@ -1422,6 +1439,9 @@ export function ProcessModelsPage({
                 <Input
                   maxLength={64}
                   value={title}
+                  disabled={readOnly}
+                  placeholder='请输入直观明确的工单流程名称...'
+                  className='h-10 rounded-lg border-border-light/60 bg-surface-subtle-light'
                   onChange={(event) => setTitle(event.target.value)}
                 />
               </div>
@@ -1430,30 +1450,38 @@ export function ProcessModelsPage({
                   <div className='mb-1.5 font-label-sm text-foreground-muted-light'>
                     {t('copy.def.categoryLabel')}
                   </div>
-                  <Select
-                    value={effectiveCategory || undefined}
-                    disabled={readOnly}
-                    onValueChange={(value) => {
-                      if (value) setCategory(value)
-                    }}
-                  >
-                    <SelectTrigger className='w-full'>
-                      <SelectValue
-                        placeholder={
-                          categoryDictQuery.isLoading
-                            ? t('copy.def.loadingCategories')
-                            : t('copy.def.pickCategory')
-                        }
-                      />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {categoryOptions.map((item) => (
-                        <SelectItem key={item.value} value={item.value}>
-                          {item.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <div className='flex items-center gap-1.5 overflow-x-auto rounded-lg border border-border-light/50 bg-surface-subtle-light p-1'>
+                    {categoryOptions.length === 0 ? (
+                      <span className='flex-1 px-2 py-1 text-center font-label-sm text-foreground-muted-light'>
+                        {categoryDictQuery.isLoading
+                          ? t('copy.def.loadingCategories')
+                          : t('copy.def.pickCategory')}
+                      </span>
+                    ) : (
+                      categoryOptions.map((item) => {
+                        const active = effectiveCategory === item.value
+                        return (
+                          <button
+                            key={item.value}
+                            type='button'
+                            disabled={readOnly}
+                            onClick={() => setCategory(item.value)}
+                            className={cn(
+                              'flex shrink-0 items-center justify-center gap-1 rounded-md px-2 py-1 font-label-sm whitespace-nowrap',
+                              active
+                                ? 'bg-surface-container-lowest text-secondary shadow-xs'
+                                : 'text-foreground-muted-light hover:text-on-surface'
+                            )}
+                          >
+                            {active ? (
+                              <span className='h-1.5 w-1.5 rounded-full bg-secondary' />
+                            ) : null}
+                            {item.label}
+                          </button>
+                        )
+                      })
+                    )}
+                  </div>
                 </div>
                 <Segment
                   label={t('copy.def.urgencyPolicy')}
@@ -1504,17 +1532,29 @@ export function ProcessModelsPage({
                               : 'text-foreground-muted-light'
                           }
                         />
-                        <span>
+                        <span className='min-w-0'>
                           <span
                             className={cn(
-                              'block font-body-sm',
+                              'block truncate font-body-sm whitespace-nowrap',
                               active && 'font-semibold text-secondary'
                             )}
                           >
                             {t(item.label)}
                           </span>
-                          <span className='block font-label-sm text-foreground-muted-light'>
-                            {t(item.hint)}
+                          <span className='block truncate font-label-sm whitespace-nowrap text-foreground-muted-light'>
+                            {item.id === 'DEPT' &&
+                            scope === 'DEPT' &&
+                            startScopeRefs
+                              ? parseScopeIds(startScopeRefs)
+                                  .map(
+                                    (id) =>
+                                      departments.find((dept) => dept.id === id)
+                                        ?.name
+                                  )
+                                  .filter(Boolean)
+                                  .slice(0, 2)
+                                  .join(' / ') || t(item.hint)
+                              : t(item.hint)}
                           </span>
                         </span>
                       </button>
@@ -1525,7 +1565,7 @@ export function ProcessModelsPage({
                   <StartDeptPicker
                     className='mt-2'
                     departments={departments}
-                    pending={departmentsQuery.isLoading}
+                    pending={directoryQuery.isLoading}
                     disabled={readOnly}
                     value={startScopeRefs}
                     onChange={setStartScopeRefs}
@@ -1558,82 +1598,22 @@ export function ProcessModelsPage({
             </SurfaceCard>
 
             <SurfaceCard className='border border-border-light p-space-md'>
-              <div className='mb-space-md flex items-center justify-between gap-2'>
-                <div className='flex flex-wrap items-center gap-2'>
-                  <h2 className='font-headline-sm'>主流程画布</h2>
-                  <span className='rounded-full bg-secondary-fixed/50 px-2.5 py-0.5 font-label-sm font-medium text-secondary'>
-                    {stages.length} 个大阶段 · {nodeTotal} 个流转节点
-                  </span>
-                </div>
-                <span className='inline-flex items-center gap-0.5 font-label-sm text-secondary'>
-                  <MaterialIcon name='account_tree' size={16} />
-                  DAG 拓扑树视图
-                </span>
-              </div>
-              <CanvasDropZone>
-                {stages.length === 0 ? (
-                  <EmptyPanel
-                    dense
-                    icon='account_tree'
-                    title='画布上还没有阶段'
-                    description='从左侧节点库拖拽节点到此处，或点击节点库卡片追加。'
-                    action={
-                      <Button variant='outline' size='sm' onClick={resetCanvas}>
-                        重置布局
-                      </Button>
-                    }
-                  />
-                ) : null}
-                <div className='flex flex-col gap-space-md'>
-                  {stages.map((item, index) => (
-                    <div key={item.id}>
-                      <StageInsertSlot
-                        index={index}
-                        active={Boolean(paletteDrag)}
-                      />
-                      {index > 0 ? <StageLink /> : null}
-                      <StageCard
-                        stage={item}
-                        index={index}
-                        active={selected === index}
-                        folded={Boolean(folded[item.id])}
-                        users={users}
-                        roles={roles}
-                        onSelect={() => setSelected(index)}
-                        onMove={(dir) => moveStage(index, dir)}
-                        onFold={() =>
-                          setFolded((current) => ({
-                            ...current,
-                            [item.id]: !current[item.id],
-                          }))
-                        }
-                        onRemove={() => removeStage(index)}
-                        onOpenGateway={() => {
-                          openGatewayEditor(index)
-                          addGatewayBranch(index)
-                        }}
-                        disableUp={index === 0}
-                        disableDown={index === stages.length - 1}
-                      />
-                    </div>
-                  ))}
-                  <CanvasEndDropZone
-                    dragging={Boolean(paletteDrag)}
-                    onClick={() =>
-                      addStage(
-                        '新审批阶段',
-                        '点击或拖拽节点到此处创建新审批阶段',
-                        'approve',
-                        stages.length
-                      )
-                    }
-                  />
-                </div>
-              </CanvasDropZone>
+              <WorkbenchCanvas
+                title={title}
+                stages={stages}
+                selected={selected}
+                dragging={Boolean(paletteDrag)}
+                onSelect={setSelected}
+                onAddNode={
+                  readOnly
+                    ? undefined
+                    : () => appendNode(t('copy.palette.approve'), 'approve')
+                }
+              />
             </SurfaceCard>
           </div>
 
-          <SurfaceCard className='flex flex-col gap-space-md border border-border-light p-space-md xl:sticky xl:top-4 xl:col-span-3'>
+          <SurfaceCard className='flex w-full shrink-0 flex-col gap-space-md border border-border-light p-space-md xl:sticky xl:top-4 xl:w-[330px]'>
             <div className='flex rounded-lg border border-border-light/50 bg-surface-subtle-light p-1'>
               {(['node', 'global'] as const).map((item) => (
                 <button
@@ -1660,10 +1640,11 @@ export function ProcessModelsPage({
                   <div className='relative'>
                     <Input
                       value={stage.nodeName}
+                      placeholder='请输入节点名称'
                       onChange={(event) =>
                         patchStage(selected, { nodeName: event.target.value })
                       }
-                      className='pr-8'
+                      className='h-9 rounded-lg border-border-light/60 bg-surface-subtle-light pr-8'
                     />
                     <button
                       type='button'
@@ -1682,7 +1663,7 @@ export function ProcessModelsPage({
                     <Input
                       value={stage.nodeCode}
                       readOnly
-                      className='font-code-sm'
+                      className='h-8 rounded-md border-border-light/60 bg-surface-subtle-light font-code-sm'
                     />
                   </label>
                   <label className='block'>
@@ -1695,7 +1676,7 @@ export function ProcessModelsPage({
                         setPriority(value as 'P1' | 'P2' | 'P3')
                       }
                     >
-                      <SelectTrigger className='w-full'>
+                      <SelectTrigger className='h-8 w-full rounded-md border-border-light/60 bg-surface-subtle-light text-[12px]'>
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -1756,26 +1737,31 @@ export function ProcessModelsPage({
                   <>
                     <div>
                       <div className='mb-1.5 font-label-sm font-medium'>
-                        {t('copy.def.strategy')}
+                        审批决策方式
                       </div>
-                      <div className='grid grid-cols-3 gap-1.5 rounded-lg border border-border-light/50 bg-surface-subtle-light p-1'>
+                      <div className='grid grid-cols-2 gap-1.5 rounded-lg border border-border-light/50 bg-surface-subtle-light p-1'>
                         {DECISIONS.map((item) => {
                           const active =
+                            item.id !== 'SEQ' &&
                             (stage?.approveMode ?? 'SINGLE') === item.id
                           const disabled =
-                            stage?.assigneeType === 'MANAGER' &&
-                            item.id !== 'SINGLE'
+                            item.id === 'SEQ' ||
+                            (stage?.assigneeType === 'MANAGER' &&
+                              item.id !== 'SINGLE')
                           return (
                             <button
                               key={item.id}
                               type='button'
                               disabled={disabled}
                               title={
-                                disabled
-                                  ? t('copy.decision.managerSingle')
-                                  : undefined
+                                item.id === 'SEQ'
+                                  ? '当前引擎暂不支持依次审批'
+                                  : disabled
+                                    ? t('copy.decision.managerSingle')
+                                    : undefined
                               }
                               onClick={() => {
+                                if (item.id === 'SEQ') return
                                 const patch: Partial<Stage> = {
                                   approveMode: item.id,
                                 }
@@ -1808,40 +1794,54 @@ export function ProcessModelsPage({
                     </div>
                     <div className='flex flex-col gap-1.5 border-t border-border-light/60 pt-3'>
                       <span className='font-label-sm font-medium'>
-                        {t('copy.def.assigneeSource')}
+                        审批人来源策略
                       </span>
-                      <div className='grid grid-cols-3 gap-1.5'>
+                      <div className='flex flex-col gap-1.5'>
                         {ASSIGNEE_SOURCES.map((item) => {
                           const active =
                             (stage?.assigneeType ?? 'USER') === item.id
                           return (
-                            <button
+                            <label
                               key={item.id}
-                              type='button'
-                              onClick={() =>
-                                patchStage(selected, {
-                                  assigneeType: item.id,
-                                  assigneeRef:
-                                    item.id === 'MANAGER'
-                                      ? 'STARTER'
-                                      : item.id === 'USER'
-                                        ? defaultAssigneeId
-                                        : '',
-                                  approveMode:
-                                    item.id === 'MANAGER'
-                                      ? 'SINGLE'
-                                      : (stage?.approveMode ?? 'SINGLE'),
-                                })
-                              }
                               className={cn(
-                                'rounded-lg border px-2 py-1.5 text-left font-label-sm',
+                                'flex cursor-pointer items-center gap-2 rounded-lg border p-2',
                                 active
-                                  ? 'border-secondary/30 bg-surface-container text-secondary'
-                                  : 'border-border-light/60 text-foreground-muted-light'
+                                  ? 'border-secondary/20 bg-surface-container/60'
+                                  : 'border-border-light/50 bg-surface-subtle-light hover:bg-surface-container-low'
                               )}
                             >
-                              {t(item.label)}
-                            </button>
+                              <input
+                                type='radio'
+                                name='assignee-source'
+                                className='h-3.5 w-3.5 accent-secondary'
+                                checked={active}
+                                onChange={() =>
+                                  patchStage(selected, {
+                                    assigneeType: item.id,
+                                    assigneeRef:
+                                      item.id === 'MANAGER'
+                                        ? 'STARTER'
+                                        : item.id === 'USER'
+                                          ? defaultAssigneeId
+                                          : '',
+                                    approveMode:
+                                      item.id === 'MANAGER'
+                                        ? 'SINGLE'
+                                        : (stage?.approveMode ?? 'SINGLE'),
+                                  })
+                                }
+                              />
+                              <span
+                                className={cn(
+                                  'text-[13px]',
+                                  active
+                                    ? 'font-body-md-medium text-on-surface'
+                                    : 'font-body-md text-on-surface-variant'
+                                )}
+                              >
+                                {t(item.label)}
+                              </span>
+                            </label>
                           )
                         })}
                       </div>
@@ -1945,38 +1945,26 @@ export function ProcessModelsPage({
                     </label>
                   ))}
                 </div>
-                <div className='flex flex-col gap-2'>
-                  <Button
-                    variant='outline'
-                    disabled={
-                      stage?.kind !== 'gateway' && stage?.kind !== 'inclusive'
-                    }
-                    title={
-                      stage?.kind === 'gateway' || stage?.kind === 'inclusive'
-                        ? '编辑网关出边条件'
-                        : '仅条件网关可编辑分支'
-                    }
-                    onClick={() => openGatewayEditor(selected)}
-                  >
-                    <MaterialIcon name='alt_route' size={16} />
-                    {t('process.openCondition')}
-                  </Button>
-                  <Button
-                    variant='outline'
-                    disabled={
-                      stage?.kind !== 'gateway' && stage?.kind !== 'inclusive'
-                    }
-                    title={
-                      stage?.kind === 'gateway' || stage?.kind === 'inclusive'
-                        ? '本地条件模拟（不调用流程引擎；后续将改为表单字段选择）'
-                        : '仅条件网关可打开模拟器'
-                    }
-                    onClick={() => setSimulator(true)}
-                  >
-                    <MaterialIcon name='play_circle' size={16} />
-                    {t('process.runSimulator')}
-                  </Button>
-                </div>
+                {stage?.kind === 'gateway' || stage?.kind === 'inclusive' ? (
+                  <div className='flex flex-col gap-2'>
+                    <Button
+                      variant='outline'
+                      title='编辑网关出边条件'
+                      onClick={() => openGatewayEditor(selected)}
+                    >
+                      <MaterialIcon name='alt_route' size={16} />
+                      {t('process.openCondition')}
+                    </Button>
+                    <Button
+                      variant='outline'
+                      title='本地条件模拟（不调用流程引擎；后续将改为表单字段选择）'
+                      onClick={() => setSimulator(true)}
+                    >
+                      <MaterialIcon name='play_circle' size={16} />
+                      {t('process.runSimulator')}
+                    </Button>
+                  </div>
+                ) : null}
                 {stage?.kind === 'parallel' ? (
                   <div className='space-y-3 rounded-lg border border-border-light/60 bg-surface-subtle-light p-2.5'>
                     <p className='font-label-sm text-foreground-muted-light'>
@@ -1990,7 +1978,7 @@ export function ProcessModelsPage({
                       >
                         <Input
                           value={branch.nodeName}
-                          placeholder='分支名称'
+                          placeholder='请输入分支审批名称'
                           onChange={(event) =>
                             patchParallelBranch(bi, {
                               nodeName: event.target.value,
@@ -2034,7 +2022,7 @@ export function ProcessModelsPage({
                       >
                         <Input
                           value={branch.nodeName}
-                          placeholder='分支名称'
+                          placeholder='请输入分支审批名称'
                           onChange={(event) =>
                             patchGatewayBranch(bi, {
                               nodeName: event.target.value,
@@ -2263,6 +2251,26 @@ export function ProcessModelsPage({
             setLocalNote('测试集只保存在本地演示中，未写入服务器。')
           }
         />
+        <Dialog
+          open={previewOpen}
+          onClose={() => setPreviewOpen(false)}
+          title='预览流程'
+          description='按当前画布生成只读流转预览，不会写入服务器。'
+          className='max-w-2xl'
+        >
+          {previewResult.dsl ? (
+            <ProcessFlowPreview
+              dsl={previewResult.dsl}
+              users={users}
+              roles={roles}
+              departments={departments}
+            />
+          ) : (
+            <p className='font-body-sm text-foreground-muted-light'>
+              {previewResult.error ?? '请先填写流程标题并编排节点后再预览。'}
+            </p>
+          )}
+        </Dialog>
       </div>
       <DragOverlay dropAnimation={null}>
         {paletteDrag ? (
@@ -2370,16 +2378,18 @@ function PaletteGroup<
   title,
   group,
   items,
+  className,
   onPick,
 }: {
   icon: string
   title: string
   group: 'structure' | 'nodes'
   items: readonly T[]
+  className?: string
   onPick: (item: T) => void
 }) {
   return (
-    <div className='flex flex-col gap-2'>
+    <div className={cn('flex flex-col gap-2', className)}>
       <div className='flex items-center gap-1 px-1 font-label-sm tracking-wider text-foreground-muted-light uppercase'>
         <MaterialIcon name={icon} size={14} />
         {title}
@@ -2455,7 +2465,9 @@ function PaletteItem<
       </span>
       <span className='min-w-0 flex-1'>
         <span className='flex items-center gap-1'>
-          <span className='font-body-sm leading-snug'>{t(item.label)}</span>
+          <span className='font-body-md-medium leading-snug'>
+            {t(item.label)}
+          </span>
           {item.core ? (
             <span className='rounded bg-secondary px-1.5 py-0.5 font-label-sm text-[10px] text-on-secondary'>
               {t('copy.palette.core')}
@@ -2467,85 +2479,14 @@ function PaletteItem<
         </span>
       </span>
       <MaterialIcon
-        name='drag_indicator'
+        name='add_circle'
         size={18}
-        className='text-outline-variant group-hover:text-secondary'
+        className={
+          item.core
+            ? 'text-secondary'
+            : 'text-outline-variant group-hover:text-secondary'
+        }
       />
-    </button>
-  )
-}
-
-/** 整块画布放置区：拖到空白处追加到末尾。 */
-function CanvasDropZone({ children }: { children: ReactNode }) {
-  const { setNodeRef, isOver } = useDroppable({ id: 'process-canvas' })
-  return (
-    <div
-      ref={setNodeRef}
-      className={cn(
-        'flex flex-col gap-space-md rounded-xl p-1 transition-colors',
-        isOver && 'bg-secondary-fixed/20 ring-1 ring-secondary/30'
-      )}
-    >
-      {children}
-    </div>
-  )
-}
-
-/** 阶段之间的插入槽：拖到槽位插入到该索引。 */
-function StageInsertSlot({
-  index,
-  active,
-}: {
-  index: number
-  active: boolean
-}) {
-  const { setNodeRef, isOver } = useDroppable({ id: `process-slot:${index}` })
-  if (!active && !isOver) {
-    return <div ref={setNodeRef} className='h-0' />
-  }
-  return (
-    <div
-      ref={setNodeRef}
-      className={cn(
-        'my-1 flex h-8 items-center justify-center rounded-lg border border-dashed transition-colors',
-        isOver
-          ? 'border-secondary bg-secondary-fixed/40 text-secondary'
-          : 'border-border-light/80 bg-surface-container-low/50 text-foreground-muted-light'
-      )}
-    >
-      <span className='font-label-sm'>放到此处插入</span>
-    </div>
-  )
-}
-
-/** 画布底部追加区：点击或拖放均可。 */
-function CanvasEndDropZone({
-  dragging,
-  onClick,
-}: {
-  dragging: boolean
-  onClick: () => void
-}) {
-  const { setNodeRef, isOver } = useDroppable({ id: 'process-canvas-end' })
-  return (
-    <button
-      ref={setNodeRef}
-      type='button'
-      className={cn(
-        'group flex w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed py-6 transition-colors',
-        isOver || dragging
-          ? 'border-secondary bg-secondary-fixed/30 text-secondary'
-          : 'border-border-light bg-surface-container-low/40 text-foreground-muted-light hover:bg-surface-container-high/60 hover:text-secondary'
-      )}
-      onClick={onClick}
-    >
-      <span className='flex h-10 w-10 items-center justify-center rounded-full bg-surface-container-lowest shadow-xs transition-colors group-hover:bg-secondary group-hover:text-on-secondary'>
-        <MaterialIcon name='add' size={22} />
-      </span>
-      <span className='font-body-md-medium text-on-surface'>
-        {isOver ? '松开以追加到画布末尾' : '拖拽节点到此处，或点击追加审批阶段'}
-      </span>
-      <span className='font-label-sm'>也可拖到阶段之间的插入槽精确定位</span>
     </button>
   )
 }
@@ -2943,490 +2884,6 @@ function Segment<T extends string>({
         })}
       </div>
     </div>
-  )
-}
-
-function StageLink() {
-  return (
-    <div className='-my-2 flex flex-col items-center select-none'>
-      <div className='h-5 w-0.5 bg-secondary-fixed' />
-      <MaterialIcon
-        name='arrow_downward'
-        size={16}
-        className='-mt-1.5 text-secondary'
-      />
-    </div>
-  )
-}
-
-/**
- * 画布上的一个大阶段。预设阶段按种类展示审批卡、XOR 双分支或 Webhook 卡；
- * 节点库追加的条目记在 notes，保持本地可写。
- */
-function StageCard({
-  stage,
-  index,
-  active,
-  folded,
-  users,
-  roles,
-  disableUp,
-  disableDown,
-  onSelect,
-  onMove,
-  onFold,
-  onRemove,
-  onOpenGateway,
-}: {
-  stage: Stage
-  index: number
-  active: boolean
-  folded: boolean
-  users: User[]
-  roles: Role[]
-  disableUp: boolean
-  disableDown: boolean
-  onSelect: () => void
-  onMove: (dir: -1 | 1) => void
-  onFold: () => void
-  onRemove: () => void
-  onOpenGateway: () => void
-}) {
-  const order = String(index + 1).padStart(2, '0')
-  return (
-    <article
-      className={cn(
-        'flex flex-col gap-space-md rounded-xl p-space-md transition-all',
-        active
-          ? 'border border-secondary/20 bg-surface-container-lowest shadow-sm ring-2 ring-secondary'
-          : 'border border-border-light bg-surface-container-low/40 shadow-xs hover:shadow-sm'
-      )}
-    >
-      <div className='flex items-center justify-between gap-2 border-b border-border-light/70 pb-2'>
-        <button
-          type='button'
-          onClick={onSelect}
-          className='flex min-w-0 items-center gap-2 text-left'
-        >
-          <MaterialIcon
-            name='drag_indicator'
-            size={18}
-            className='text-outline-variant'
-          />
-          <span
-            className={cn(
-              'flex h-6 w-6 items-center justify-center rounded font-label-sm font-bold',
-              active
-                ? 'bg-secondary-fixed text-secondary'
-                : 'bg-surface-container-high text-on-surface-variant'
-            )}
-          >
-            {order}
-          </span>
-          <span className='truncate font-body-md-medium'>
-            阶段 {order}：{stage.title}
-          </span>
-          {active ? (
-            <span className='rounded bg-secondary px-1.5 py-0.5 font-label-sm text-[10px] text-on-secondary'>
-              当前选中
-            </span>
-          ) : stage.kind === 'gateway' ? (
-            <span className='inline-flex items-center gap-1 rounded bg-status-warning-bg-light px-2 py-0.5 font-label-sm text-status-warning'>
-              <span className='h-1.5 w-1.5 rounded-full bg-status-warning' />
-              条件排他分支路由
-            </span>
-          ) : stage.kind === 'inclusive' ? (
-            <span className='inline-flex items-center gap-1 rounded bg-status-info-bg-light px-2 py-0.5 font-label-sm text-status-info'>
-              <span className='h-1.5 w-1.5 rounded-full bg-status-info' />
-              包含网关多路汇合
-            </span>
-          ) : stage.kind === 'parallel' ? (
-            <span className='inline-flex items-center gap-1 rounded bg-surface-container-high px-2 py-0.5 font-label-sm text-on-surface'>
-              <span className='h-1.5 w-1.5 rounded-full bg-on-surface' />
-              并行任务组
-            </span>
-          ) : stage.kind === 'service' ? (
-            <span className='inline-flex items-center gap-1 rounded bg-status-info-bg-light px-2 py-0.5 font-label-sm text-status-info'>
-              <span className='h-1.5 w-1.5 rounded-full bg-status-info' />
-              Webhook 服务节点
-            </span>
-          ) : stage.kind === 'cc' ? (
-            <span className='inline-flex items-center gap-1 rounded bg-surface-container-high px-2 py-0.5 font-label-sm text-on-surface'>
-              <span className='h-1.5 w-1.5 rounded-full bg-on-surface' />
-              抄送知会
-            </span>
-          ) : null}
-        </button>
-        <div className='flex shrink-0 items-center'>
-          <IconButton
-            icon='arrow_upward'
-            label='上移阶段'
-            disabled={disableUp}
-            onClick={() => onMove(-1)}
-          />
-          <IconButton
-            icon='arrow_downward'
-            label='下移阶段'
-            disabled={disableDown}
-            onClick={() => onMove(1)}
-          />
-          <IconButton icon='unfold_less' label='折叠收起' onClick={onFold} />
-          <IconButton
-            icon='delete'
-            label='删除阶段'
-            danger
-            onClick={onRemove}
-          />
-        </div>
-      </div>
-      {folded ? null : (
-        <>
-          {stage.preset && stage.kind === 'approve' ? <ApproveBody /> : null}
-          {stage.preset && stage.kind === 'gateway' ? (
-            <GatewayBody onOpen={onOpenGateway} />
-          ) : null}
-          {stage.preset && stage.kind === 'service' ? <AutoBody /> : null}
-          {!stage.preset ? (
-            <p className='font-body-sm text-on-surface-variant'>{stage.body}</p>
-          ) : null}
-          <StageAssigneeSummary stage={stage} users={users} roles={roles} />
-          {stage.notes.length > 0 ? (
-            <div className='flex flex-wrap gap-1.5'>
-              {stage.notes.map((note, noteIndex) => (
-                <span
-                  key={`${note}-${noteIndex}`}
-                  className='rounded-full bg-secondary-fixed px-2 py-0.5 font-label-sm text-on-secondary-fixed'
-                >
-                  已追加 · {note}
-                </span>
-              ))}
-            </div>
-          ) : null}
-          <button
-            type='button'
-            onClick={
-              stage.kind === 'gateway' || stage.kind === 'inclusive'
-                ? onOpenGateway
-                : onSelect
-            }
-            className='flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-border-light bg-surface-container-low/60 py-2.5 font-label-sm text-foreground-muted-light hover:bg-secondary-fixed/30 hover:text-secondary'
-          >
-            <MaterialIcon name='add' size={16} />
-            {stage.kind === 'gateway' || stage.kind === 'inclusive'
-              ? '打开右侧属性面板追加条件分支'
-              : stage.kind === 'cc'
-                ? '在右侧配置抄送对象'
-                : '在此阶段内追加前置校验或加签节点'}
-          </button>
-        </>
-      )}
-    </article>
-  )
-}
-
-/** 画布节点上展示审批人 / 抄送对象 / 网关分支办理人。 */
-function StageAssigneeSummary({
-  stage,
-  users,
-  roles,
-}: {
-  stage: Stage
-  users: User[]
-  roles: Role[]
-}) {
-  if (
-    stage.kind === 'gateway' ||
-    stage.kind === 'inclusive' ||
-    stage.kind === 'parallel'
-  ) {
-    const branches = stage.branches ?? []
-    if (branches.length === 0) return null
-    return (
-      <div className='space-y-1.5 rounded-lg border border-border-light/50 bg-surface-container-lowest/70 p-2'>
-        {branches.map((branch, index) => (
-          <div
-            key={`${branch.nodeCode}-${index}`}
-            className='flex flex-col gap-1 border-b border-border-light/40 pb-1.5 last:border-0 last:pb-0'
-          >
-            <span className='font-label-sm text-foreground-muted-light'>
-              {branch.nodeName || `分支 ${index + 1}`}
-              {branch.defaultEdge ? ' · 默认' : ''}
-            </span>
-            <AssigneeIdentityLine
-              assigneeType={branch.assigneeType ?? 'USER'}
-              assigneeRef={branch.assigneeRef}
-              users={users}
-              roles={roles}
-            />
-          </div>
-        ))}
-      </div>
-    )
-  }
-
-  if (stage.kind !== 'approve' && stage.kind !== 'cc') {
-    return null
-  }
-
-  return (
-    <div className='rounded-lg border border-border-light/50 bg-surface-container-lowest/70 p-2'>
-      <AssigneeIdentityLine
-        assigneeType={stage.assigneeType}
-        assigneeRef={stage.assigneeRef}
-        users={users}
-        roles={roles}
-      />
-    </div>
-  )
-}
-
-function AssigneeIdentityLine({
-  assigneeType,
-  assigneeRef,
-  users,
-  roles,
-}: {
-  assigneeType: string
-  assigneeRef: string
-  users: User[]
-  roles: Role[]
-}) {
-  const type = (assigneeType || 'USER').toUpperCase()
-  const ref = assigneeRef?.trim() ?? ''
-
-  if (type === 'MANAGER' || ref === 'STARTER') {
-    return (
-      <span className='inline-flex items-center gap-1 font-label-sm text-foreground-muted-light'>
-        <MaterialIcon name='supervisor_account' size={14} />
-        部门主管
-      </span>
-    )
-  }
-
-  if (type === 'ROLE') {
-    const role =
-      roles.find((item) => item.code === ref) ??
-      roles.find((item) => item.id === ref)
-    return (
-      <span className='inline-flex items-center gap-1 font-label-sm text-foreground-muted-light'>
-        <MaterialIcon name='badge' size={14} />
-        {role?.name || ref || '未配置角色'}
-      </span>
-    )
-  }
-
-  const ids = ref
-    ? ref
-        .split(/[,，\s]+/)
-        .map((part) => part.trim())
-        .filter(Boolean)
-    : []
-  if (ids.length === 0) {
-    return (
-      <span className='font-label-sm text-foreground-muted-light'>
-        未配置办理人
-      </span>
-    )
-  }
-
-  return (
-    <div className='flex flex-col gap-1.5'>
-      {ids.map((id) => {
-        const user =
-          users.find((item) => item.id === id) ??
-          users.find((item) => item.code === id) ??
-          users.find((item) => item.username === id)
-        return (
-          <UserIdentity
-            key={id}
-            size='sm'
-            user={user ? toUserIdentity(user) : { name: id, code: id }}
-            showDepartment={Boolean(user?.department)}
-            showPosition={false}
-          />
-        )
-      })}
-    </div>
-  )
-}
-
-function ApproveBody() {
-  return (
-    <div className='flex flex-col gap-2 rounded-lg border border-border-light/60 bg-surface-container-low p-space-sm'>
-      <div className='flex flex-wrap items-center justify-between gap-2 font-label-sm'>
-        <div className='flex flex-wrap items-center gap-1.5'>
-          <span className='h-2 w-2 rounded-full bg-secondary' />
-          <span className='font-body-md-medium text-on-surface'>
-            人工审批节点: 直属主管一审
-          </span>
-          <span className='rounded bg-surface-container-high px-1.5 py-0.5 font-code-sm text-[11px] text-secondary'>
-            TASK_LEADER_AUDIT
-          </span>
-        </div>
-        <span className='rounded bg-status-success-bg-light px-2 py-0.5 font-label-sm text-status-success'>
-          SLA: 24 小时
-        </span>
-      </div>
-      <p className='font-body-sm leading-relaxed text-on-surface-variant'>
-        工单发起后由候选人所属部门直属负责人（L1
-        Manager）对提权必要性进行初审，超时自动触发企微/邮件催办提醒。
-      </p>
-      <div className='flex items-center justify-between border-t border-border-light/50 pt-1 font-label-sm text-foreground-muted-light'>
-        <span className='inline-flex items-center gap-1'>
-          <MaterialIcon
-            name='alarm'
-            size={15}
-            className='text-status-warning'
-          />
-          超时自动转办策略: 超时 48h 自动转办至部门分管总监
-        </span>
-        <span className='text-secondary'>编辑策略</span>
-      </div>
-    </div>
-  )
-}
-
-function GatewayBody({ onOpen }: { onOpen: () => void }) {
-  return (
-    <div className='grid gap-space-sm md:grid-cols-2'>
-      <button
-        type='button'
-        onClick={onOpen}
-        className='flex flex-col gap-2 rounded-lg border border-border-light bg-surface-container-lowest p-3 text-left shadow-xs'
-      >
-        <div className='flex items-center justify-between gap-2'>
-          <span className='rounded bg-status-destructive-bg-light px-2 py-0.5 font-code-sm text-[11px] font-semibold text-status-destructive'>
-            分支 A: 生产 Root / sudo 提权
-          </span>
-          <span className='inline-flex items-center gap-0.5 font-label-sm text-status-destructive'>
-            <MaterialIcon name='shield' size={14} />
-            必须安全审计
-          </span>
-        </div>
-        <div className='mt-1 flex items-center gap-2'>
-          <span className='flex h-7 w-7 items-center justify-center rounded-md bg-secondary text-on-secondary'>
-            <MaterialIcon name='verified_user' size={16} />
-          </span>
-          <span>
-            <span className='block font-body-sm text-on-surface'>
-              安全合规部负责人审批
-            </span>
-            <span className='block font-code-sm text-[10px] text-foreground-muted-light'>
-              TASK_SEC_AUDIT · 角色池 SEC_AUDITOR
-            </span>
-          </span>
-        </div>
-        <div className='mt-1 flex items-center justify-between border-t border-border-light/50 pt-1.5 font-label-sm text-foreground-muted-light'>
-          <span className='rounded bg-surface-subtle-light px-1.5 py-0.5 font-code-sm text-secondary'>
-            {'<ProtectedGuard />'}
-          </span>
-          <span className='font-medium text-status-success'>受控校验</span>
-        </div>
-      </button>
-      <button
-        type='button'
-        onClick={onOpen}
-        className='flex flex-col gap-2 rounded-lg border border-border-light bg-surface-container-lowest p-3 text-left shadow-xs'
-      >
-        <div className='flex items-center justify-between gap-2'>
-          <span className='rounded bg-surface-container-high px-2 py-0.5 font-code-sm text-[11px] font-semibold text-on-surface-variant'>
-            分支 B: 普通只读 / 日志观察权限
-          </span>
-          <span className='font-label-sm text-foreground-muted-light'>
-            或签通过即生效
-          </span>
-        </div>
-        <div className='mt-1 flex items-center gap-2'>
-          <span className='flex h-7 w-7 items-center justify-center rounded-md bg-surface-container-high text-on-surface'>
-            <MaterialIcon name='groups' size={16} />
-          </span>
-          <span>
-            <span className='block font-body-sm text-on-surface'>
-              技术委员会集体复核
-            </span>
-            <span className='block font-code-sm text-[10px] text-foreground-muted-light'>
-              TASK_TECH_COMMITTEE · 会签/或签
-            </span>
-          </span>
-        </div>
-        <div className='mt-1 flex items-center justify-between border-t border-border-light/50 pt-1.5 font-label-sm text-foreground-muted-light'>
-          <span className='truncate'>只读字段: 《提权主机列表》</span>
-          <span className='font-code-sm text-secondary'>只读保护</span>
-        </div>
-      </button>
-    </div>
-  )
-}
-
-function AutoBody() {
-  return (
-    <div className='grid gap-space-sm sm:grid-cols-2'>
-      <div className='flex items-center gap-3 rounded-lg border border-border-light bg-surface-container-lowest p-3 shadow-xs'>
-        <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground'>
-          <MaterialIcon name='terminal' size={18} />
-        </span>
-        <span className='min-w-0'>
-          <span className='flex items-center gap-1.5'>
-            <span className='truncate font-body-sm font-semibold'>
-              堡垒机 Jumpserver API
-            </span>
-            <span className='rounded bg-status-success-bg-light px-1.5 py-0.5 font-code-sm text-[10px] text-status-success'>
-              自动开通
-            </span>
-          </span>
-          <span className='block truncate font-label-sm text-foreground-muted-light'>
-            POST /api/v1/permissions/grant
-          </span>
-        </span>
-      </div>
-      <div className='flex items-center gap-3 rounded-lg border border-border-light bg-surface-container-lowest p-3 shadow-xs'>
-        <span className='flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-status-info-bg-light text-status-info'>
-          <MaterialIcon name='forward_to_inbox' size={18} />
-        </span>
-        <span className='min-w-0'>
-          <span className='flex items-center gap-1.5'>
-            <span className='truncate font-body-sm font-semibold'>
-              站内信与企微卡片抄送
-            </span>
-            <span className='rounded bg-secondary-fixed px-1.5 py-0.5 font-code-sm text-[10px] text-secondary'>
-              通知发起人
-            </span>
-          </span>
-          <span className='block truncate font-label-sm text-foreground-muted-light'>
-            开通成功即刻分发凭据到期预警
-          </span>
-        </span>
-      </div>
-    </div>
-  )
-}
-
-function IconButton({
-  icon,
-  label,
-  onClick,
-  disabled,
-  danger,
-}: {
-  icon: string
-  label: string
-  onClick: () => void
-  disabled?: boolean
-  danger?: boolean
-}) {
-  return (
-    <button
-      type='button'
-      title={label}
-      disabled={disabled}
-      onClick={onClick}
-      className={cn(
-        'rounded p-1 text-foreground-muted-light hover:bg-surface-subtle-light disabled:opacity-30',
-        danger && 'text-status-destructive hover:bg-status-destructive-bg-light'
-      )}
-    >
-      <MaterialIcon name={icon} size={18} />
-    </button>
   )
 }
 

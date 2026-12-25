@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { FormRoute } from '@/features/process/form-designer-route-view'
+import { readHashSearchId } from '@/lib/route-search'
 
 type FormSearch = {
   /** 要编排表单的流程定义 ID。 */
@@ -10,10 +11,7 @@ type FormSearch = {
 
 export const Route = createFileRoute('/_app/process/models/form')({
   validateSearch: (search: Record<string, unknown>): FormSearch => ({
-    definitionId:
-      typeof search.definitionId === 'string' && search.definitionId.trim()
-        ? search.definitionId.trim()
-        : undefined,
+    definitionId: readHashSearchId('definitionId', search.definitionId),
     wizard: search.wizard === 'new' ? 'new' : undefined,
   }),
   component: FormRoute,

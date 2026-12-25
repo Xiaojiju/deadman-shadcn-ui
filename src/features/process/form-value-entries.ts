@@ -1,7 +1,8 @@
 import i18n from '@/i18n'
-import type {
-  ProcessFormFieldType,
-  ProcessFormSchema,
+import {
+  parseHostList,
+  type ProcessFormFieldType,
+  type ProcessFormSchema,
 } from '@/features/process/form-schema'
 import type { Department, User } from '@/types/system'
 
@@ -111,6 +112,8 @@ export function parseFormEntries(
       value = formatFileValue(raw)
     } else if (type === 'amount') {
       value = formatAmountValue(raw)
+    } else if (type === 'hosts') {
+      value = parseHostList(raw).join('、')
     } else if (Array.isArray(raw)) {
       value = raw
         .map((item) => optionMap?.get(String(item)) ?? formatScalar(item))

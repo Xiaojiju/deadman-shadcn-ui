@@ -1,5 +1,4 @@
 import { useMemo, useRef, useState, type RefObject } from 'react'
-import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -13,6 +12,7 @@ import {
 import { DemoMark } from '@/components/business/demo-mark'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
+import { PageHeader } from '@/components/business/page-header'
 import { DOC_SOURCE } from '@/features/knowledge/demo-data'
 
 type Mode = 'wysiwyg' | 'markdown' | 'split'
@@ -76,52 +76,50 @@ export function KnowledgeEditorPage() {
 
   return (
     <div className='flex flex-col gap-space-md'>
-      <div className='flex flex-wrap items-center justify-between gap-3'>
-        <Link
-          to='/knowledge'
-          className='inline-flex items-center gap-1 font-body-sm text-on-surface hover:text-secondary'
-        >
-          <MaterialIcon name='arrow_back' size={16} />
-          返回知识空间 · 产研技术与微服务架构规范库
-        </Link>
-        <div className='flex flex-wrap items-center gap-2'>
-          <span className='inline-flex items-center gap-1 rounded-full bg-status-success-bg-light px-2.5 py-1 font-label-sm text-status-success'>
-            <span className='size-1.5 rounded-full bg-status-success' />
-            {note}
-          </span>
-          <DemoMark />
-          <Button
-            variant='outline'
-            size='sm'
-            disabled
-            title={t('common.unsupported')}
-          >
-            <MaterialIcon name='history' size={16} />
-            历史版本
-          </Button>
-          <Button
-            variant='outline'
-            size='sm'
-            onClick={() =>
-              setNote(`草稿已保存在本地演示 ${clock()} · 未写入服务器`)
-            }
-          >
-            <MaterialIcon name='save' size={16} />
-            存为草稿
-          </Button>
-          <Button
-            size='sm'
-            onClick={() =>
-              setNote(
-                '送审动作仅在本地演示中记录，未调用审批接口，无审核结果。'
-              )
-            }
-          >
-            <MaterialIcon name='send' size={16} />
-            {t('knowledge.submitReview')}
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        back={{
+          to: '/knowledge',
+          label: '返回知识空间',
+        }}
+        crumbs={[{ label: '产研技术与微服务架构规范库' }, { label: '编辑草稿' }]}
+        title={title}
+        badge={<DemoMark />}
+        description={note}
+        actions={
+          <>
+            <Button
+              variant='outline'
+              size='sm'
+              disabled
+              title={t('common.unsupported')}
+            >
+              <MaterialIcon name='history' size={16} />
+              历史版本
+            </Button>
+            <Button
+              variant='outline'
+              size='sm'
+              onClick={() =>
+                setNote(`草稿已保存在本地演示 ${clock()} · 未写入服务器`)
+              }
+            >
+              <MaterialIcon name='save' size={16} />
+              存为草稿
+            </Button>
+            <Button
+              size='sm'
+              onClick={() =>
+                setNote(
+                  '送审动作仅在本地演示中记录，未调用审批接口，无审核结果。'
+                )
+              }
+            >
+              <MaterialIcon name='send' size={16} />
+              {t('knowledge.submitReview')}
+            </Button>
+          </>
+        }
+      />
 
       <section className='rounded-xl border border-border-light/70 bg-surface-container-lowest p-space-md shadow-xs'>
         <div className='flex flex-wrap items-start justify-between gap-3'>

@@ -1,8 +1,7 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import i18n from '@/i18n'
-import type { Role, User } from '@/types/system'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useAuthority } from '@/api/authority'
@@ -17,9 +16,11 @@ import {
   type FlowDefinitionDetail,
   type FlowDefinitionSummary,
   type WorkflowDsl,
+  type WorkflowDslEdge,
   type WorkflowDslMeta,
+  type WorkflowDslNode,
 } from '@/api/process'
-import { profileApi, rolesApi, usersApi } from '@/api/system'
+import { profileApi } from '@/api/system'
 import { cn, formatDateTime } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -37,10 +38,10 @@ import { AppPagination } from '@/components/business/app-pagination'
 import { BlockSkeleton } from '@/components/business/block-skeleton'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
+import { PageHeader } from '@/components/business/page-header'
 import { Forbidden } from '@/components/business/page-state'
 import { RefreshButton } from '@/components/business/refresh-button'
 import { SurfaceCard } from '@/components/business/surface-card'
-import { ProcessFlowPreview } from '@/features/process/process-flow-preview'
 
 type StatusFilter = 'ALL' | 'PUBLISHED' | 'DRAFT' | 'DEPRECATED'
 
@@ -120,6 +121,15 @@ export function DefinitionsPage() {
   }, [definitionsQuery.data, category])
 
   const selected = rows.find((row) => row.id === selectedId)
+  useEffect(() => {
+    if (rows.length === 0) {
+      if (selectedId) setSelectedId(undefined)
+      return
+    }
+    if (!selectedId || !rows.some((row) => row.id === selectedId)) {
+      setSelectedId(rows[0]?.id)
+    }
+  }, [rows, selectedId])
   const detailQuery = useQuery({
     queryKey: ['process-definition', selected?.id],
     queryFn: () => definitionsApi.get(selected!.id),
@@ -133,20 +143,6 @@ export function DefinitionsPage() {
     staleTime: 60_000,
   })
   const selectedDetail = detailQuery.data
-
-  const usersQuery = useQuery({
-    queryKey: ['users', 'process-def-preview'],
-    queryFn: () => usersApi.list(),
-    enabled: Boolean(selected?.id),
-    staleTime: 60_000,
-  })
-
-  const rolesQuery = useQuery({
-    queryKey: ['roles', 'process-def-preview'],
-    queryFn: () => rolesApi.list(),
-    enabled: Boolean(selected?.id),
-    staleTime: 60_000,
-  })
 
   const versionsQuery = useQuery({
     queryKey: ['process-definition-versions', publishTarget?.defKey],
@@ -318,52 +314,43 @@ export function DefinitionsPage() {
 
   return (
     <div className='flex w-full flex-col gap-6 pb-16'>
-      {/* 标题区 */}
-      <div className='flex flex-col justify-between gap-4 md:flex-row md:items-end'>
-        <div className='flex flex-col gap-1.5'>
-          <div className='flex items-center gap-2 font-label-sm text-foreground-muted-light'>
-            <span>{t('copy.def.workspace')}</span>
-            <span>/</span>
-            <span>{t('copy.def.center')}</span>
-            <span>/</span>
-            <span className='font-body-md-medium text-on-surface'>
-              {t('copy.def.title')}
-            </span>
-          </div>
-          <div className='flex items-center gap-3'>
-            <h1 className='font-headline-lg tracking-tight text-on-surface'>
-              {t('copy.def.title')}
-            </h1>
-            <span className='rounded-full bg-surface-container-high px-2.5 py-0.5 font-code-sm font-medium text-secondary'>
-              BPMN 2.0 Engine
-            </span>
-          </div>
-          <p className='max-w-3xl font-body-sm leading-relaxed text-foreground-muted-light'>
-            {t('copy.def.subtitle')}
-          </p>
-        </div>
-        <div className='flex shrink-0 items-center gap-2.5'>
-          <RefreshButton
-            spinning={refreshSpin}
-            onClick={() => void refreshAll()}
-          />
-          <Button
-            className='h-9 bg-secondary text-on-secondary hover:bg-secondary-container'
-            disabled={createDraftMutation.isPending}
-            onClick={() => createDraftMutation.mutate()}
-          >
-            <MaterialIcon name='add' size={18} />
-            {t('copy.def.new')}
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        crumbs={[
+          { label: t('copy.def.workspace') },
+          { label: t('copy.def.center') },
+          { label: t('copy.def.title') },
+        ]}
+        title={t('copy.def.title')}
+        badge={
+          <span className='rounded-full bg-surface-container-high px-2.5 py-0.5 font-code-sm font-medium text-secondary'>
+            BPMN 2.0 Engine
+          </span>
+        }
+        description={t('copy.def.subtitle')}
+        actions={
+          <>
+            <RefreshButton
+              spinning={refreshSpin}
+              onClick={() => void refreshAll()}
+            />
+            <Button
+              className='bg-secondary text-on-secondary hover:bg-secondary-container'
+              disabled={createDraftMutation.isPending}
+              onClick={() => createDraftMutation.mutate()}
+            >
+              <MaterialIcon name='add' size={18} />
+              {t('copy.def.new')}
+            </Button>
+          </>
+        }
+      />
 
       {/* 统计四卡 */}
       <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4'>
         <StatCard
           title={t('copy.def.totalTitle')}
           glyph='account_tree'
-          glyphClass='bg-surface-container-low text-secondary'
+          glyphClass='bg-surface-container-low text-on-surface-variant'
           value={formatNumber(totalModels)}
           unit={t('copy.def.totalUnit')}
           footer={
@@ -372,7 +359,7 @@ export function DefinitionsPage() {
                 {t('copy.def.published', { count: publishedCount })}
               </span>
               <span>·</span>
-              <span className='font-medium text-secondary'>
+              <span className='font-medium text-on-surface'>
                 {t('copy.def.drafting', { count: draftCount })}
               </span>
               <span>·</span>
@@ -388,7 +375,7 @@ export function DefinitionsPage() {
           unit={t('copy.def.activeUnit')}
           footer={
             <span className='inline-flex items-center gap-1.5 text-status-success'>
-              <MaterialIcon name='trending_up' size={15} />
+              <MaterialIcon name='trending_up' size={14} />
               <span className='font-code-sm font-medium'>
                 {t('copy.def.live')}
               </span>
@@ -406,8 +393,11 @@ export function DefinitionsPage() {
           unit={t('copy.def.durationUnit')}
           footer={
             <span className='inline-flex items-center gap-1.5 text-foreground-muted-light'>
-              <MaterialIcon name='info' size={15} />
-              {t('copy.def.durationHint')}
+              <span className='font-medium text-status-success'>
+                {t('copy.def.durationPending')}
+              </span>
+              <span>·</span>
+              <span>{t('copy.def.durationHint')}</span>
             </span>
           }
         />
@@ -415,11 +405,11 @@ export function DefinitionsPage() {
           title={t('copy.def.blockTitle')}
           glyph='verified_user'
           glyphClass='bg-status-warning-bg-light text-status-warning'
-          value='0.00%'
+          value='—'
           unit={t('copy.def.blockUnit')}
           footer={
             <span className='flex w-full items-center gap-1.5'>
-              <span className='h-2 w-2 rounded-full bg-status-success' />
+              <span className='h-1.5 w-1.5 rounded-full bg-status-success' />
               {t('copy.def.healthy')}
               <span className='ml-auto font-code-sm text-[11px]'>
                 Zero Panic
@@ -430,12 +420,12 @@ export function DefinitionsPage() {
       </div>
 
       {/* 筛选条 */}
-      <SurfaceCard className='flex flex-col justify-between gap-3 p-3.5 shadow-sm lg:flex-row lg:items-center'>
-        <div className='flex flex-1 flex-wrap items-center gap-2.5'>
-          <div className='relative w-full sm:w-72'>
+      <SurfaceCard className='flex flex-col justify-between gap-2.5 rounded-lg border border-border-light/80 p-3.5 shadow-none lg:flex-row lg:items-center'>
+        <div className='flex flex-1 flex-wrap items-center gap-2'>
+          <div className='relative w-full sm:w-64'>
             <MaterialIcon
               name='search'
-              size={18}
+              size={16}
               className='pointer-events-none absolute top-2 left-2.5 text-foreground-muted-light'
             />
             <Input
@@ -445,7 +435,7 @@ export function DefinitionsPage() {
                 if (event.key === 'Enter') applyKeyword()
               }}
               placeholder={t('copy.def.search')}
-              className='h-8 border-input bg-transparent pl-8 shadow-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/20'
+              className='h-8 rounded-md border-border-light/60 bg-surface-subtle-light pl-8 shadow-none focus-visible:ring-1 focus-visible:ring-primary/30'
             />
           </div>
           <Select
@@ -456,7 +446,7 @@ export function DefinitionsPage() {
               setCategory(nextCategory)
             }}
           >
-            <SelectTrigger className='h-8 w-50 border-input bg-transparent shadow-none'>
+            <SelectTrigger className='h-8 w-50 rounded-md border-border-light/60 bg-surface-subtle-light shadow-none'>
               <SelectValue placeholder={t('copy.def.allCategories')} />
             </SelectTrigger>
             <SelectContent>
@@ -476,7 +466,7 @@ export function DefinitionsPage() {
               ) : null}
             </SelectContent>
           </Select>
-          <div className='flex items-center rounded-md bg-surface-container-low p-0.5'>
+          <div className='flex items-center rounded-md border border-border-light/60 bg-surface-subtle-light p-0.5'>
             {(
               [
                 ['ALL', t('copy.status.all')],
@@ -508,7 +498,7 @@ export function DefinitionsPage() {
             value={triggerMode}
             onValueChange={(value) => setTriggerMode(value ?? '全部触发模式')}
           >
-            <SelectTrigger className='h-8 w-50 border-input bg-transparent shadow-none'>
+            <SelectTrigger className='h-8 w-50 rounded-md border-border-light/60 bg-surface-subtle-light shadow-none'>
               <SelectValue placeholder={t('copy.def.allTriggers')} />
             </SelectTrigger>
             <SelectContent>
@@ -517,52 +507,52 @@ export function DefinitionsPage() {
               </SelectItem>
               <SelectItem value='Manual'>{t('copy.def.manual')}</SelectItem>
               <SelectItem value='Cron'>{t('copy.def.cron')}</SelectItem>
-              <SelectItem value='Webhook'>Webhook 事件驱动</SelectItem>
+              <SelectItem value='Webhook'>{t('copy.def.webhook')}</SelectItem>
             </SelectContent>
           </Select>
         </div>
-        <div className='flex items-center gap-2 self-end lg:self-center'>
+        <div className='flex items-center gap-1.5 self-end lg:self-center'>
           <Button
             variant='ghost'
             size='sm'
-            className='h-8'
+            className='h-8 px-2.5'
             onClick={resetFilters}
           >
-            <MaterialIcon name='restart_alt' size={16} />
-            重置
+            <MaterialIcon name='restart_alt' size={15} />
+            {t('copy.def.reset')}
           </Button>
           <Button
             variant='ghost'
             size='sm'
-            className='h-8'
+            className='h-8 px-2.5'
             onClick={applyKeyword}
           >
-            <MaterialIcon name='filter_list' size={16} />
-            高级过滤
+            <MaterialIcon name='filter_list' size={15} />
+            {t('copy.def.advanced')}
           </Button>
         </div>
       </SurfaceCard>
 
       {/* 列表 + 详情：列表 8 列，抽屉 4 列 */}
-      <div className='grid grid-cols-1 items-start gap-6 xl:grid-cols-12'>
-        <SurfaceCard className='flex flex-col shadow-sm xl:col-span-8'>
-          <div className='flex items-center justify-between border-b border-surface-container bg-surface-container-low/50 px-4 py-3'>
+      <div className='grid grid-cols-1 items-start gap-5 xl:grid-cols-12'>
+        <SurfaceCard className='flex flex-col overflow-hidden rounded-lg border border-border-light/80 shadow-none xl:col-span-8'>
+          <div className='flex items-center justify-between border-b border-border-light/80 bg-surface-subtle-light/60 px-4 py-3'>
             <div className='flex items-center gap-2'>
               <span className='font-body-md-medium text-on-surface'>
-                流程定义模型列表
+                {t('copy.def.listTitle')}
               </span>
-              <span className='rounded bg-surface-container px-2 py-0.5 font-code-sm text-[12px] text-foreground-muted-light'>
-                {safeTotal} 项已筛选
+              <span className='rounded border border-border-light bg-surface-container-lowest px-2 py-0.5 font-code-sm text-[11px] text-foreground-muted-light'>
+                {t('copy.def.filteredCount', { count: safeTotal })}
               </span>
             </div>
-            <div className='flex items-center gap-2'>
+            <div className='flex items-center gap-1.5'>
               <button
                 type='button'
                 title={t('copy.def.columns')}
                 aria-pressed={!dense}
                 onClick={() => setDense(false)}
                 className={cn(
-                  'rounded p-1 text-foreground-muted-light transition-colors hover:bg-surface-container hover:text-on-surface',
+                  'rounded p-1 text-foreground-muted-light transition-colors hover:bg-surface-container-lowest hover:text-on-surface',
                   !dense && 'text-on-surface'
                 )}
               >
@@ -574,8 +564,8 @@ export function DefinitionsPage() {
                 aria-pressed={dense}
                 onClick={() => setDense((value) => !value)}
                 className={cn(
-                  'rounded p-1 text-foreground-muted-light transition-colors hover:bg-surface-container hover:text-on-surface',
-                  dense && 'text-secondary'
+                  'rounded p-1 text-foreground-muted-light transition-colors hover:bg-surface-container-lowest hover:text-on-surface',
+                  dense && 'text-on-surface'
                 )}
               >
                 <MaterialIcon name='density_medium' size={18} />
@@ -583,7 +573,7 @@ export function DefinitionsPage() {
             </div>
           </div>
 
-          <div className='divide-y divide-surface-container'>
+          <div className='divide-y divide-border-light/60'>
             {definitionsQuery.isPending ? (
               <BlockSkeleton rows={6} />
             ) : definitionsQuery.isError ? (
@@ -657,11 +647,27 @@ export function DefinitionsPage() {
 
           {!definitionsQuery.isPending && !definitionsQuery.isError ? (
             <AppPagination
-              className='border-surface-container'
+              className='border-border-light/80 bg-surface-subtle-light/40'
               page={page}
               pageSize={pageSize}
               total={safeTotal}
               pageSizeOptions={[5, 10, 20, 50]}
+              summary={
+                <>
+                  {t('copy.def.pageTotalPrefix')}{' '}
+                  <strong className='font-code-sm text-on-surface'>
+                    {safeTotal}
+                  </strong>{' '}
+                  {t('copy.def.pageTotalSuffix')}
+                  <span className='mx-1 text-border-light'>·</span>
+                  {t('copy.def.pageSizeHint', { size: pageSize })}
+                  <span className='mx-1 text-border-light'>·</span>
+                  {t('common.pageStatus', {
+                    page,
+                    total: Math.max(1, Math.ceil(safeTotal / pageSize) || 1),
+                  })}
+                </>
+              }
               onPageChange={(nextPage) => {
                 if (nextPage !== page) setSelectedId(undefined)
                 setPage(nextPage)
@@ -678,8 +684,6 @@ export function DefinitionsPage() {
         <DetailPanel
           row={selected}
           detail={selectedDetail}
-          users={usersQuery.data ?? []}
-          roles={rolesQuery.data ?? []}
           activeCount={
             selected ? (activeByDefKey.get(selected.defKey) ?? 0) : 0
           }
@@ -829,7 +833,7 @@ function StatCard({
   footer: ReactNode
 }) {
   return (
-    <div className='relative flex flex-col justify-between gap-3 overflow-hidden rounded-lg bg-surface-container-lowest p-4 shadow-sm'>
+    <div className='flex flex-col justify-between gap-2.5 rounded-lg border border-border-light/80 bg-surface-container-lowest p-4'>
       <div className='flex items-center justify-between'>
         <span className='font-label-sm text-foreground-muted-light'>
           {title}
@@ -840,7 +844,7 @@ function StatCard({
             glyphClass
           )}
         >
-          <MaterialIcon name={glyph} size={18} />
+          <MaterialIcon name={glyph} size={16} />
         </span>
       </div>
       <div className='flex items-baseline gap-2'>
@@ -851,7 +855,7 @@ function StatCard({
           {unit}
         </span>
       </div>
-      <div className='flex items-center gap-2 border-t border-surface-container pt-1 font-body-sm text-[12px] text-foreground-muted-light'>
+      <div className='flex items-center gap-2 border-t border-surface-subtle-light pt-2 font-body-sm text-[12px] text-foreground-muted-light'>
         {footer}
       </div>
     </div>
@@ -905,89 +909,109 @@ function DefinitionListCard({
         if (event.key === 'Enter' || event.key === ' ') onSelect()
       }}
       className={cn(
-        'group relative flex cursor-pointer flex-col gap-3 p-4 text-left transition-colors',
-        dense && 'gap-2 p-3',
+        'group relative flex cursor-pointer flex-col gap-2.5 px-5 py-4 text-left transition-colors',
+        dense && 'gap-2 px-4 py-3',
         active
-          ? 'bg-surface-container-low/30 hover:bg-surface-container-low/60'
-          : 'hover:bg-surface-container-low/40',
-        deprecated && 'opacity-80 hover:opacity-100'
+          ? 'border-l-[3px] border-l-secondary bg-surface-container-low/80 hover:bg-surface-container-low/50'
+          : 'hover:bg-surface-container-low/50',
+        deprecated && !active && 'bg-surface-subtle-light/30 opacity-80 hover:opacity-100'
       )}
     >
-      {active ? (
-        <span className='absolute top-0 bottom-0 left-0 w-1 rounded-r bg-secondary' />
-      ) : null}
       <div className='flex items-start justify-between gap-4'>
-        <div className='flex min-w-0 flex-col gap-1'>
-          <div className='flex flex-wrap items-center gap-2'>
+        <div className='flex min-w-0 flex-wrap items-center gap-2'>
+          <span
+            className={cn(
+              'font-body-md-medium font-semibold text-on-surface',
+              deprecated && 'text-foreground-muted-light line-through'
+            )}
+          >
+            {row.title}
+          </span>
+          {row.category ? (
             <span
               className={cn(
-                'font-body-md-medium font-semibold text-on-surface transition-colors group-hover:text-secondary',
-                deprecated && 'text-foreground-muted-light'
+                'rounded px-2 py-0.5 font-label-sm text-[11px] font-medium',
+                active
+                  ? 'bg-surface-container-low text-secondary'
+                  : 'bg-surface-subtle-light text-foreground-muted-light'
               )}
             >
-              {row.title}
+              {row.category}
             </span>
-            {row.category ? (
-              <span
-                className={cn(
-                  'rounded bg-surface-container px-2 py-0.5 font-label-sm text-[11px] font-medium',
-                  active ? 'text-secondary' : 'text-foreground-muted-light'
-                )}
-              >
-                {row.category}
-              </span>
-            ) : null}
-            <span className='rounded bg-surface-container-highest/60 px-1.5 font-code-sm text-[11px] text-foreground-muted-light'>
-              {row.defKey}
-            </span>
-            <span
-              className={cn(
-                'rounded bg-surface-container-high px-1.5 font-code-sm text-[11px] font-medium',
-                draft ? 'text-secondary' : 'text-on-surface'
-              )}
-            >
-              {versionBadge(row)}
-            </span>
-          </div>
+          ) : null}
+          <span className='rounded bg-surface-subtle-light px-1.5 py-0.5 font-code-sm text-[11px] text-foreground-muted-light'>
+            {row.defKey}
+          </span>
+          <span
+            className={cn(
+              'rounded px-1.5 py-0.5 font-code-sm text-[11px] font-medium',
+              draft
+                ? 'bg-surface-container-low text-secondary'
+                : deprecated
+                  ? 'bg-surface-subtle-light text-foreground-muted-light'
+                  : 'bg-surface-container-high/60 text-on-surface'
+            )}
+          >
+            {versionBadge(row)}
+          </span>
         </div>
         <span className='shrink-0'>
           <StatusPill status={row.status} />
         </span>
       </div>
 
-      <div className='flex flex-col justify-between gap-2 pt-1 sm:flex-row sm:items-center'>
-        <div className='flex flex-wrap items-center gap-4 font-body-sm text-[12px] text-foreground-muted-light'>
-          {scope ? (
-            <span className='flex items-center gap-1'>
-              <MaterialIcon name={scope.icon} size={15} />
-              <span>{scope.text}</span>
-            </span>
-          ) : null}
-          <span className='flex items-center gap-1'>
-            <MaterialIcon
-              name={draft || activeCount === 0 ? 'pause_circle' : 'play_circle'}
-              size={15}
-              className={
-                !draft && activeCount > 0
-                  ? 'text-status-success'
-                  : 'text-foreground-muted-light'
-              }
-            />
-            <span
-              className={cn(
-                'font-code-sm font-medium',
-                !draft && activeCount > 0
-                  ? 'text-on-surface'
-                  : 'text-foreground-muted-light'
-              )}
-            >
-              {activeCount}
-            </span>
-            {draft ? ' 笔运行 (未发布)' : ' 笔活跃实例'}
-          </span>
-          <span className='font-code-sm'>
-            {formatDateTime(row.updateTime, locale) || '—'}
-          </span>
+      <div className='flex flex-col justify-between gap-2 sm:flex-row sm:items-center'>
+        <div className='flex flex-wrap items-center gap-3.5 font-body-sm text-[12px] text-foreground-muted-light'>
+          {deprecated ? (
+            <>
+              <span>
+                {i18n.t('copy.def.offlineAt', {
+                  time: formatDateTime(row.updateTime, locale) || '—',
+                })}
+              </span>
+              <span className='font-code-sm text-status-warning'>
+                {i18n.t('copy.def.leftover', { count: activeCount })}
+              </span>
+            </>
+          ) : (
+            <>
+              {scope ? (
+                <span className='flex items-center gap-1'>
+                  <MaterialIcon name={scope.icon} size={14} />
+                  <span>{scope.text}</span>
+                </span>
+              ) : null}
+              <span className='flex items-center gap-1'>
+                <MaterialIcon
+                  name={
+                    draft || activeCount === 0 ? 'pause_circle' : 'play_circle'
+                  }
+                  size={14}
+                  className={
+                    !draft && activeCount > 0
+                      ? 'text-status-success'
+                      : 'text-foreground-muted-light'
+                  }
+                />
+                <span
+                  className={cn(
+                    'font-code-sm font-medium',
+                    !draft && activeCount > 0
+                      ? 'text-on-surface'
+                      : 'text-foreground-muted-light'
+                  )}
+                >
+                  {activeCount}
+                </span>
+                {draft
+                  ? i18n.t('copy.def.draftRunning')
+                  : i18n.t('copy.def.activeCount')}
+              </span>
+              <span className='font-code-sm'>
+                {formatDateTime(row.updateTime, locale) || '—'}
+              </span>
+            </>
+          )}
         </div>
         <div
           className='flex items-center gap-1 self-end sm:self-auto'
@@ -1034,7 +1058,7 @@ function DefinitionListCard({
                 />
               )}
               <ActionLink
-                icon='dynamic_form'
+                icon='description'
                 label={i18n.t('copy.def.form')}
                 onClick={onForm}
               />
@@ -1065,8 +1089,6 @@ function DefinitionListCard({
 function DetailPanel({
   row,
   detail,
-  users,
-  roles,
   activeCount,
   onEnterCanvas,
   onForm,
@@ -1076,8 +1098,6 @@ function DetailPanel({
 }: {
   row?: FlowDefinitionSummary
   detail?: FlowDefinitionDetail
-  users: User[]
-  roles: Role[]
   activeCount: number
   onEnterCanvas: () => void
   onForm: () => void
@@ -1087,7 +1107,7 @@ function DetailPanel({
 }) {
   if (!row) {
     return (
-      <SurfaceCard className='sticky top-20 flex flex-col overflow-hidden shadow-sm xl:col-span-4'>
+      <SurfaceCard className='sticky top-20 flex flex-col overflow-hidden rounded-lg border border-border-light/80 shadow-none xl:col-span-4'>
         <EmptyPanel
           dense
           icon='account_tree'
@@ -1098,24 +1118,19 @@ function DetailPanel({
     )
   }
 
-  const nodes = detail?.dsl?.nodes ?? []
-  const formTitle =
-    detail?.formSchemaJson &&
-    (() => {
-      try {
-        const parsed = JSON.parse(detail.formSchemaJson) as { title?: string }
-        return parsed.title
-      } catch {
-        return null
-      }
-    })()
+  const steps = buildDagSteps(detail?.dsl)
+  const hasGateway = steps.some((step) => step.branches && step.branches.length > 0)
+  const formTitle = formTitleOf(detail?.formSchemaJson)
+  const published = row.status === 'PUBLISHED'
+  const draft = row.status === 'DRAFT'
+  const deprecated = row.status === 'DEPRECATED'
 
   return (
-    <SurfaceCard className='sticky top-20 flex flex-col overflow-hidden shadow-sm xl:col-span-4'>
-      <div className='flex items-center justify-between border-b border-surface-container bg-surface-container-low/70 p-4'>
-        <div className='flex min-w-0 flex-col'>
-          <div className='flex items-center gap-1.5 font-code-sm text-[11px] font-medium text-secondary'>
-            <MaterialIcon name='tune' size={14} />
+    <SurfaceCard className='sticky top-20 flex flex-col overflow-hidden rounded-lg border border-border-light/80 shadow-none xl:col-span-4'>
+      <div className='flex items-center justify-between gap-3 border-b border-border-light/80 bg-surface-container-low/40 px-5 py-4'>
+        <div className='flex min-w-0 flex-col gap-0.5'>
+          <div className='flex items-center gap-1.5 font-code-sm text-[11px] font-medium text-foreground-muted-light'>
+            <MaterialIcon name='tune' size={14} className='text-secondary' />
             <span>{i18n.t('copy.def.detailTitle')}</span>
           </div>
           <h2 className='truncate font-headline-sm font-semibold text-on-surface'>
@@ -1124,133 +1139,159 @@ function DetailPanel({
         </div>
         <span
           className={cn(
-            'rounded px-2 py-0.5 font-code-sm text-[11px] font-medium',
-            row.status === 'PUBLISHED'
-              ? 'bg-status-success-bg-light text-status-success'
-              : row.status === 'DRAFT'
-                ? 'bg-status-info-bg-light text-secondary'
-                : 'bg-surface-container text-foreground-muted-light'
+            'shrink-0 rounded-full border px-2.5 py-0.5 font-code-sm text-[11px] font-medium',
+            published
+              ? 'border-status-success/20 bg-status-success-bg-light text-status-success'
+              : draft
+                ? 'border-secondary/20 bg-status-info-bg-light text-secondary'
+                : 'border-border-light bg-surface-subtle-light text-foreground-muted-light'
           )}
         >
           {versionBadge(row)}
         </span>
       </div>
 
-      <div className='flex max-h-[calc(100vh-160px)] flex-col gap-5 overflow-y-auto p-4'>
-        <div className='flex flex-col gap-2.5 rounded-lg bg-surface-container-low/50 p-3'>
+      <div className='flex max-h-[calc(100vh-160px)] flex-col gap-6 overflow-y-auto p-5'>
+        <div className='flex flex-col gap-2.5 rounded-xl border border-border-light/70 bg-surface-container-low/50 p-4'>
           <MetaRow label={i18n.t('copy.def.defKey')} value={row.defKey} mono />
           <MetaRow
             label={i18n.t('copy.def.activeInstances')}
-            value={`${activeCount} 笔运行中`}
+            value={i18n.t('copy.def.activeRunning', { count: activeCount })}
             valueClass='font-bold text-status-success'
           />
           <MetaRow
             label={i18n.t('copy.def.linkedForm')}
             value={
               formTitle ||
-              (detail?.formSchemaJson ? '已关联自定义表单' : '未编排表单')
+              (detail?.formSchemaJson
+                ? i18n.t('copy.def.customForm')
+                : i18n.t('copy.def.noForm'))
             }
             valueClass='cursor-pointer text-secondary hover:underline'
             onValueClick={onForm}
           />
           <MetaRow
             label={i18n.t('copy.def.categoryUrgency')}
-            value={`${row.category || '未分类'} · ${urgencyLabel(row.urgency)}`}
+            value={`${row.category || i18n.t('copy.def.uncategorized')} · ${urgencyLabel(row.urgency)}`}
           />
         </div>
 
-        <div className='flex flex-col gap-2.5'>
+        <div className='flex flex-col gap-3.5'>
           <div className='flex items-center justify-between'>
-            <span className='inline-flex items-center gap-1 font-label-sm font-semibold text-on-surface'>
+            <span className='inline-flex items-center gap-1.5 font-label-sm font-semibold text-on-surface'>
               <MaterialIcon
                 name='alt_route'
                 size={16}
                 className='text-secondary'
               />
-              DAG 节点执行拓扑 ({nodes.length} 步链路)
+              {i18n.t('copy.def.dagTitle', { count: steps.length })}
             </span>
-            <span className='inline-flex items-center gap-1 rounded-full bg-status-info-bg-light px-2 py-0.5 font-label-sm text-secondary'>
-              <span className='size-1.5 rounded-full bg-secondary' />
-              含网关条件
-            </span>
+            {hasGateway ? (
+              <span className='font-code-sm text-[11px] text-foreground-muted-light'>
+                • {i18n.t('copy.def.dagGateway')}
+              </span>
+            ) : null}
           </div>
-          {nodes.length === 0 ? (
+          {steps.length === 0 ? (
             <p className='font-body-sm text-[12px] text-foreground-muted-light'>
-              暂无节点拓扑，请进入编排画布完善。
+              {i18n.t('copy.def.dagEmpty')}
             </p>
           ) : (
-            <ProcessFlowPreview
-              dsl={detail?.dsl}
-              users={users}
-              roles={roles}
-              emptyText='暂无节点拓扑，请进入编排画布完善。'
-              className='rounded-lg border border-border-light bg-surface-muted-light/40 p-3'
-            />
+            <DagTopology steps={steps} />
           )}
         </div>
 
-        {row.status === 'PUBLISHED' ? (
-          <div className='flex flex-col gap-2.5 rounded-lg bg-status-warning-bg-light/70 p-3.5'>
-            <div className='flex items-center gap-1.5 text-status-warning'>
-              <MaterialIcon name='gavel' size={18} />
-              <span className='font-body-md-medium font-semibold text-on-surface'>
-                生产环境受控操作
-              </span>
-            </div>
-            <p className='font-body-sm text-[12px] leading-relaxed text-on-surface-variant'>
-              模型下线后将
-              <strong className='text-status-destructive'>
-                阻断一切新发起申请
-              </strong>
-              。正在执行中的{' '}
-              <strong className='font-code-sm text-on-surface'>
-                {activeCount} 笔
-              </strong>{' '}
-              存量实例不受影响，将平滑沿用当前版本完整流转直至闭环。
-            </p>
-            <Button
-              variant='destructive'
-              className='h-8 w-full text-[12px]'
+        <div className='flex flex-col gap-2.5 border-t border-border-light/80 pt-4'>
+          <Button className='h-10 w-full' onClick={deprecated ? onView : onEnterCanvas}>
+            <MaterialIcon name='account_tree' size={18} />
+            {deprecated
+              ? i18n.t('copy.def.viewHistory')
+              : i18n.t('copy.def.enterCanvas')}
+          </Button>
+          {published ? (
+            <button
+              type='button'
               onClick={onOffline}
+              className='mt-0.5 flex h-9 w-full items-center justify-center gap-1.5 rounded-lg bg-status-destructive-bg-light px-3 font-label-md text-[12px] text-status-destructive transition-all hover:bg-status-destructive hover:text-on-error'
             >
               <MaterialIcon name='pause_circle' size={15} />
               {i18n.t('copy.def.offlineVersion')}
-            </Button>
-          </div>
-        ) : null}
-
-        <div className='flex flex-col gap-2 border-t border-surface-container pt-1'>
-          <Button
-            className='h-9 w-full bg-secondary text-on-secondary hover:bg-secondary-container'
-            onClick={onEnterCanvas}
-          >
-            <MaterialIcon name='account_tree' size={18} />
-            进入编排画布进行完整设计
-          </Button>
-          <div className='grid grid-cols-2 gap-2'>
-            <Button
-              variant='secondary'
-              className='h-8 text-[12px]'
-              onClick={row.status === 'DRAFT' ? onPublish : onView}
+            </button>
+          ) : null}
+          {draft ? (
+            <button
+              type='button'
+              onClick={onPublish}
+              className='flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-border-light/70 bg-surface-container-low/60 font-label-md text-[12px] text-on-surface transition-colors hover:bg-surface-container-low'
             >
-              <MaterialIcon
-                name={row.status === 'DRAFT' ? 'publish' : 'science'}
-                size={15}
-              />
-              {row.status === 'DRAFT' ? '发布版本' : '只读预览'}
-            </Button>
-            <Button
-              variant='secondary'
-              className='h-8 text-[12px]'
-              onClick={onForm}
-            >
-              <MaterialIcon name='dynamic_form' size={15} />
-              表单编排
-            </Button>
-          </div>
+              <MaterialIcon name='publish' size={15} className='text-secondary' />
+              {i18n.t('copy.def.publishNow')}
+            </button>
+          ) : null}
         </div>
       </div>
     </SurfaceCard>
+  )
+}
+
+/** 设计稿风格的 DAG 纵向拓扑。 */
+function DagTopology({ steps }: { steps: DagStep[] }) {
+  return (
+    <div className="relative flex flex-col gap-4 pl-6 before:absolute before:top-2 before:bottom-2 before:left-2 before:w-px before:bg-border-light before:content-['']">
+      {steps.map((step) => (
+        <div key={step.code} className='relative flex flex-col gap-1'>
+          <span
+            className={cn(
+              'absolute top-1 -left-5 size-2.5 rounded-full ring-2 ring-surface-container-lowest',
+              step.dotClass
+            )}
+          />
+          <div className='flex items-center justify-between gap-2 text-[12px]'>
+            <span className='font-body-md-medium font-medium text-on-surface'>
+              {step.title}
+            </span>
+            <span
+              className={cn(
+                'rounded px-1.5 py-0.5 font-code-sm text-[10px] font-medium',
+                step.badgeClass
+              )}
+            >
+              {step.badge}
+            </span>
+          </div>
+          {step.hint ? (
+            <p
+              className={cn(
+                'text-[11px] leading-relaxed text-foreground-muted-light',
+                step.monoHint ? 'truncate font-code-sm' : 'font-body-sm'
+              )}
+            >
+              {step.hint}
+            </p>
+          ) : null}
+          {step.branches?.length ? (
+            <div className='mt-1 flex flex-col gap-1.5 rounded-lg border border-border-light/70 bg-surface-container-lowest p-2.5 text-[11px] font-body-sm text-foreground-muted-light'>
+              {step.branches.map((branch) => (
+                <div key={`${step.code}-${branch.expr}-${branch.target}`} className='flex items-center gap-1.5'>
+                  <span>• {branch.label}</span>
+                  <span
+                    className={cn(
+                      'rounded px-1 py-0.5 font-code-sm',
+                      branch.danger
+                        ? 'bg-status-destructive-bg-light text-status-destructive'
+                        : 'bg-surface-container-low text-secondary'
+                    )}
+                  >
+                    {branch.expr}
+                  </span>
+                  <span>→ {branch.target}</span>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ))}
+    </div>
   )
 }
 
@@ -1739,24 +1780,24 @@ function MetaRow({
 function StatusPill({ status }: { status: string }) {
   if (status === 'PUBLISHED') {
     return (
-      <span className='inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-1 font-label-sm text-[12px] font-medium text-emerald-700 dark:text-emerald-300'>
-        <span className='h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500' />
-        运行中
+      <span className='inline-flex items-center gap-1.5 rounded-full bg-status-success-bg-light px-2.5 py-0.5 font-label-sm text-[11px] font-medium text-status-success'>
+        <span className='h-1.5 w-1.5 animate-pulse rounded-full bg-status-success' />
+        {i18n.t('copy.status.running')}
       </span>
     )
   }
   if (status === 'DRAFT') {
     return (
-      <span className='inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 font-label-sm text-[12px] font-medium text-primary'>
-        <span className='h-1.5 w-1.5 rounded-full bg-primary' />
-        草稿编辑中
+      <span className='inline-flex items-center gap-1.5 rounded-full bg-status-info-bg-light px-2.5 py-0.5 font-label-sm text-[11px] font-medium text-secondary'>
+        <span className='h-1.5 w-1.5 rounded-full bg-secondary' />
+        {i18n.t('copy.status.drafting')}
       </span>
     )
   }
   return (
-    <span className='inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 font-label-sm text-[12px] font-medium text-muted-foreground'>
-      <span className='h-1.5 w-1.5 rounded-full bg-muted-foreground' />
-      已下线
+    <span className='inline-flex items-center gap-1.5 rounded-full bg-surface-subtle-light px-2.5 py-0.5 font-label-sm text-[11px] font-medium text-foreground-muted-light'>
+      <span className='h-1.5 w-1.5 rounded-full bg-outline' />
+      {i18n.t('copy.status.offline')}
     </span>
   )
 }
@@ -1780,10 +1821,11 @@ function ActionLink({
       onClick={onClick}
       disabled={loading}
       className={cn(
-        'flex items-center gap-1 rounded px-2.5 py-1 font-label-sm transition-colors hover:bg-surface-container',
-        tone === 'secondary' && 'text-secondary',
-        tone === 'danger' && 'text-status-destructive',
-        !tone && 'text-on-surface'
+        'flex items-center gap-1 rounded px-2 py-1 font-label-sm text-[12px] whitespace-nowrap transition-colors',
+        tone === 'danger'
+          ? 'text-status-destructive hover:bg-status-destructive-bg-light'
+          : 'text-on-surface hover:bg-surface-container-lowest',
+        tone === 'secondary' && 'text-on-surface'
       )}
     >
       <MaterialIcon name={icon} size={15} />
@@ -1880,4 +1922,163 @@ function urgencyLabel(urgency?: string | null) {
 
 function formatNumber(value: number) {
   return new Intl.NumberFormat('zh-CN').format(value)
+}
+
+type DagBranch = {
+  label: string
+  expr: string
+  target: string
+  danger?: boolean
+}
+
+type DagStep = {
+  code: string
+  title: string
+  badge: string
+  badgeClass: string
+  hint: string
+  monoHint?: boolean
+  dotClass: string
+  branches?: DagBranch[]
+}
+
+function padStep(index: number) {
+  return String(index).padStart(2, '0')
+}
+
+function approveModeLabel(mode?: string | null) {
+  if (mode === 'ALL') return i18n.t('copy.def.approveAll')
+  if (mode === 'ANY') return i18n.t('copy.def.approveAny')
+  return i18n.t('copy.def.approveSingle')
+}
+
+function serviceHint(node: WorkflowDslNode) {
+  if (!node.config?.trim()) return node.code
+  try {
+    const parsed = JSON.parse(node.config) as { url?: string; method?: string }
+    if (parsed.url) return `${parsed.method || 'POST'} ${parsed.url}`
+  } catch {
+    return node.config
+  }
+  return node.code
+}
+
+function gatewayBranches(
+  node: WorkflowDslNode,
+  dsl: WorkflowDsl
+): DagBranch[] {
+  const byCode = new Map((dsl.nodes ?? []).map((item) => [item.code, item]))
+  const outs = (dsl.edges ?? []).filter((edge) => edge.from === node.code)
+  return outs.map((edge: WorkflowDslEdge, index) => {
+    const target = byCode.get(edge.to)
+    const expr =
+      edge.conditionExpr?.trim() ||
+      (edge.defaultEdge ? i18n.t('copy.def.defaultEdge') : i18n.t('copy.def.noCondition'))
+    return {
+      label: i18n.t('copy.def.branchLabel', {
+        letter: String.fromCharCode(65 + index),
+      }),
+      expr,
+      target: target?.name || edge.to,
+      danger: /ROOT|URGENT|紧急/i.test(expr),
+    }
+  })
+}
+
+/** 按开始节点沿边展开 DAG 步骤，供右侧拓扑预览。 */
+function buildDagSteps(dsl?: WorkflowDsl | null): DagStep[] {
+  if (!dsl?.nodes?.length) return []
+  const byCode = new Map(dsl.nodes.map((node) => [node.code, node]))
+  const start = dsl.nodes.find((node) => node.type === 'START') ?? dsl.nodes[0]
+  const visited = new Set<string>()
+  const ordered: WorkflowDslNode[] = []
+  let current: WorkflowDslNode | undefined = start
+  while (current && !visited.has(current.code)) {
+    visited.add(current.code)
+    ordered.push(current)
+    const outs = (dsl.edges ?? []).filter((edge) => edge.from === current!.code)
+    const nextCode =
+      outs.find((edge) => edge.defaultEdge)?.to ??
+      outs.find((edge) => !edge.conditionExpr?.trim())?.to ??
+      outs[0]?.to
+    current = nextCode ? byCode.get(nextCode) : undefined
+  }
+  for (const node of dsl.nodes) {
+    if (!visited.has(node.code)) ordered.push(node)
+  }
+
+  return ordered.map((node, index) => {
+    const stepNo = padStep(index + 1)
+    if (node.type === 'START') {
+      return {
+        code: node.code,
+        title: `[${stepNo} ${i18n.t('copy.node.start')}] ${node.name}`,
+        badge: i18n.t('copy.def.soonSubmit'),
+        badgeClass: 'bg-status-success-bg-light text-status-success',
+        hint: i18n.t('copy.def.startHint'),
+        dotClass: 'bg-primary',
+      }
+    }
+    if (node.type === 'END') {
+      return {
+        code: node.code,
+        title: `[${stepNo} ${i18n.t('copy.node.end')}] ${node.name}`,
+        badge: 'End',
+        badgeClass: 'bg-surface-subtle-light text-foreground-muted-light',
+        hint: i18n.t('copy.def.endHint'),
+        dotClass: 'bg-outline-variant',
+      }
+    }
+    if (node.type === 'GATEWAY' || node.type === 'INCLUSIVE') {
+      return {
+        code: node.code,
+        title: `[${stepNo} ${i18n.t('copy.node.gateway')}] ${node.name}`,
+        badge:
+          node.type === 'INCLUSIVE'
+            ? i18n.t('copy.def.inclusive')
+            : i18n.t('copy.def.exclusive'),
+        badgeClass: 'bg-status-warning-bg-light text-status-warning',
+        hint: '',
+        dotClass: 'bg-status-warning',
+        branches: gatewayBranches(node, dsl),
+      }
+    }
+    if (node.type === 'SERVICE') {
+      return {
+        code: node.code,
+        title: `[${stepNo} ${i18n.t('copy.def.autoRun')}] ${node.name}`,
+        badge: i18n.t('copy.def.autoMatch'),
+        badgeClass: 'bg-status-info-bg-light text-status-info',
+        hint: serviceHint(node),
+        monoHint: true,
+        dotClass: 'bg-status-info',
+      }
+    }
+    if (node.type === 'CC') {
+      return {
+        code: node.code,
+        title: `[${stepNo} ${i18n.t('copy.node.cc')}] ${node.name}`,
+        badge: 'CC',
+        badgeClass: 'bg-surface-container-low text-secondary',
+        hint: node.code,
+        monoHint: true,
+        dotClass: 'bg-secondary',
+      }
+    }
+    const sla =
+      node.slaHours != null
+        ? i18n.t('copy.def.slaHours', { hours: node.slaHours })
+        : null
+    return {
+      code: node.code,
+      title: `[${stepNo} ${i18n.t('copy.node.approve')}] ${node.name}`,
+      badge: 'USER_TASK',
+      badgeClass: 'bg-surface-container-low text-secondary',
+      hint: [node.code, sla, approveModeLabel(node.approveMode)]
+        .filter(Boolean)
+        .join(', '),
+      monoHint: true,
+      dotClass: 'bg-secondary',
+    }
+  })
 }

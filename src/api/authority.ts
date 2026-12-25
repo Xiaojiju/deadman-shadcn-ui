@@ -19,6 +19,7 @@ const routePermissions: Readonly<Record<string, readonly string[]>> = {
   '/files': ['file:read'],
   /** 发起页需拉已发布定义列表，故同时要求 start + definition:read */
   '/process/start': ['process:instance:start', 'process:definition:read'],
+  '/process/start/drafts': ['process:instance:start', 'process:definition:read'],
   '/process/tasks': ['process:task:handle'],
   '/process/archived': ['process:archive:read'],
   '/process/models': ['process:definition:read'],

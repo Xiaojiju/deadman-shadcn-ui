@@ -1,5 +1,5 @@
-import { useTranslation } from 'react-i18next'
 import type { Department, Profile, User } from '@/types/system'
+import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -14,12 +14,18 @@ import { Textarea } from '@/components/ui/textarea'
 import { MaterialIcon } from '@/components/business/material-icon'
 import { UserAssigneePicker } from '@/features/process/assignee-pickers'
 import {
+  EnvironmentPills,
+  HostTagInput,
+} from '@/features/process/form-choice-controls'
+import {
   isSystemFieldType,
   type ProcessFormField,
 } from '@/features/process/form-schema'
 
+const START_CONTROL_CLASS = 'h-9 rounded-lg text-xs'
+
 /** 发起表单渲染所需的组织与资料上下文。 */
-export type StartFormFieldContext = {
+type StartFormFieldContext = {
   profile?: Profile
   departments?: Department[]
   users?: User[]
@@ -28,7 +34,7 @@ export type StartFormFieldContext = {
 /**
  * 按表单编排字段类型渲染可编辑控件。
  */
-export function StartFormFieldControl({
+function StartFormFieldControl({
   field,
   value,
   onChange,
@@ -57,7 +63,10 @@ export function StartFormFieldControl({
       <Input
         readOnly
         value={label}
-        className='bg-surface-muted-light/80 text-foreground-muted-light'
+        className={cn(
+          START_CONTROL_CLASS,
+          'bg-surface-muted-light/80 text-foreground-muted-light'
+        )}
       />
     )
   }
@@ -69,7 +78,10 @@ export function StartFormFieldControl({
         <Input
           readOnly
           value={t('process.startDeptEmpty')}
-          className='bg-surface-muted-light/80 text-foreground-muted-light'
+          className={cn(
+            START_CONTROL_CLASS,
+            'bg-surface-muted-light/80 text-foreground-muted-light'
+          )}
         />
       )
     }
@@ -78,7 +90,7 @@ export function StartFormFieldControl({
         <Input
           readOnly
           value={memberships[0]!.name}
-          className='bg-surface-muted-light/80'
+          className={cn(START_CONTROL_CLASS, 'bg-surface-muted-light/80')}
         />
       )
     }
@@ -87,7 +99,7 @@ export function StartFormFieldControl({
         value={text || undefined}
         onValueChange={(next) => onChange(next ?? '')}
       >
-        <SelectTrigger className='w-full'>
+        <SelectTrigger className='h-9 w-full rounded-lg text-xs'>
           <SelectValue placeholder={t('process.startDeptPick')} />
         </SelectTrigger>
         <SelectContent>
@@ -107,7 +119,10 @@ export function StartFormFieldControl({
       <Input
         readOnly
         value={t('process.startBizNoHint')}
-        className='bg-surface-muted-light/80 text-foreground-muted-light'
+        className={cn(
+          START_CONTROL_CLASS,
+          'bg-surface-muted-light/80 text-foreground-muted-light'
+        )}
       />
     )
   }
@@ -117,7 +132,10 @@ export function StartFormFieldControl({
       <Input
         readOnly
         value={field.triggerEvent || t('process.startTriggerHint')}
-        className='bg-surface-muted-light/80 font-code-sm text-foreground-muted-light'
+        className={cn(
+          START_CONTROL_CLASS,
+          'bg-surface-muted-light/80 font-code-sm text-foreground-muted-light'
+        )}
       />
     )
   }
@@ -127,7 +145,7 @@ export function StartFormFieldControl({
       <Textarea
         value={text}
         placeholder={placeholder}
-        className='min-h-24'
+        className='min-h-24 rounded-lg p-3 text-xs leading-relaxed'
         onChange={(event) => onChange(event.target.value)}
       />
     )
@@ -140,7 +158,7 @@ export function StartFormFieldControl({
         value={text || undefined}
         onValueChange={(v) => onChange(v ?? '')}
       >
-        <SelectTrigger className='w-full'>
+        <SelectTrigger className='h-9 w-full rounded-lg text-xs'>
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent>
@@ -151,6 +169,26 @@ export function StartFormFieldControl({
           ))}
         </SelectContent>
       </Select>
+    )
+  }
+
+  if (field.type === 'environment') {
+    return (
+      <EnvironmentPills
+        options={field.options ?? []}
+        value={text}
+        onChange={(next) => onChange(next)}
+      />
+    )
+  }
+
+  if (field.type === 'hosts') {
+    return (
+      <HostTagInput
+        value={value}
+        placeholder={placeholder}
+        onChange={(next) => onChange(next)}
+      />
     )
   }
 
@@ -215,6 +253,7 @@ export function StartFormFieldControl({
       <Input
         type='datetime-local'
         value={text}
+        className={START_CONTROL_CLASS}
         onChange={(event) => onChange(event.target.value)}
       />
     )
@@ -227,11 +266,13 @@ export function StartFormFieldControl({
         <Input
           type='date'
           value={from}
+          className={START_CONTROL_CLASS}
           onChange={(event) => onChange(`${event.target.value},${to}`)}
         />
         <Input
           type='date'
           value={to}
+          className={START_CONTROL_CLASS}
           onChange={(event) => onChange(`${from},${event.target.value}`)}
         />
       </div>
@@ -274,7 +315,10 @@ export function StartFormFieldControl({
         <Input
           readOnly
           value={t('process.startDeptListEmpty')}
-          className='bg-surface-muted-light/80 text-foreground-muted-light'
+          className={cn(
+            START_CONTROL_CLASS,
+            'bg-surface-muted-light/80 text-foreground-muted-light'
+          )}
         />
       )
     }
@@ -283,8 +327,10 @@ export function StartFormFieldControl({
         value={text || undefined}
         onValueChange={(next) => onChange(next ?? '')}
       >
-        <SelectTrigger className='w-full'>
-          <SelectValue placeholder={placeholder || t('process.startDeptPick')} />
+        <SelectTrigger className='h-9 w-full rounded-lg text-xs'>
+          <SelectValue
+            placeholder={placeholder || t('process.startDeptPick')}
+          />
         </SelectTrigger>
         <SelectContent>
           {departments.map((dept) => (
@@ -304,7 +350,10 @@ export function StartFormFieldControl({
         <Input
           readOnly
           value={t('process.startUserListEmpty')}
-          className='bg-surface-muted-light/80 text-foreground-muted-light'
+          className={cn(
+            START_CONTROL_CLASS,
+            'bg-surface-muted-light/80 text-foreground-muted-light'
+          )}
         />
       )
     }
@@ -335,7 +384,10 @@ export function StartFormFieldControl({
         }
         value={text}
         placeholder={placeholder}
-        className={cn(field.type === 'amount' && 'pl-7 font-code-sm')}
+        className={cn(
+          'h-9 rounded-lg text-xs',
+          field.type === 'amount' && 'pl-7 font-code-sm'
+        )}
         onChange={(event) => onChange(event.target.value)}
       />
     </div>
@@ -362,7 +414,7 @@ export function StartFormFieldRow({
     <div
       className={cn(field.width === 'half' ? 'sm:col-span-1' : 'sm:col-span-2')}
     >
-      <label className='mb-1.5 block font-label-md text-foreground-light'>
+      <label className='mb-1.5 block text-xs font-medium text-foreground-light'>
         {field.label}
         {(field.required && !system) || field.type === 'system_dept' ? (
           <span className='ml-0.5 text-status-destructive'>*</span>

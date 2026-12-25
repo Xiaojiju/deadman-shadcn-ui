@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useParams } from '@tanstack/react-router'
+import { useParams } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useAuthority } from '@/api/authority'
 import { departmentsApi, rolesApi, type RoleUser } from '@/api/system'
-import { cn } from '@/lib/utils'
+import { cn, parseApiDateTime } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -40,8 +40,8 @@ const PAGE_SIZE = 10
 
 function formatAssigned(iso?: string) {
   if (!iso) return '—'
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return iso
+  const date = parseApiDateTime(iso)
+  if (!date) return iso
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
@@ -188,30 +188,13 @@ export function RoleUsersPage() {
 
   return (
     <div className='flex w-full flex-col space-y-space-md pt-space-md pb-space-xl'>
-      <div className='flex flex-wrap items-center gap-2 font-body-sm text-foreground-muted-light'>
-        <Link
-          to='/system/roles'
-          className='inline-flex items-center gap-1 font-body-md-medium text-secondary hover:text-on-surface'
-        >
-          <MaterialIcon name='arrow_back' size={16} />
-          {t('roles.membersBack')}
-        </Link>
-        <span className='text-outline-variant'>/</span>
-        <span>{t('nav.system')}</span>
-        <span className='text-outline-variant'>/</span>
-        <Link
-          to='/system/roles'
-          className='transition-colors hover:text-on-surface'
-        >
-          {t('nav.roles')}
-        </Link>
-        <span className='text-outline-variant'>/</span>
-        <span className='font-body-md-medium text-on-surface'>
-          {t('roles.membersTitle')}
-        </span>
-      </div>
-
       <PageHeader
+        back={{ to: '/system/roles', label: t('roles.membersBack') }}
+        crumbs={[
+          { label: t('nav.system') },
+          { label: t('nav.roles'), to: '/system/roles' },
+          { label: t('roles.membersTitle') },
+        ]}
         title={role?.name ?? t('roles.title')}
         badge={
           <>

@@ -14,6 +14,7 @@ import { BlockSkeleton } from '@/components/business/block-skeleton'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MarkdownBody } from '@/components/business/markdown-body'
 import { MaterialIcon } from '@/components/business/material-icon'
+import { PageHeader } from '@/components/business/page-header'
 import { Forbidden } from '@/components/business/page-state'
 import { RefreshButton } from '@/components/business/refresh-button'
 import { SurfaceCard } from '@/components/business/surface-card'
@@ -414,25 +415,23 @@ export function InboxPage() {
 
   return (
     <div className='w-full space-y-space-md'>
-      <SurfaceCard className='p-space-lg shadow-sm'>
-        <div className='flex flex-col justify-between gap-space-md lg:flex-row lg:items-center'>
-          <div className='space-y-1'>
-            <div className='flex flex-wrap items-center gap-space-sm'>
-              <span className='inline-flex h-8 w-8 items-center justify-center rounded-lg bg-secondary-fixed text-on-secondary-fixed'>
-                <MaterialIcon name='notifications_active' size={20} />
-              </span>
-              <h1 className='font-headline-lg tracking-tight text-on-surface'>
-                {t('messages.centerTitle')}
-              </h1>
-              <span className='rounded bg-surface-subtle-light px-2 py-0.5 font-code-sm font-medium tracking-wider text-foreground-muted-light uppercase'>
-                {t('messages.badge')}
-              </span>
-            </div>
-            <p className='font-body-sm text-foreground-muted-light'>
-              {t('messages.subtitle')}
-            </p>
+      <PageHeader
+        title={t('messages.centerTitle')}
+        badge={
+          <>
+            <span className='inline-flex h-8 w-8 items-center justify-center rounded-lg bg-secondary-fixed text-on-secondary-fixed'>
+              <MaterialIcon name='notifications_active' size={20} />
+            </span>
+            <span className='rounded bg-surface-subtle-light px-2 py-0.5 font-code-sm font-medium tracking-wider text-foreground-muted-light uppercase'>
+              {t('messages.badge')}
+            </span>
+          </>
+        }
+        description={
+          <>
+            <p>{t('messages.subtitle')}</p>
             {useDemo ? (
-              <p className='flex flex-wrap items-center gap-2 font-label-sm text-foreground-muted-light'>
+              <p className='mt-1 flex flex-wrap items-center gap-2 font-label-sm'>
                 <span>{t('messages.loadFailed')}</span>
                 <Button
                   size='sm'
@@ -443,8 +442,10 @@ export function InboxPage() {
                 </Button>
               </p>
             ) : null}
-          </div>
-          <div className='flex flex-wrap items-center gap-space-sm'>
+          </>
+        }
+        actions={
+          <>
             <RefreshButton
               spinning={query.isFetching || statsQuery.isFetching}
               label={t('common.refresh')}
@@ -455,7 +456,7 @@ export function InboxPage() {
             />
             <Button
               variant='secondary'
-              className='h-9 shadow-sm'
+              className='shadow-sm'
               disabled={!useDemo && markAll.isPending}
               isLoading={!useDemo && markAll.isPending}
               onClick={markAllRead}
@@ -476,9 +477,9 @@ export function InboxPage() {
             >
               <MaterialIcon name='send' size={18} />+ {t('messages.composeCta')}
             </Link>
-          </div>
-        </div>
-      </SurfaceCard>
+          </>
+        }
+      />
 
       <div className='grid grid-cols-1 items-start gap-space-md lg:grid-cols-12'>
         <SurfaceCard className='flex h-160 flex-col overflow-hidden shadow-sm lg:col-span-4 lg:h-185'>

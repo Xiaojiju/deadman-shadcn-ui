@@ -264,8 +264,25 @@ export function applyAppearance(config: AppearanceConfig) {
   const theme = resolvedMode(config.mode)
   root.classList.toggle('dark', theme === 'dark')
   applyTokens(root, resolveTokens(config))
-  root.style.setProperty('--radius', `${config.cornerRadius}px`)
+  const radius = config.cornerRadius
+  root.style.setProperty('--radius', `${radius}px`)
+  root.style.setProperty('--radius-sm', `${Math.max(0, radius - 4)}px`)
+  root.style.setProperty('--radius-md', `${Math.max(0, radius - 2)}px`)
+  root.style.setProperty('--radius-lg', `${radius}px`)
+  root.style.setProperty('--radius-xl', `${radius + 4}px`)
+  root.style.setProperty('--radius-2xl', `${radius + 8}px`)
+  root.style.setProperty('--radius-DEFAULT', `${radius}px`)
+  // 密度变量写到行内，避免仅依赖样式表选择器时被默认 :root 值盖住
+  const compact = config.density === 'compact'
+  root.style.setProperty('--density-y', compact ? '0.25rem' : '0.5rem')
+  root.style.setProperty('--density-control-h', compact ? '2rem' : '2.25rem')
+  root.style.setProperty('--density-table-py', compact ? '0.25rem' : '0.5rem')
+  root.style.setProperty(
+    '--density-table-head-h',
+    compact ? '2rem' : '2.5rem'
+  )
   root.dataset.density = config.density
+  root.dataset.radius = String(radius)
   root.dataset.gridBackground = config.gridBackground ? 'on' : 'off'
   root.dataset.happyMode = config.happyMode ? 'on' : 'off'
   root.lang = config.locale === 'en' ? 'en' : 'zh-CN'

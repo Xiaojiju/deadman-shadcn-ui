@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useAuthority } from '@/api/authority'
 import { cn } from '@/lib/utils'
 import { MaterialIcon } from '@/components/business/material-icon'
+import { PageHeader } from '@/components/business/page-header'
 import { settingsNav, storageKeys } from '@/components/layout/nav'
 
 const pageMeta: Record<
@@ -59,35 +60,27 @@ export function SettingsLayout({ children }: { children: ReactNode }) {
 
   return (
     <div className='mx-auto flex w-full max-w-7xl flex-col gap-space-lg'>
-      <div className='flex flex-wrap items-start justify-between gap-3'>
-        <div className='space-y-1'>
-          <div className='flex items-center gap-1.5 font-body-sm text-foreground-muted-light'>
-            <span>{t('settings.hubCrumbRoot')}</span>
-            <span>/</span>
-            <span className='font-body-md-medium text-on-surface'>
-              {t('settings.hubCrumbLeaf')}
+      <PageHeader
+        crumbs={[
+          { label: t('settings.hubCrumbRoot') },
+          { label: t('settings.hubCrumbLeaf') },
+        ]}
+        title={t('settings.hubTitle')}
+        description={t('settings.hubSubtitle')}
+        actions={
+          pathname === '/settings/password' ? (
+            <span className='inline-flex items-center gap-space-xs rounded-full bg-status-success-bg-light px-2.5 py-1 font-label-sm text-status-success'>
+              <MaterialIcon name='verified_user' size={14} filled />
+              {t('settings.credentialHealth')}
             </span>
-          </div>
-          <h1 className='font-headline-lg tracking-tight text-on-surface'>
-            {t('settings.hubTitle')}
-          </h1>
-          <p className='mt-0.5 font-body-md text-foreground-muted-light'>
-            {t('settings.hubSubtitle')}
-          </p>
-        </div>
-        {pathname === '/settings/password' ? (
-          <span className='inline-flex items-center gap-space-xs rounded-full bg-status-success-bg-light px-2.5 py-1 font-label-sm text-status-success'>
-            <MaterialIcon name='verified_user' size={14} filled />
-            {t('settings.credentialHealth')}
-          </span>
-        ) : null}
-        {pathname === '/settings/appearance' ? (
-          <span className='inline-flex items-center gap-space-xs rounded-full bg-status-success-bg-light px-space-sm py-1 font-label-sm text-status-success'>
-            <MaterialIcon name='check_circle' size={15} filled />
-            {t('settings.synced')}
-          </span>
-        ) : null}
-      </div>
+          ) : pathname === '/settings/appearance' ? (
+            <span className='inline-flex items-center gap-space-xs rounded-full bg-status-success-bg-light px-space-sm py-1 font-label-sm text-status-success'>
+              <MaterialIcon name='check_circle' size={15} filled />
+              {t('settings.synced')}
+            </span>
+          ) : undefined
+        }
+      />
 
       <div className='flex flex-col items-start gap-space-lg lg:flex-row'>
         <aside className='flex w-full shrink-0 flex-col gap-space-md lg:w-60'>

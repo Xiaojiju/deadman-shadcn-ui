@@ -1,18 +1,18 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { Department, User } from '@/types/system'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { avatarUrls } from '@/api/http'
 import {
   definitionsApi,
   instancesApi,
-  type FlowAssigneeRole,
-  type FlowAssigneeUser,
+  processDirectoryApi,
+  startDraftsApi,
   type FlowDefinitionSummary,
 } from '@/api/process'
-import { avatarUrls } from '@/api/http'
-import { departmentsApi, profileApi, usersApi } from '@/api/system'
-import type { Role, User } from '@/types/system'
-import { cn, formatDateTime } from '@/lib/utils'
+import { profileApi } from '@/api/system'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -25,117 +25,77 @@ import {
   parseFormSchema,
   type ProcessFormSchema,
 } from '@/features/process/form-schema'
+import {
+  mapCatalogRoles,
+  mapCatalogUsers,
+} from '@/features/process/process-assignee-catalog'
+import {
+  mapDirectoryDepartments,
+  mapDirectoryUsers,
+} from '@/features/process/process-directory'
 import { ProcessFlowPreview } from '@/features/process/process-flow-preview'
+import { buildFlowPreviewItems } from '@/features/process/process-flow-preview-data'
+import {
+  categoryGlyph,
+  parseDraftForm,
+  summarizeDraftForm,
+} from '@/features/process/start-draft-meta'
 import {
   membershipDepartments,
   StartFormFieldRow,
 } from '@/features/process/start-form-fields'
 
-/** 将服务端审批人用户摘要转为预览用的精简 User。 */
-async function mapCatalogUsers(rows: FlowAssigneeUser[]): Promise<User[]> {
-  const avatars = await avatarUrls(rows.map((row) => row.avatarFileId ?? undefined))
-  return rows.map((row) => {
-    const id = String(row.id)
-    return {
-      id,
-      code: row.userCode || id,
-      name: row.nickname || row.username || row.userCode || id,
-      username: row.username ?? '',
-      phone: '',
-      avatarUrl: avatars.get(String(row.avatarFileId ?? '')) || undefined,
-      avatarFileId: row.avatarFileId ? String(row.avatarFileId) : undefined,
-      department: row.primaryDepartmentName ?? '',
-      departmentIds: [],
-      positionBindings: [],
-      jobTitle: row.primaryPositionName ?? undefined,
-      role: '',
-      roleCodes: [],
-      roleNames: [],
-      protected: false,
-      enabled: true,
-      createdAt: '',
-    } satisfies User
-  })
-}
-
-/** 将服务端审批角色摘要转为预览用的精简 Role。 */
-function mapCatalogRoles(rows: FlowAssigneeRole[]): Role[] {
-  return rows.map((row) => ({
-    id: String(row.id),
-    name: row.roleName,
-    code: row.roleCode,
-    members: 0,
-    enabled: true,
-    description: '',
-    systemBuiltin: false,
+/** 给审批人预览补上头像地址。 */
+async function withCatalogAvatars(users: User[]): Promise<User[]> {
+  const avatars = await avatarUrls(users.map((user) => user.avatarFileId))
+  return users.map((user) => ({
+    ...user,
+    avatarUrl: avatars.get(String(user.avatarFileId ?? '')) || undefined,
   }))
 }
 
-const DRAFT_PREFIX = 'process-start-draft:'
-
 type Urgency = 'NORMAL' | 'IMPORTANT' | 'URGENT'
 
-function draftKey(defKey: string) {
-  return `${DRAFT_PREFIX}${defKey}`
-}
-
-function readDraft(defKey: string): Record<string, unknown> | null {
-  try {
-    const raw = localStorage.getItem(draftKey(defKey))
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as Record<string, unknown>
-    return parsed && typeof parsed === 'object' ? parsed : null
-  } catch {
-    return null
-  }
-}
-
-function writeDraft(defKey: string, values: Record<string, unknown>) {
-  localStorage.setItem(draftKey(defKey), JSON.stringify(values))
-}
-
-function clearDraft(defKey: string) {
-  localStorage.removeItem(draftKey(defKey))
-}
-
-function categoryGlyph(category?: string, title?: string) {
-  const hay = `${category ?? ''} ${title ?? ''}`.toLowerCase()
-  if (/采购|资产|procure|asset|购物/.test(hay)) return 'shopping_cart_checkout'
-  if (/安全|权限|堡垒|防火墙|sec|security/.test(hay)) return 'security'
-  if (/财务|报销|法务|合同|fin|legal|expense/.test(hay)) return 'receipt_long'
-  if (/人事|行政|请假|出差|hr|leave/.test(hay)) return 'badge'
-  return 'account_tree'
-}
-
 /**
- * 发起申请双栏模态：左表单、右审批路径预览。
+ * 发起申请双栏模态：左表单、右审批路径预览，支持自动暂存与手动保存草稿。
  */
 export function StartApplyDialog({
   open,
   summary,
+  draftId,
   onClose,
 }: {
   open: boolean
   summary: FlowDefinitionSummary | null
+  draftId?: string
   onClose: () => void
 }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const [draft] = useState(() => (summary ? readDraft(summary.defKey) : null))
-  const [values, setValues] = useState<Record<string, unknown>>(() => {
-    const { __urgency: _urgency, ...rest } = draft ?? {}
-    return rest
-  })
-  const [urgency, setUrgency] = useState<Urgency>(() => {
-    const value = draft?.__urgency
-    return value === 'IMPORTANT' || value === 'URGENT' ? value : 'NORMAL'
-  })
-  const [draftHint, setDraftHint] = useState(Boolean(draft))
+  const [values, setValues] = useState<Record<string, unknown>>({})
+  const [urgency, setUrgency] = useState<Urgency>(
+    summary?.urgency === 'IMPORTANT' || summary?.urgency === 'URGENT'
+      ? summary.urgency
+      : 'NORMAL'
+  )
+  const [savedDraftId, setSavedDraftId] = useState<string | undefined>(draftId)
+  const hydrated = useRef(false)
+  const skipAutoSave = useRef(true)
 
   const detailQuery = useQuery({
     queryKey: ['process-definition', summary?.id],
     queryFn: () => definitionsApi.get(summary!.id),
     enabled: open && Boolean(summary?.id),
+  })
+
+  const draftQuery = useQuery({
+    queryKey: ['process-start-draft', draftId ?? summary?.defKey],
+    queryFn: async () => {
+      if (draftId) return startDraftsApi.get(draftId)
+      if (!summary?.defKey) return null
+      return startDraftsApi.byDefKey(summary.defKey)
+    },
+    enabled: open && Boolean(draftId || summary?.defKey),
   })
 
   const profileQuery = useQuery({
@@ -144,23 +104,31 @@ export function StartApplyDialog({
     enabled: open,
   })
 
-  const departmentsQuery = useQuery({
-    queryKey: ['departments', 'process-start'],
-    queryFn: () => departmentsApi.list(),
+  /** 发起选人/选部门走流程目录，避免 /api/users 数据权限把其他部门人员裁空。 */
+  const directoryQuery = useQuery({
+    queryKey: ['process-directory'],
+    queryFn: () => processDirectoryApi.get(),
     enabled: open,
     staleTime: 60_000,
   })
+  const directoryUsers = useMemo(
+    () => mapDirectoryUsers(directoryQuery.data?.users ?? []),
+    [directoryQuery.data]
+  )
+  const directoryDepartments = useMemo(
+    () => mapDirectoryDepartments(directoryQuery.data?.departments ?? []),
+    [directoryQuery.data]
+  )
 
   /** 服务端扫描 DSL 审批人引用并补全展示，替代全量 /api/users、/api/roles。 */
   const assigneeCatalogQuery = useQuery({
     queryKey: ['process-definition-assignee-catalog', summary?.id],
     queryFn: async () => {
       const catalog = await definitionsApi.assigneeCatalog(summary!.id)
-      const [users, roles] = await Promise.all([
-        mapCatalogUsers(catalog.users ?? []),
-        Promise.resolve(mapCatalogRoles(catalog.roles ?? [])),
-      ])
-      return { users, roles }
+      const users = await withCatalogAvatars(
+        mapCatalogUsers(catalog.users ?? [])
+      )
+      return { users, roles: mapCatalogRoles(catalog.roles ?? []) }
     },
     enabled: open && Boolean(summary?.id),
     staleTime: 60_000,
@@ -176,33 +144,57 @@ export function StartApplyDialog({
     [schema]
   )
 
-  /** 仅当表单含 user 控件时才拉用户列表供选择器；预览不再依赖全量用户。 */
-  const usersPickerQuery = useQuery({
-    queryKey: ['users', 'process-start-picker'],
-    queryFn: () => usersApi.list(),
-    enabled: open && needsUserPicker,
-    staleTime: 60_000,
-  })
-
   const profile = profileQuery.data
-  const memberships = useMemo(
-    () => membershipDepartments(profile),
-    [profile]
-  )
+  const memberships = useMemo(() => membershipDepartments(profile), [profile])
 
-  // 系统字段默认值：发起人只读带出；发起部门默认主部门，多部门可改选。
   useEffect(() => {
-    if (!schema || !profile) return
+    if (!open || hydrated.current || draftQuery.isPending) return
+    const parsed = parseDraftForm(draftQuery.data?.formJson)
+    const { __urgency: storedUrgency, ...rest } = parsed
+    setValues(rest)
+    setUrgency(
+      storedUrgency === 'IMPORTANT' || storedUrgency === 'URGENT'
+        ? storedUrgency
+        : 'NORMAL'
+    )
+    if (draftQuery.data?.id) {
+      setSavedDraftId(draftQuery.data.id)
+    }
+    hydrated.current = true
+    skipAutoSave.current = true
+  }, [open, draftQuery.isPending, draftQuery.data])
+
+  // 系统字段默认值：发起人只读带出；发起部门默认主部门；目标环境默认第一项。
+  useEffect(() => {
+    if (!schema) return
     setValues((prev) => {
       const next = { ...prev }
       let changed = false
       for (const field of schema.fields) {
-        if (field.type === 'system_starter' && !String(next[field.key] ?? '').trim()) {
+        if (
+          profile &&
+          field.type === 'system_starter' &&
+          !String(next[field.key] ?? '').trim()
+        ) {
           next[field.key] =
             profile.nickname || profile.username || profile.userCode
           changed = true
         }
-        if (field.type === 'system_dept' && !String(next[field.key] ?? '').trim()) {
+        if (
+          field.type === 'environment' &&
+          !String(next[field.key] ?? '').trim()
+        ) {
+          const first = field.options?.[0]?.value
+          if (first) {
+            next[field.key] = first
+            changed = true
+          }
+        }
+        if (
+          profile &&
+          field.type === 'system_dept' &&
+          !String(next[field.key] ?? '').trim()
+        ) {
           const primary = profile.primaryDepartment
           if (primary?.id) {
             next[field.key] = primary.id
@@ -228,14 +220,12 @@ export function StartApplyDialog({
   }, [profile])
 
   const starterDepartmentId = useMemo(() => {
-    const deptField = schema?.fields.find((field) => field.type === 'system_dept')
+    const deptField = schema?.fields.find(
+      (field) => field.type === 'system_dept'
+    )
     const fromForm = deptField ? String(values[deptField.key] ?? '').trim() : ''
     if (fromForm) return fromForm
-    return (
-      profile?.primaryDepartment?.id ||
-      memberships[0]?.id ||
-      undefined
-    )
+    return profile?.primaryDepartment?.id || memberships[0]?.id || undefined
   }, [schema, values, profile, memberships])
 
   const selectedDeptLabel = useMemo(() => {
@@ -246,38 +236,74 @@ export function StartApplyDialog({
       (item) => item.id === starterDepartmentId
     )
     if (fromMembership) return fromMembership.name
-    const fromAll = (departmentsQuery.data ?? []).find(
+    const fromAll = directoryDepartments.find(
       (item) => item.id === starterDepartmentId
     )
     return fromAll?.name || profile?.primaryDepartment?.name || t('common.dash')
-  }, [
-    starterDepartmentId,
-    memberships,
-    departmentsQuery.data,
-    profile,
-    t,
-  ])
+  }, [starterDepartmentId, memberships, directoryDepartments, profile, t])
 
   const fieldContext = useMemo(
     () => ({
       profile,
-      departments: departmentsQuery.data ?? [],
-      users: usersPickerQuery.data ?? [],
+      departments: directoryDepartments,
+      users: needsUserPicker ? directoryUsers : [],
     }),
-    [profile, departmentsQuery.data, usersPickerQuery.data]
+    [profile, directoryDepartments, directoryUsers, needsUserPicker]
   )
 
   const previewUsers = useMemo(() => {
     const catalog = assigneeCatalogQuery.data?.users ?? []
     if (!needsUserPicker) return catalog
-    const picker = usersPickerQuery.data ?? []
-    if (picker.length === 0) return catalog
+    if (directoryUsers.length === 0) return catalog
     const byId = new Map(catalog.map((user) => [user.id, user]))
-    for (const user of picker) byId.set(user.id, user)
+    for (const user of directoryUsers) byId.set(user.id, user)
     return [...byId.values()]
-  }, [assigneeCatalogQuery.data?.users, needsUserPicker, usersPickerQuery.data])
+  }, [assigneeCatalogQuery.data?.users, needsUserPicker, directoryUsers])
 
   const previewRoles = assigneeCatalogQuery.data?.roles ?? []
+
+  const saveDraftMutation = useMutation({
+    mutationFn: (method: 'AUTO' | 'MANUAL') => {
+      if (!summary) throw new Error(t('common.error'))
+      const meta = summarizeDraftForm(schema, values)
+      return startDraftsApi.save({
+        id: savedDraftId,
+        defKey: summary.defKey,
+        title: meta.title,
+        saveMethod: method,
+        urgency,
+        formJson: JSON.stringify({ ...values, __urgency: urgency }),
+        filledCount: meta.filledCount,
+        totalCount: meta.totalCount,
+        attachmentCount: meta.attachmentCount,
+        summaryText: meta.summaryText,
+      })
+    },
+    onSuccess: (draft, method) => {
+      setSavedDraftId(draft.id)
+      void queryClient.invalidateQueries({ queryKey: ['process-start-drafts'] })
+      if (method === 'MANUAL') toast.success(t('process.startDraftOk'))
+    },
+    onError: (error: Error, method) => {
+      if (method === 'MANUAL') toast.error(error.message || t('common.error'))
+    },
+  })
+
+  useEffect(() => {
+    if (!open || !hydrated.current || !summary) return
+    if (skipAutoSave.current) {
+      skipAutoSave.current = false
+      return
+    }
+    const meta = summarizeDraftForm(schema, values)
+    if (!savedDraftId && meta.filledCount === 0) return
+    const timer = window.setTimeout(() => {
+      saveDraftMutation.mutate('AUTO')
+    }, 1200)
+    return () => window.clearTimeout(timer)
+    // 仅在表单内容变化时自动暂存
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [values, urgency, open, summary?.defKey])
 
   const startMutation = useMutation({
     mutationFn: async () => {
@@ -328,9 +354,9 @@ export function StartApplyDialog({
       })
     },
     onSuccess: (detail) => {
-      if (summary) clearDraft(summary.defKey)
       void queryClient.invalidateQueries({ queryKey: ['process-tasks'] })
       void queryClient.invalidateQueries({ queryKey: ['process-instances'] })
+      void queryClient.invalidateQueries({ queryKey: ['process-start-drafts'] })
       toast.success(t('process.startSubmitOk', { bizNo: detail.bizNo }))
       onClose()
     },
@@ -339,258 +365,334 @@ export function StartApplyDialog({
 
   if (!summary) return null
 
+  const roleCode = profile?.roleCodes?.[0]
+  const applicantName =
+    profile?.nickname ||
+    profile?.username ||
+    profile?.userCode ||
+    t('common.dash')
   const applicant =
-    [profile?.nickname, profile?.username || profile?.userCode]
-      .filter(Boolean)
-      .join(' · ') || t('common.dash')
-  const appliedAt = formatDateTime(new Date().toISOString(), i18n.language)
-  const formTitle = schema?.title || t('process.startFormTitle')
+    roleCode || profile?.username
+      ? `${applicantName} (${roleCode || profile?.username})`
+      : applicantName
+  const formTitle = schema?.title || summary.title
   const glyph = categoryGlyph(summary.category, summary.title)
+  const deptPath =
+    departmentPathLabel(
+      starterDepartmentId,
+      directoryDepartments,
+      selectedDeptLabel
+    ) || selectedDeptLabel
+  const previewItems = buildFlowPreviewItems(detailQuery.data?.dsl, {
+    formValues: values,
+    departments: directoryDepartments,
+    users: previewUsers,
+    starterDepartmentId,
+  })
+  const routeNodes = previewItems.filter(
+    (item) =>
+      item.kind === 'node' &&
+      item.type !== 'END' &&
+      !item.skipped &&
+      !item.inactive
+  )
+  const etaHours = routeNodes.reduce((sum, item) => {
+    if (item.kind !== 'node') return sum
+    const hours = Number(item.slaHours ?? 0)
+    return Number.isFinite(hours) ? sum + hours : sum
+  }, 0)
+  const routeEta =
+    etaHours > 0
+      ? t('process.startRouteEta', {
+          hours: Number.isInteger(etaHours)
+            ? String(etaHours)
+            : etaHours.toFixed(1),
+        })
+      : ''
+  const visibleFields = schema
+    ? schema.fields.filter((field) => {
+        if (field.type === 'system_starter' || field.type === 'system_biz_no') {
+          return false
+        }
+        if (field.type === 'system_dept' && memberships.length <= 1) {
+          return false
+        }
+        return true
+      })
+    : []
 
   return (
     <Dialog
       open={open}
       onClose={onClose}
-      title={summary.title}
-      description={`${t('process.startFormVersion', { version: summary.version })} · ${t('process.startPublished')}`}
-      className='max-w-270'
+      title={t('process.startApplyTitle', { title: summary.title })}
+      className='max-h-[88vh] max-w-5xl rounded-2xl'
       bodyClassName='max-h-[min(72vh,720px)] overflow-hidden p-0'
-      headerClassName='px-6 py-4'
-      footerClassName='justify-between px-6 py-4'
-      leading={
-        <div className='flex size-9 items-center justify-center rounded-lg bg-secondary-fixed/40 text-secondary'>
-          <MaterialIcon name={glyph} size={20} />
+      headerClassName='items-center px-6 py-4'
+      footerClassName='justify-between bg-surface-muted-light/60 px-6 py-4'
+      header={
+        <div className='flex min-w-0 items-center gap-3'>
+          <div className='flex size-9 shrink-0 items-center justify-center rounded-lg bg-status-info-bg-light text-status-info'>
+            <MaterialIcon name={glyph} size={20} />
+          </div>
+          <div className='flex min-w-0 flex-wrap items-center gap-2.5'>
+            <h2 className='truncate text-[16px] font-semibold text-foreground-light'>
+              {t('process.startApplyTitle', { title: summary.title })}
+            </h2>
+            {summary.category ? (
+              <span className='inline-flex shrink-0 items-center rounded-md bg-status-info-bg-light px-2 py-0.5 text-[12px] font-medium text-status-info'>
+                {summary.category}
+              </span>
+            ) : null}
+            <span className='inline-flex shrink-0 items-center rounded bg-surface-subtle-light px-1.5 py-0.5 font-code-sm text-[11px] font-medium text-foreground-muted-light'>
+              v{summary.version}
+            </span>
+          </div>
         </div>
       }
       footer={
         <>
-          <span className='hidden items-center gap-1.5 font-body-sm text-foreground-muted-light sm:inline-flex'>
+          <span className='hidden items-center gap-1.5 text-xs text-foreground-muted-light sm:inline-flex'>
             <MaterialIcon
-              name='cloud_done'
+              name='verified_user'
               size={16}
-              className='text-status-success'
+              className='text-foreground-muted-light'
             />
-            {t('process.startDraftSaved')}
-            {draftHint ? ` · ${t('process.startDraftOk')}` : null}
+            {t('process.startAuditHint')}
           </span>
           <div className='ml-auto flex items-center gap-2.5'>
-            <Button variant='outline' onClick={onClose}>
+            <Button
+              variant='outline'
+              className='h-9 px-4 text-xs'
+              onClick={onClose}
+            >
               {t('common.cancel')}
             </Button>
             <Button
               variant='outline'
-              onClick={() => {
-                writeDraft(summary.defKey, { ...values, __urgency: urgency })
-                setDraftHint(true)
-                toast.success(t('process.startDraftOk'))
-              }}
+              className='h-9 px-4 text-xs'
+              disabled={saveDraftMutation.isPending}
+              onClick={() => saveDraftMutation.mutate('MANUAL')}
             >
-              <MaterialIcon name='save' size={18} />
               {t('process.startSaveDraft')}
             </Button>
             <Button
+              className='h-9 bg-secondary px-4 text-xs text-on-secondary hover:bg-secondary/90'
               disabled={startMutation.isPending || detailQuery.isLoading}
               onClick={() => startMutation.mutate()}
             >
-              <MaterialIcon name='send' size={18} />
               {t('process.startSubmit')}
             </Button>
           </div>
         </>
       }
     >
-      <div className='grid min-h-0 grid-cols-12 overflow-hidden'>
-        <div className='col-span-12 max-h-[min(72vh,720px)] space-y-6 overflow-y-auto border-b border-border-light p-6 lg:col-span-7 lg:border-r lg:border-b-0'>
-          <div className='flex items-center gap-2 border-b border-border-light pb-2'>
-            <MaterialIcon name='description' size={20} />
-            <h3 className='font-headline-sm'>{formTitle}</h3>
-            <span className='rounded bg-surface-subtle-light px-2 py-0.5 font-code-sm text-foreground-muted-light'>
-              {summary.defKey}
-            </span>
+      <div className='flex min-h-0 flex-col overflow-hidden lg:flex-row'>
+        <div className='max-h-[min(72vh,720px)] min-w-0 flex-1 space-y-6 overflow-y-auto p-6'>
+          <div className='flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border-light bg-surface-muted-light p-3.5 text-xs text-foreground-muted-light'>
+            <MetaInline
+              icon='person'
+              label={t('process.startApplicant')}
+              value={applicant}
+            />
+            <MetaInline
+              icon='corporate_fare'
+              label={t('process.startDept')}
+              value={deptPath}
+            />
+            <MetaInline
+              icon='schedule'
+              label={t('process.startAppliedAt')}
+              value={t('process.startAppliedAtAuto')}
+            />
           </div>
 
-          <div className='rounded-lg border border-border-light bg-surface-muted-light p-4'>
-            <div className='mb-3 flex items-center gap-1.5'>
-              <MaterialIcon
-                name='info'
-                size={16}
-                className='text-foreground-muted-light'
-              />
-              <span className='font-label-sm text-foreground-muted-light'>
-                {t('process.startSystemInfo')}
+          <div className='space-y-4'>
+            <div className='flex items-center justify-between'>
+              <h3 className='text-[14px] font-semibold text-foreground-light'>
+                {t('process.startFormInfo')}
+              </h3>
+              <span className='text-xs text-foreground-muted-light'>
+                <span className='text-status-destructive'>*</span>{' '}
+                {t('process.startRequiredHint')}
               </span>
             </div>
-            <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
-              <MetaBlock
-                label={t('process.startApplicant')}
-                value={applicant}
-              />
-              <MetaBlock
-                label={t('process.startDept')}
-                value={selectedDeptLabel}
-              />
-              <MetaBlock
-                label={t('process.startAppliedAt')}
-                value={appliedAt}
-                mono
-              />
-              <div>
-                <div className='mb-1.5 font-label-sm text-foreground-muted-light'>
-                  {t('process.startUrgency')}
+
+            {detailQuery.isLoading ? (
+              <p className='font-body-sm text-foreground-muted-light'>
+                {t('process.startLoadingDetail')}
+              </p>
+            ) : schema ? (
+              <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
+                {visibleFields.map((field) => (
+                  <StartFormFieldRow
+                    key={field.key}
+                    field={field}
+                    value={values[field.key]}
+                    context={fieldContext}
+                    onChange={(next) =>
+                      setValues((prev) => ({ ...prev, [field.key]: next }))
+                    }
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
+                <div className='sm:col-span-2'>
+                  <label className='mb-1.5 block text-xs font-medium text-foreground-light'>
+                    {t('process.startFallbackTitle')}
+                    <span className='ml-0.5 text-status-destructive'>*</span>
+                  </label>
+                  <Input
+                    className='h-9 rounded-lg text-xs'
+                    value={String(values.title ?? '')}
+                    placeholder={t('process.startFallbackTitle')}
+                    onChange={(event) =>
+                      setValues((prev) => ({
+                        ...prev,
+                        title: event.target.value,
+                      }))
+                    }
+                  />
                 </div>
-                <div
-                  className='inline-flex rounded-lg border border-border-light bg-surface-subtle-light p-0.5'
-                  role='group'
-                  aria-label={t('process.startUrgency')}
-                >
-                  {(
-                    [
-                      ['NORMAL', 'process.startUrgencyNormal'],
-                      ['IMPORTANT', 'process.startUrgencyImportant'],
-                      ['URGENT', 'process.startUrgencyUrgent'],
-                    ] as const
-                  ).map(([key, labelKey]) => (
-                    <button
+                <div className='sm:col-span-2'>
+                  <label className='mb-1.5 block text-xs font-medium text-foreground-light'>
+                    {t('process.startFallbackRemark')}
+                  </label>
+                  <Textarea
+                    className='min-h-24 rounded-lg p-3 text-xs leading-relaxed'
+                    value={String(values.remark ?? '')}
+                    onChange={(event) =>
+                      setValues((prev) => ({
+                        ...prev,
+                        remark: event.target.value,
+                      }))
+                    }
+                  />
+                </div>
+              </div>
+            )}
+
+            <div>
+              <div className='mb-1.5 text-xs font-medium text-foreground-light'>
+                {t('process.startUrgency')}
+              </div>
+              <div
+                className='flex flex-wrap gap-2.5'
+                role='radiogroup'
+                aria-label={t('process.startUrgency')}
+              >
+                {(
+                  [
+                    ['NORMAL', 'process.startUrgencyPlain', false],
+                    ['IMPORTANT', 'process.startUrgencyRush', true],
+                    ['URGENT', 'process.startUrgencyCritical', false],
+                  ] as const
+                ).map(([key, labelKey, warn]) => {
+                  const active = urgency === key
+                  return (
+                    <label
                       key={key}
-                      type='button'
                       className={cn(
-                        'rounded-md px-3 py-1 font-label-sm transition-all',
-                        urgency === key
-                          ? 'bg-surface-light font-semibold text-secondary shadow-xs'
-                          : 'text-foreground-muted-light hover:text-foreground-light'
+                        'inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-xs transition-colors',
+                        active && warn
+                          ? 'border-amber-300 bg-amber-50/70 font-medium text-amber-800'
+                          : active
+                            ? 'border-secondary bg-secondary-fixed/40 font-medium text-secondary'
+                            : 'border-border-light bg-surface-light text-foreground-muted-light hover:bg-surface-muted-light'
                       )}
-                      onClick={() => setUrgency(key)}
                     >
+                      <input
+                        type='radio'
+                        className={cn(
+                          'size-3.5',
+                          warn ? 'accent-amber-600' : 'accent-secondary'
+                        )}
+                        name='start-urgency'
+                        checked={active}
+                        onChange={() => setUrgency(key)}
+                      />
                       {t(labelKey)}
-                    </button>
-                  ))}
-                </div>
+                    </label>
+                  )
+                })}
               </div>
             </div>
           </div>
-
-          {detailQuery.isLoading ? (
-            <p className='font-body-sm text-foreground-muted-light'>
-              {t('process.startLoadingDetail')}
-            </p>
-          ) : schema ? (
-            <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
-              {schema.fields.map((field) => (
-                <StartFormFieldRow
-                  key={field.key}
-                  field={field}
-                  value={values[field.key]}
-                  context={fieldContext}
-                  onChange={(next) =>
-                    setValues((prev) => ({ ...prev, [field.key]: next }))
-                  }
-                />
-              ))}
-            </div>
-          ) : (
-            <div className='space-y-4'>
-              <div>
-                <label className='mb-1.5 block font-label-md'>
-                  {t('process.startFallbackTitle')}
-                  <span className='ml-0.5 text-status-destructive'>*</span>
-                </label>
-                <Input
-                  value={String(values.title ?? '')}
-                  onChange={(event) =>
-                    setValues((prev) => ({
-                      ...prev,
-                      title: event.target.value,
-                    }))
-                  }
-                />
-              </div>
-              <div>
-                <label className='mb-1.5 block font-label-md'>
-                  {t('process.startFallbackRemark')}
-                </label>
-                <Textarea
-                  className='min-h-24'
-                  value={String(values.remark ?? '')}
-                  onChange={(event) =>
-                    setValues((prev) => ({
-                      ...prev,
-                      remark: event.target.value,
-                    }))
-                  }
-                />
-              </div>
-            </div>
-          )}
         </div>
 
-        <div className='col-span-12 max-h-[min(72vh,720px)] overflow-y-auto bg-surface-muted-light/40 p-6 lg:col-span-5'>
-          <div className='mb-5 flex items-center justify-between border-b border-border-light pb-3'>
-            <div className='flex items-center gap-2'>
-              <MaterialIcon
-                name='timeline'
-                size={20}
-                className='text-secondary'
-              />
-              <h3 className='font-headline-sm'>
-                {t('process.startFlowPreview')}
-              </h3>
-            </div>
-            <span className='inline-flex items-center gap-1 rounded-full bg-status-info-bg-light px-2.5 py-0.5 font-label-sm text-secondary'>
-              <span className='size-1.5 rounded-full bg-secondary' />
-              {t('process.startRouteMatched')}
+        <div className='flex max-h-[min(72vh,720px)] w-full shrink-0 flex-col overflow-y-auto border-t border-border-light bg-surface-muted-light/60 p-6 lg:w-[380px] lg:border-t-0 lg:border-l'>
+          <div className='mb-6 flex flex-col gap-2'>
+            <h3 className='text-[14px] font-semibold text-foreground-light'>
+              {t('process.startFlowPreview')}
+            </h3>
+            <span className='inline-flex items-center gap-1.5 self-start rounded-full border border-emerald-200/80 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700'>
+              <span className='size-1.5 rounded-full bg-emerald-500' />
+              {t('process.startRouteMatchedDetail', {
+                count: routeNodes.length,
+                eta: routeEta,
+              })}
             </span>
           </div>
 
           <ProcessFlowPreview
-            dsl={detailQuery.data?.dsl}
+            items={previewItems}
+            variant='start'
+            formTitle={formTitle}
             emptyText={t('process.startLoadingDetail')}
             applicant={applicantIdentity}
             applicantCode={profile?.userCode || profile?.username || undefined}
             users={previewUsers}
             roles={previewRoles}
-            departments={departmentsQuery.data ?? []}
+            departments={directoryDepartments}
             formValues={values}
             starterDepartmentId={starterDepartmentId}
           />
-
-          <div className='mt-6 flex items-start gap-2.5 rounded-lg border border-border-light bg-surface-light p-3.5'>
-            <MaterialIcon
-              name='verified_user'
-              size={18}
-              className='mt-0.5 shrink-0 text-foreground-muted-light'
-            />
-            <p className='font-body-sm leading-relaxed text-foreground-muted-light'>
-              {t('process.startAuditHint')}
-            </p>
-          </div>
         </div>
       </div>
     </Dialog>
   )
 }
 
-function MetaBlock({
+function MetaInline({
+  icon,
   label,
   value,
-  mono,
 }: {
+  icon: string
   label: string
   value: string
-  mono?: boolean
 }) {
   return (
-    <div>
-      <div className='font-label-sm text-foreground-muted-light'>{label}</div>
-      <div
-        className={cn(
-          'mt-0.5 text-foreground-light',
-          mono ? 'mt-1 font-code-sm' : 'font-body-md-medium'
-        )}
-      >
-        {value}
-      </div>
+    <div className='flex items-center gap-2'>
+      <MaterialIcon
+        name={icon}
+        size={16}
+        className='text-foreground-muted-light'
+      />
+      <span className='text-foreground-muted-light'>{label}：</span>
+      <span className='font-medium text-foreground-light'>{value}</span>
     </div>
   )
+}
+
+/** 从当前部门向上拼出「上级 · 本级」路径。 */
+function departmentPathLabel(
+  departmentId: string | undefined,
+  departments: Department[],
+  fallback: string
+) {
+  if (!departmentId) return fallback
+  const byId = new Map(departments.map((item) => [item.id, item]))
+  const names: string[] = []
+  let cursor = byId.get(departmentId)
+  const visited = new Set<string>()
+  while (cursor && !visited.has(cursor.id)) {
+    visited.add(cursor.id)
+    names.unshift(cursor.name)
+    cursor = cursor.parentId ? byId.get(cursor.parentId) : undefined
+  }
+  return names.length > 0 ? names.join(' · ') : fallback
 }
 
 function collectEditableValues(

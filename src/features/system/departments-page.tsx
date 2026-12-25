@@ -25,6 +25,7 @@ import { DemoMark } from '@/components/business/demo-mark'
 import { BlockSkeleton } from '@/components/business/block-skeleton'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
+import { PageHeader } from '@/components/business/page-header'
 import { Forbidden, PageStatus } from '@/components/business/page-state'
 import { RefreshButton } from '@/components/business/refresh-button'
 import {
@@ -35,6 +36,11 @@ import {
   TableTh,
 } from '@/components/business/scroll-table'
 import { SurfaceCard } from '@/components/business/surface-card'
+import {
+  SplitLayout,
+  SplitMain,
+  SplitSide,
+} from '@/components/business/split-pane'
 import { UserIdentity } from '@/components/business/user-identity'
 import {
   toUserIdentity,
@@ -266,43 +272,39 @@ export function DepartmentsPage() {
 
   return (
     <div className='flex w-full flex-col gap-6'>
-      <section className='flex flex-col justify-between gap-4 pt-6 md:flex-row md:items-center'>
-        <div className='flex min-w-0 items-baseline gap-4'>
-          <h1 className='shrink-0 font-headline-lg tracking-tight text-foreground-light'>
-            {t('departments.title')}
-          </h1>
-          <p className='hidden font-body-sm text-foreground-muted-light sm:inline'>
-            {t('departments.subtitle')}
-          </p>
-        </div>
-        <div className='flex flex-wrap items-center gap-2'>
-          <div className='inline-flex rounded-lg bg-surface-container-lowest p-0.5 shadow-sm'>
-            <Button
-              variant='ghost'
-              size='sm'
-              disabled={branchIds.length === 0}
-              onClick={toggleAllBranches}
-            >
-              <MaterialIcon name='unfold_more' size={16} />
-              {t('departments.toggleAll')}
+      <PageHeader
+        title={t('departments.title')}
+        description={t('departments.subtitle')}
+        actions={
+          <>
+            <div className='inline-flex rounded-lg bg-surface-container-lowest p-0.5 shadow-sm'>
+              <Button
+                variant='ghost'
+                size='sm'
+                disabled={branchIds.length === 0}
+                onClick={toggleAllBranches}
+              >
+                <MaterialIcon name='unfold_more' size={16} />
+                {t('departments.toggleAll')}
+              </Button>
+            </div>
+            <RefreshButton
+              spinning={query.isFetching}
+              label={t('common.refresh')}
+              onClick={() => {
+                void query.refetch().then((result) => {
+                  if (result.error) toast.error(t('common.error'))
+                  else toast.success(t('departments.refreshed'))
+                })
+              }}
+            />
+            <Button onClick={() => setEditing({})}>
+              <MaterialIcon name='add' size={18} />
+              {t('departments.createRoot')}
             </Button>
-          </div>
-          <RefreshButton
-            spinning={query.isFetching}
-            label={t('common.refresh')}
-            onClick={() => {
-              void query.refetch().then((result) => {
-                if (result.error) toast.error(t('common.error'))
-                else toast.success(t('departments.refreshed'))
-              })
-            }}
-          />
-          <Button onClick={() => setEditing({})}>
-            <MaterialIcon name='add' size={18} />
-            {t('departments.createRoot')}
-          </Button>
-        </div>
-      </section>
+          </>
+        }
+      />
       {departmentsSeeded.seeded ? (
         <div className='flex flex-wrap items-center gap-2 font-body-sm text-foreground-muted-light'>
           <DemoMark />
@@ -313,8 +315,9 @@ export function DepartmentsPage() {
         error={Boolean(query.error) && !departmentsSeeded.seeded}
         onRetry={() => void query.refetch()}
       >
-        <div className='grid grid-cols-1 items-start gap-6 lg:grid-cols-12'>
-          <SurfaceCard className='flex flex-col overflow-hidden lg:col-span-4'>
+        <SplitLayout>
+          <SplitSide>
+          <SurfaceCard className='flex flex-col overflow-hidden'>
             <div className='flex flex-col gap-2 bg-surface-muted-light/60 p-4'>
               <div className='flex items-center justify-between gap-2'>
                 <div className='flex min-w-0 items-center gap-1.5'>
@@ -406,12 +409,15 @@ export function DepartmentsPage() {
               </span>
             </div>
           </SurfaceCard>
+          </SplitSide>
           {query.isPending && !departmentsSeeded.seeded ? (
-            <SurfaceCard className='p-6 lg:col-span-8'>
+            <SplitMain>
+            <SurfaceCard className='p-6'>
               <BlockSkeleton rows={8} />
             </SurfaceCard>
+            </SplitMain>
           ) : selected ? (
-            <div className='flex flex-col gap-6 lg:col-span-8'>
+            <SplitMain className='flex flex-col gap-6'>
               <SurfaceCard className='flex flex-col gap-4 p-6'>
                 <div className='-mt-1 flex flex-col justify-between gap-3 rounded-lg bg-surface-muted-light/30 p-3 sm:flex-row sm:items-center'>
                   <div className='flex min-w-0 items-center gap-3'>
@@ -883,16 +889,18 @@ export function DepartmentsPage() {
                   </span>
                 </div>
               </SurfaceCard>
-            </div>
+            </SplitMain>
           ) : (
-            <SurfaceCard className='p-6 lg:col-span-8'>
+            <SplitMain>
+            <SurfaceCard className='p-6'>
               <EmptyPanel
                 title={t('common.empty')}
                 description={t('common.noResult')}
               />
             </SurfaceCard>
+            </SplitMain>
           )}
-        </div>
+        </SplitLayout>
       </PageStatus>
       {editing ? (
         <DepartmentForm

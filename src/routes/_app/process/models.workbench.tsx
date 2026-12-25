@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { WorkbenchRoute } from '@/features/process/models-workbench-route-view'
+import { readHashSearchId } from '@/lib/route-search'
 
 type WorkbenchSearch = {
   /** 要打开的流程定义 ID；缺省表示新建。 */
@@ -8,13 +9,9 @@ type WorkbenchSearch = {
   mode?: 'view' | 'edit'
 }
 
-function readText(value: unknown) {
-  return typeof value === 'string' && value.trim() ? value.trim() : undefined
-}
-
 export const Route = createFileRoute('/_app/process/models/workbench')({
   validateSearch: (search: Record<string, unknown>): WorkbenchSearch => ({
-    definitionId: readText(search.definitionId),
+    definitionId: readHashSearchId('definitionId', search.definitionId),
     mode:
       search.mode === 'view' || search.mode === 'edit'
         ? search.mode

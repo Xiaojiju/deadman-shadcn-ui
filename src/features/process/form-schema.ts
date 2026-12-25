@@ -12,6 +12,8 @@ export type ProcessFormFieldType =
   | 'department'
   | 'user'
   | 'file'
+  | 'environment'
+  | 'hosts'
   | 'system_starter'
   | 'system_dept'
   | 'system_biz_no'
@@ -46,6 +48,12 @@ export type ProcessFormSchema = {
   title: string
   fields: ProcessFormField[]
 }
+
+/** 目标环境控件的默认选项，与发起审批设计稿一致。 */
+export const DEFAULT_ENVIRONMENT_OPTIONS: ProcessFormOption[] = [
+  { label: '生产环境 (PROD)', value: 'PROD' },
+  { label: '预发布环境 (STAGING)', value: 'STAGING' },
+]
 
 export const SYSTEM_FIELD_META: Record<
   ProcessSystemControl,
@@ -113,4 +121,27 @@ export function isSystemFieldType(type: ProcessFormField['type']) {
  */
 export function isSystemSubmitField(type: ProcessFormField['type']) {
   return type === 'system_starter' || type === 'system_dept'
+}
+
+/** 把主机/实例值规范成去重后的字符串列表。 */
+export function parseHostList(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return uniqueHosts(value.map((item) => String(item)))
+  }
+  if (value == null) return []
+  const text = String(value).trim()
+  if (!text) return []
+  return uniqueHosts(text.split(/[,，\s]+/))
+}
+
+function uniqueHosts(items: string[]) {
+  const seen = new Set<string>()
+  const result: string[] = []
+  for (const item of items) {
+    const host = item.trim()
+    if (!host || seen.has(host)) continue
+    seen.add(host)
+    result.push(host)
+  }
+  return result
 }

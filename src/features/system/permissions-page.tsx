@@ -21,6 +21,15 @@ import { PageHeader } from '@/components/business/page-header'
 import { Forbidden } from '@/components/business/page-state'
 import { RefreshButton } from '@/components/business/refresh-button'
 import { SurfaceCard } from '@/components/business/surface-card'
+import {
+  SplitLayout,
+  SplitListBody,
+  SplitListHeader,
+  SplitListPanel,
+  SplitMain,
+  SplitSide,
+} from '@/components/business/split-pane'
+import { splitListItemClass } from '@/components/business/split-pane-style'
 
 type IconCategory = 'user' | 'security' | 'system' | 'storage'
 type IconPill = 'all' | IconCategory
@@ -506,45 +515,41 @@ export function PermissionsPage() {
           </Badge>
         </div>
       </SurfaceCard>
-      <div className='grid items-start gap-4 lg:grid-cols-12'>
-        <div className='flex flex-col gap-3 lg:col-span-4'>
-          <SurfaceCard className='p-4'>
-            <div className='mb-3 flex items-center justify-between gap-2'>
-              <div className='flex items-center gap-2'>
-                <h2 className='font-headline-sm'>
-                  {t('permissions.groupList')}
-                </h2>
-                <Badge>{seeded.items.length}</Badge>
+      <SplitLayout>
+        <SplitSide className='flex flex-col gap-3'>
+          <SplitListPanel>
+            <SplitListHeader
+              title={t('permissions.groupList')}
+              extra={String(seeded.items.length)}
+            >
+              <div className='relative'>
+                <MaterialIcon
+                  name='search'
+                  size={16}
+                  className='absolute top-2.5 left-3 text-muted-foreground'
+                />
+                <Input
+                  value={keyword}
+                  placeholder={t('permissions.filter')}
+                  className='h-9 bg-surface-light pl-9'
+                  onChange={(event) => setKeyword(event.target.value)}
+                />
               </div>
-            </div>
-            <div className='relative'>
-              <MaterialIcon
-                name='search'
-                size={16}
-                className='absolute top-2.5 left-3 text-muted-foreground'
-              />
-              <Input
-                value={keyword}
-                placeholder={t('permissions.filter')}
-                className='bg-transparent pl-9'
-                onChange={(event) => setKeyword(event.target.value)}
-              />
-            </div>
-          </SurfaceCard>
-          <div className='flex flex-col gap-3'>
+            </SplitListHeader>
+            <SplitListBody>
             {catalog.isPending && !seeded.seeded ? (
-              <SurfaceCard>
+              <div className='p-4'>
                 <BlockSkeleton rows={5} />
-              </SurfaceCard>
+              </div>
             ) : filtered.length === 0 ? (
-              <SurfaceCard>
+              <div className='p-4'>
                 <EmptyPanel
                   dense
                   icon='policy'
                   title={t('common.noResult')}
                   description={t('permissions.filter')}
                 />
-              </SurfaceCard>
+              </div>
             ) : (
               filtered.map((group) => {
                 const active = current?.code === group.code
@@ -555,25 +560,22 @@ export function PermissionsPage() {
                     key={group.code}
                     type='button'
                     onClick={() => setSelectedCode(group.code)}
-                    className={cn(
-                      'w-full rounded-xl bg-surface-container-lowest p-4 text-left shadow-xs transition-all',
-                      active
-                        ? 'border-2 border-secondary shadow-sm ring-4 ring-secondary/10'
-                        : 'border border-border-light/80 hover:border-outline-variant hover:shadow-sm'
-                    )}
+                    className={splitListItemClass(active)}
                   >
-                    <span className='mb-2 flex items-center justify-between gap-2'>
-                      <span className='min-w-0 truncate font-code-sm text-xs font-semibold text-foreground-muted-light'>
-                        {group.code}
+                    <span className='mb-1.5 flex items-start justify-between gap-2'>
+                      <span className='line-clamp-1 font-body-md-medium text-foreground-light'>
+                        {group.label}
                       </span>
                       <Badge tone={ungrouped ? 'warning' : 'default'}>
                         {count}
                       </Badge>
                     </span>
-                    <h2 className='mb-2 font-body-md-medium leading-snug text-on-surface'>
-                      {group.label}
-                    </h2>
-                    <span className='flex items-center justify-between gap-2 border-t border-border-light/60 pt-2 font-body-sm text-on-surface-variant'>
+                    <span className='mb-2.5 flex items-center gap-2 font-body-sm text-foreground-muted-light'>
+                      <span className='rounded border border-border-light bg-surface-light px-1.5 py-0.5 font-label-sm'>
+                        {group.code}
+                      </span>
+                    </span>
+                    <span className='flex items-center justify-between gap-2 font-label-sm text-foreground-muted-light'>
                       <span className='truncate'>
                         {ungrouped
                           ? t('permissions.unassigned')
@@ -584,7 +586,8 @@ export function PermissionsPage() {
                 )
               })
             )}
-          </div>
+            </SplitListBody>
+          </SplitListPanel>
           <SurfaceCard className='p-4'>
             <h2 className='mb-3 font-headline-sm'>{t('permissions.health')}</h2>
             <div className='mb-2 flex items-center justify-between font-body-sm text-muted-foreground'>
@@ -603,8 +606,9 @@ export function PermissionsPage() {
               {t('permissions.healthHint')}
             </p>
           </SurfaceCard>
-        </div>
-        <SurfaceCard className='p-5 lg:col-span-8'>
+        </SplitSide>
+        <SplitMain>
+        <SurfaceCard className='p-5'>
           {catalog.isPending && !seeded.seeded ? (
             <BlockSkeleton rows={8} className='p-0' />
           ) : current ? (
@@ -690,7 +694,8 @@ export function PermissionsPage() {
             />
           )}
         </SurfaceCard>
-      </div>
+        </SplitMain>
+      </SplitLayout>
       {editor ? (
         <GroupEditorDialog
           editor={editor}

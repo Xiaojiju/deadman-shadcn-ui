@@ -32,9 +32,16 @@ function userInDepartment(
   departments: Department[]
 ) {
   if (!deptId) return true
-  const scope = collectDepartmentDescendantIds(deptId, departments)
-  if (user.departmentId && scope.has(user.departmentId)) return true
-  return (user.departmentIds ?? []).some((id) => scope.has(id))
+  const selectedId = String(deptId)
+  const scope = new Set(
+    [...collectDepartmentDescendantIds(selectedId, departments)].map((id) =>
+      String(id)
+    )
+  )
+  if (user.departmentId && scope.has(String(user.departmentId))) return true
+  if ((user.departmentIds ?? []).some((id) => scope.has(String(id)))) return true
+  const selected = departments.find((item) => String(item.id) === selectedId)
+  return Boolean(selected?.name && user.department === selected.name)
 }
 
 /**
@@ -75,7 +82,7 @@ export function UserAssigneePicker({
   const selectedUsers = useMemo(
     () =>
       selectedIds
-        .map((id) => users.find((user) => user.id === id))
+        .map((id) => users.find((user) => String(user.id) === String(id)))
         .filter((user): user is User => Boolean(user)),
     [selectedIds, users]
   )
@@ -110,9 +117,15 @@ export function UserAssigneePicker({
   function toggleDraft(id: string, checked: boolean) {
     setDraft((current) => {
       const ids = current?.value === value ? current.ids : selectedIds
-      if (!multiple) return { value, ids: checked ? [id] : [] }
-      if (!checked) return { value, ids: ids.filter((item) => item !== id) }
-      return { value, ids: ids.includes(id) ? ids : [...ids, id] }
+      const nextId = String(id)
+      if (!multiple) return { value, ids: checked ? [nextId] : [] }
+      if (!checked) {
+        return { value, ids: ids.filter((item) => String(item) !== nextId) }
+      }
+      return {
+        value,
+        ids: ids.some((item) => String(item) === nextId) ? ids : [...ids, nextId],
+      }
     })
   }
 
@@ -122,7 +135,7 @@ export function UserAssigneePicker({
   }
 
   const draftUsers = draftIds
-    .map((id) => users.find((user) => user.id === id))
+    .map((id) => users.find((user) => String(user.id) === String(id)))
     .filter((user): user is User => Boolean(user))
 
   return (
@@ -179,6 +192,7 @@ export function UserAssigneePicker({
         }
         description={t('copy.pick.description')}
         className='max-w-3xl'
+        overlayClassName='z-[70]'
         bodyClassName='p-0'
         footer={
           <div className='flex items-center justify-between gap-2'>
@@ -252,7 +266,9 @@ export function UserAssigneePicker({
                 />
               ) : (
                 filteredUsers.map((user) => {
-                  const checked = draftIds.includes(user.id)
+                  const checked = draftIds.some(
+                    (id) => String(id) === String(user.id)
+                  )
                   return (
                     <label
                       key={user.id}

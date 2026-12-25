@@ -58,6 +58,7 @@ export type FlowDefinitionSummary = {
   publishedAt?: string | null
   createTime?: string
   updateTime?: string
+  nodeCount?: number
 }
 
 export type FlowDefinitionDetail = FlowDefinitionSummary & {
@@ -149,6 +150,13 @@ export type FlowTask = {
   dueTime?: string | null
   completedAt?: string | null
   createTime?: string
+  category?: string | null
+  urgency?: string | null
+  formTitle?: string | null
+  starterUserId?: string | null
+  starterNickname?: string | null
+  starterDepartmentName?: string | null
+  startedAt?: string | null
 }
 
 /** 后端按 ID 组装后的表单展示字段。 */
@@ -177,6 +185,10 @@ export type FlowInstanceDetail = {
   startedAt?: string
   endedAt?: string | null
   timeline: FlowTask[]
+  category?: string | null
+  urgency?: string | null
+  formTitle?: string | null
+  starterDepartmentName?: string | null
 }
 
 export type CompleteTaskInput = {
@@ -305,6 +317,43 @@ export const definitionsApi = {
     ),
 }
 
+export type FlowRecentStart = {
+  defKey: string
+  startedAt?: string
+}
+
+export type FlowStartDraft = {
+  id: string
+  definitionId?: string | null
+  defKey: string
+  defVersion?: number | null
+  defTitle?: string | null
+  title?: string | null
+  category?: string | null
+  saveMethod: 'AUTO' | 'MANUAL' | string
+  urgency?: string | null
+  formJson?: string | null
+  filledCount?: number | null
+  totalCount?: number | null
+  attachmentCount?: number | null
+  summaryText?: string | null
+  updateTime?: string | null
+  createTime?: string | null
+}
+
+export type SaveStartDraftInput = {
+  id?: string
+  defKey: string
+  title?: string
+  saveMethod: 'AUTO' | 'MANUAL'
+  urgency?: string
+  formJson?: string
+  filledCount?: number
+  totalCount?: number
+  attachmentCount?: number
+  summaryText?: string
+}
+
 export const instancesApi = {
   page: (
     query: PageQuery & {
@@ -322,15 +371,72 @@ export const instancesApi = {
         keyword: query.keyword,
       })}`
     ),
+  /** 当前用户最近发起过的流程定义键。 */
+  recentStarts: (limit = 8) =>
+    request<FlowRecentStart[]>(
+      `/api/process/instances/recent-starts${toQuery({ limit })}`
+    ),
   get: (id: string) =>
     request<FlowInstanceDetail>(`/api/process/instances/${id}`),
   start: (input: StartInstanceInput) =>
     request<FlowInstanceDetail>('/api/process/instances', 'POST', input),
 }
 
+export const startDraftsApi = {
+  list: () => request<FlowStartDraft[]>('/api/process/instance-drafts'),
+  get: (id: string) =>
+    request<FlowStartDraft>(`/api/process/instance-drafts/${id}`),
+  byDefKey: (defKey: string) =>
+    request<FlowStartDraft | null>(
+      `/api/process/instance-drafts/by-def-key${toQuery({ defKey })}`
+    ),
+  save: (input: SaveStartDraftInput) =>
+    request<FlowStartDraft>('/api/process/instance-drafts', 'POST', input),
+  remove: (id: string) =>
+    request<void>(`/api/process/instance-drafts/${id}`, 'DELETE'),
+  batchDelete: (ids: string[]) =>
+    request<number>('/api/process/instance-drafts/batch-delete', 'POST', {
+      ids,
+    }),
+}
+
 export type ProcessTaskMineStats = {
   pendingCount: number
   urgentCount: number
+}
+
+/** 流程选人目录用户（含部门归属，不受用户管理数据权限裁剪）。 */
+export type ProcessDirectoryUser = {
+  id: string
+  userCode: string
+  nickname?: string | null
+  username?: string | null
+  avatarFileId?: string | null
+  primaryDepartmentId?: string | null
+  primaryDepartmentName?: string | null
+  departmentIds?: string[]
+  primaryPositionName?: string | null
+}
+
+/** 流程选人目录部门。 */
+export type ProcessDirectoryDepartment = {
+  id: string
+  parentId?: string | null
+  deptCode: string
+  deptName: string
+  sortOrder: number
+  status: number
+  memberCount?: number
+}
+
+export type ProcessAssigneeDirectory = {
+  users: ProcessDirectoryUser[]
+  departments: ProcessDirectoryDepartment[]
+}
+
+export const processDirectoryApi = {
+  /** 转办 / 加签 / 抄送 / 发起表单 / 模型编排选人目录。 */
+  get: () => request<ProcessAssigneeDirectory>('/api/process/directory'),
 }
 
 export const tasksApi = {
@@ -417,9 +523,6 @@ export type ArchiveSnapshot = {
   variables?: ArchiveVariableItem[]
 }
 
-/** @deprecated 使用 ArchiveSnapshot */
-export type ArchiveSnapshotV1 = ArchiveSnapshot
-
 export type FlowArchiveSummary = {
   id: string
   instanceId: string
@@ -432,6 +535,11 @@ export type FlowArchiveSummary = {
   starterNickname?: string
   schemaVersion: number
   archivedAt?: string
+  category?: string | null
+  formTitle?: string | null
+  startedAt?: string | null
+  endedAt?: string | null
+  archiveNo?: string | null
 }
 
 export type FlowArchiveDetail = FlowArchiveSummary & {
@@ -441,6 +549,7 @@ export type FlowArchiveDetail = FlowArchiveSummary & {
   snapshotJson: string
   /** 表单展示字段（部门/人员等已在服务端解析） */
   formFields?: FlowFormFieldView[]
+  contentHash?: string | null
 }
 
 export type FlowOutbox = {

@@ -50,6 +50,11 @@ import {
   TableTh,
 } from '@/components/business/scroll-table'
 import { SurfaceCard } from '@/components/business/surface-card'
+import {
+  SplitLayout,
+  SplitMain,
+  SplitSide,
+} from '@/components/business/split-pane'
 import { UserIdentity } from '@/components/business/user-identity'
 import { toUserIdentity } from '@/components/business/user-identity-data'
 import { UserFormDialog } from '@/features/system/user-form-dialog'
@@ -396,8 +401,9 @@ export function UsersPage() {
           onRetry={() => void users.refetch()}
         />
       ) : (
-        <div className='grid items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)]'>
-          <SurfaceCard className='flex max-h-[min(70vh,720px)] flex-col p-3 lg:sticky lg:top-4'>
+        <SplitLayout>
+          <SplitSide>
+            <SurfaceCard className='flex max-h-[min(70vh,720px)] flex-col p-3 lg:sticky lg:top-4'>
             <div className='mb-2 flex items-center gap-1.5 px-1'>
               <MaterialIcon
                 name='account_tree'
@@ -420,7 +426,9 @@ export function UsersPage() {
               className='min-h-0 flex-1'
               dense
             />
-          </SurfaceCard>
+            </SurfaceCard>
+          </SplitSide>
+          <SplitMain>
           <div className='overflow-hidden rounded-xl border border-border bg-card'>
             <ScrollTable
               minWidth={1280}
@@ -640,7 +648,8 @@ export function UsersPage() {
               }}
             />
           </div>
-        </div>
+          </SplitMain>
+        </SplitLayout>
       )}
 
       {editing ? (

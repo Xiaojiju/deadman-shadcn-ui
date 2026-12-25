@@ -40,6 +40,7 @@ import { Route as AppSystemRolesRouteImport } from './routes/_app/system/roles'
 import { Route as AppSystemUsersRouteImport } from './routes/_app/system/users'
 import { Route as AppProcessModelsFormRouteImport } from './routes/_app/process/models.form'
 import { Route as AppProcessModelsWorkbenchRouteImport } from './routes/_app/process/models.workbench'
+import { Route as AppProcessStartDraftsRouteImport } from './routes/_app/process/start_.drafts'
 import { Route as AppSystemRolesRoleIdUsersRouteImport } from './routes/_app/system/roles_.$roleId.users'
 
 const AppRoute = AppRouteImport.update({
@@ -198,6 +199,11 @@ const AppProcessModelsWorkbenchRoute =
     path: '/workbench',
     getParentRoute: () => AppProcessModelsRoute,
   } as any)
+const AppProcessStartDraftsRoute = AppProcessStartDraftsRouteImport.update({
+  id: '/process/start_/drafts',
+  path: '/process/start/drafts',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSystemRolesRoleIdUsersRoute =
   AppSystemRolesRoleIdUsersRouteImport.update({
     id: '/system/roles_/$roleId/users',
@@ -236,6 +242,7 @@ export interface FileRoutesByFullPath {
   '/settings/': typeof AppSettingsIndexRoute
   '/process/models/form': typeof AppProcessModelsFormRoute
   '/process/models/workbench': typeof AppProcessModelsWorkbenchRoute
+  '/process/start/drafts': typeof AppProcessStartDraftsRoute
   '/system/roles/$roleId/users': typeof AppSystemRolesRoleIdUsersRoute
 }
 export interface FileRoutesByTo {
@@ -268,6 +275,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AppSettingsIndexRoute
   '/process/models/form': typeof AppProcessModelsFormRoute
   '/process/models/workbench': typeof AppProcessModelsWorkbenchRoute
+  '/process/start/drafts': typeof AppProcessStartDraftsRoute
   '/system/roles/$roleId/users': typeof AppSystemRolesRoleIdUsersRoute
 }
 export interface FileRoutesById {
@@ -303,6 +311,7 @@ export interface FileRoutesById {
   '/_app/settings/': typeof AppSettingsIndexRoute
   '/_app/process/models/form': typeof AppProcessModelsFormRoute
   '/_app/process/models/workbench': typeof AppProcessModelsWorkbenchRoute
+  '/_app/process/start_/drafts': typeof AppProcessStartDraftsRoute
   '/_app/system/roles_/$roleId/users': typeof AppSystemRolesRoleIdUsersRoute
 }
 export interface FileRouteTypes {
@@ -338,6 +347,7 @@ export interface FileRouteTypes {
     | '/settings/'
     | '/process/models/form'
     | '/process/models/workbench'
+    | '/process/start/drafts'
     | '/system/roles/$roleId/users'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -370,6 +380,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/process/models/form'
     | '/process/models/workbench'
+    | '/process/start/drafts'
     | '/system/roles/$roleId/users'
   id:
     | '__root__'
@@ -404,6 +415,7 @@ export interface FileRouteTypes {
     | '/_app/settings/'
     | '/_app/process/models/form'
     | '/_app/process/models/workbench'
+    | '/_app/process/start_/drafts'
     | '/_app/system/roles_/$roleId/users'
   fileRoutesById: FileRoutesById
 }
@@ -631,6 +643,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProcessModelsWorkbenchRouteImport
       parentRoute: typeof AppProcessModelsRoute
     }
+    '/_app/process/start_/drafts': {
+      id: '/_app/process/start_/drafts'
+      path: '/process/start/drafts'
+      fullPath: '/process/start/drafts'
+      preLoaderRoute: typeof AppProcessStartDraftsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/system/roles_/$roleId/users': {
       id: '/_app/system/roles_/$roleId/users'
       path: '/system/roles/$roleId/users'
@@ -696,6 +715,7 @@ interface AppRouteChildren {
   AppSystemUsersRoute: typeof AppSystemUsersRoute
   AppFilesIndexRoute: typeof AppFilesIndexRoute
   AppKnowledgeIndexRoute: typeof AppKnowledgeIndexRoute
+  AppProcessStartDraftsRoute: typeof AppProcessStartDraftsRoute
   AppSystemRolesRoleIdUsersRoute: typeof AppSystemRolesRoleIdUsersRoute
 }
 
@@ -722,6 +742,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSystemUsersRoute: AppSystemUsersRoute,
   AppFilesIndexRoute: AppFilesIndexRoute,
   AppKnowledgeIndexRoute: AppKnowledgeIndexRoute,
+  AppProcessStartDraftsRoute: AppProcessStartDraftsRoute,
   AppSystemRolesRoleIdUsersRoute: AppSystemRolesRoleIdUsersRoute,
 }
 

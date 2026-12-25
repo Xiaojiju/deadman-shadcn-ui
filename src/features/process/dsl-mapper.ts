@@ -46,7 +46,7 @@ const URGENCY_MAP: Record<string, string> = {
 
 /**
  * 将画布阶段转为后端 WorkflowDsl。
- * 支持串行审批、SERVICE、至多一个 GATEWAY / INCLUSIVE / PARALLEL+JOIN，可顺序组合。
+ * 支持串行审批、SERVICE、多个顺序互斥 GATEWAY，以及至多一个 INCLUSIVE / PARALLEL+JOIN。
  */
 export function stagesToDsl(input: {
   title: string
@@ -60,12 +60,8 @@ export function stagesToDsl(input: {
   stages: LinearStage[]
 }): WorkflowDsl {
   const stages = input.stages
-  const gatewayCount = stages.filter((s) => s.kind === 'gateway').length
   const parallelCount = stages.filter((s) => s.kind === 'parallel').length
   const inclusiveCount = stages.filter((s) => s.kind === 'inclusive').length
-  if (gatewayCount > 1) {
-    throw new Error('当前版本至多支持一个互斥网关')
-  }
   if (parallelCount > 1) {
     throw new Error('当前版本至多支持一个并行任务组')
   }
@@ -355,7 +351,7 @@ export function stagesToDsl(input: {
 }
 
 /**
- * 从 DSL 反解画布阶段（审批 + 至多一个互斥/包含网关 + 至多一个并行组）。
+ * 从 DSL 反解画布阶段（审批 + 顺序互斥网关 + 至多一个包含网关/并行组）。
  */
 export function dslToStages(dsl: WorkflowDsl): LinearStage[] {
   const nodes = dsl.nodes ?? []
@@ -364,9 +360,6 @@ export function dslToStages(dsl: WorkflowDsl): LinearStage[] {
   const gateways = nodes.filter((n) => n.type === 'GATEWAY')
   const inclusives = nodes.filter((n) => n.type === 'INCLUSIVE')
   const parallels = nodes.filter((n) => n.type === 'PARALLEL')
-  if (gateways.length > 1) {
-    throw new Error('当前版本仅支持回显含一个 GATEWAY 的定义')
-  }
   if (inclusives.length > 1) {
     throw new Error('当前版本仅支持回显含一个 INCLUSIVE 的定义')
   }
@@ -578,29 +571,30 @@ export function emptyStages(_assigneeRef = ''): LinearStage[] {
   return []
 }
 
-/** 金额互斥网关阶段（可插入到已有串行画布中）。 */
+/** 互斥条件网关阶段：只保留两条空分支骨架，名称、条件和审批人由编排者填写。 */
 export function amountGatewayStage(assigneeRef: string): LinearStage {
+  const suffix = Math.random().toString(36).slice(2, 6)
   return {
-    id: `s_gw_${Math.random().toString(36).slice(2, 8)}`,
-    title: '金额互斥网关',
-    nodeCode: 'gw_amount',
-    nodeName: '金额互斥网关',
+    id: `s_gw_${suffix}`,
+    title: '条件路由网关',
+    nodeCode: `gw_${suffix}`,
+    nodeName: '',
     body: '互斥条件网关',
     kind: 'gateway',
     assigneeType: 'USER',
     assigneeRef: '',
     branches: [
       {
-        nodeCode: 'approve_high',
-        nodeName: '高额审批',
+        nodeCode: `gw_rule_${suffix}`,
+        nodeName: '',
         assigneeType: 'USER',
         assigneeRef,
-        conditionExpr: "#form['amount'] > 1000",
+        conditionExpr: '',
         defaultEdge: false,
       },
       {
-        nodeCode: 'approve_low',
-        nodeName: '低额审批',
+        nodeCode: `gw_default_${suffix}`,
+        nodeName: '',
         assigneeType: 'USER',
         assigneeRef,
         defaultEdge: true,
@@ -616,7 +610,7 @@ export function parallelGroupStage(assigneeRef: string): LinearStage {
     id: `s_par_${suffix}`,
     title: '并行任务组',
     nodeCode: `parallel_${suffix}`,
-    nodeName: '并行任务组',
+    nodeName: '',
     body: '并行分叉 → 汇合',
     kind: 'parallel',
     assigneeType: 'USER',
@@ -624,13 +618,13 @@ export function parallelGroupStage(assigneeRef: string): LinearStage {
     branches: [
       {
         nodeCode: `par_a_${suffix}`,
-        nodeName: '并行分支 A',
+        nodeName: '',
         assigneeType: 'USER',
         assigneeRef,
       },
       {
         nodeCode: `par_b_${suffix}`,
-        nodeName: '并行分支 B',
+        nodeName: '',
         assigneeType: 'USER',
         assigneeRef,
       },
@@ -655,72 +649,42 @@ export function serviceWebhookStage(url = ''): LinearStage {
   }
 }
 
-/** 包含网关阶段（INCLUSIVE → 命中多 APPROVE → JOIN）。 */
+/** 包含网关阶段：只保留空分支骨架，名称、条件和审批人由编排者填写。 */
 export function inclusiveGatewayStage(assigneeRef: string): LinearStage {
   const suffix = Math.random().toString(36).slice(2, 6)
   return {
     id: `s_inc_${suffix}`,
     title: '包含网关',
     nodeCode: `inclusive_${suffix}`,
-    nodeName: '包含网关',
+    nodeName: '',
     body: '包含分叉 → 汇合',
     kind: 'inclusive',
     assigneeType: 'USER',
     assigneeRef: '',
     branches: [
       {
-        nodeCode: `inc_legal_${suffix}`,
-        nodeName: '法务复核',
+        nodeCode: `inc_rule_a_${suffix}`,
+        nodeName: '',
         assigneeType: 'USER',
         assigneeRef,
-        conditionExpr: "#form['needLegal'] == true",
+        conditionExpr: '',
         defaultEdge: false,
       },
       {
-        nodeCode: `inc_finance_${suffix}`,
-        nodeName: '财务复核',
+        nodeCode: `inc_rule_b_${suffix}`,
+        nodeName: '',
         assigneeType: 'USER',
         assigneeRef,
-        conditionExpr: "#form['needFinance'] == true",
+        conditionExpr: '',
         defaultEdge: false,
       },
       {
-        nodeCode: `inc_fallback_${suffix}`,
-        nodeName: '兜底审批',
+        nodeCode: `inc_default_${suffix}`,
+        nodeName: '',
         assigneeType: 'USER',
         assigneeRef,
         defaultEdge: true,
       },
     ],
   }
-}
-
-/** @deprecated 使用 amountGatewayStage */
-export function amountGatewayStages(assigneeRef: string): LinearStage[] {
-  return [amountGatewayStage(assigneeRef)]
-}
-
-const FORM_KEY_RE = /#form\['([^']+)'\]/g
-
-/**
- * 从互斥/包含网关分支 SpEL 中提取发起表单字段名（去重保序）。
- */
-export function collectGatewayFormFields(stages: LinearStage[]): string[] {
-  const keys: string[] = []
-  const seen = new Set<string>()
-  for (const stage of stages) {
-    if (stage.kind !== 'gateway' && stage.kind !== 'inclusive') continue
-    for (const branch of stage.branches ?? []) {
-      const expr = branch.conditionExpr ?? ''
-      FORM_KEY_RE.lastIndex = 0
-      let match: RegExpExecArray | null
-      while ((match = FORM_KEY_RE.exec(expr)) !== null) {
-        const key = match[1]?.trim()
-        if (!key || seen.has(key)) continue
-        seen.add(key)
-        keys.push(key)
-      }
-    }
-  }
-  return keys
 }

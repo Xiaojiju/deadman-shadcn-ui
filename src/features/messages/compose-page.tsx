@@ -56,6 +56,7 @@ import { BlockSkeleton } from '@/components/business/block-skeleton'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MarkdownBody } from '@/components/business/markdown-body'
 import { MaterialIcon } from '@/components/business/material-icon'
+import { PageHeader } from '@/components/business/page-header'
 import { Forbidden } from '@/components/business/page-state'
 import { SurfaceCard } from '@/components/business/surface-card'
 import { createDraftSaveStore } from '@/features/messages/draft-save-store'
@@ -1020,37 +1021,21 @@ export function ComposePage({ draftId: initialDraftId }: { draftId?: string }) {
       onDragCancel={() => setActiveDrag(null)}
     >
       <div className='mx-auto flex w-full max-w-[1736px] flex-col gap-space-lg pb-16'>
-        <SurfaceCard className='p-space-md'>
-          <div className='flex flex-col justify-between gap-space-md md:flex-row md:items-center'>
-            <div className='flex min-w-0 flex-col gap-1'>
-              <div className='flex flex-wrap items-center gap-space-xs font-body-sm text-foreground-muted-light'>
-                <Link
-                  to='/messages/inbox'
-                  className='inline-flex items-center gap-1 font-body-md-medium text-secondary transition-colors hover:text-on-surface'
-                >
-                  <MaterialIcon name='arrow_back' size={16} />
-                  {t('messages.backInbox')}
-                </Link>
-                <span className='text-outline-variant'>/</span>
-                <span>{t('nav.messages')}</span>
-                <span className='text-outline-variant'>/</span>
-                <span className='font-body-md-medium text-on-surface'>
-                  {t('messages.crumbCompose')}
-                </span>
-              </div>
-              <div className='mt-0.5 flex flex-wrap items-center gap-2'>
-                <h1 className='font-headline-lg text-foreground-light'>
-                  {t('messages.workbenchTitle')}
-                </h1>
-                <Badge className='rounded-full bg-surface-container-high font-code-sm text-on-surface-variant'>
-                  v2.4 Canvas
-                </Badge>
-              </div>
-              <p className='font-body-sm text-foreground-muted-light'>
-                {t('messages.composeHint')}
-              </p>
-            </div>
-            <div className='flex flex-wrap items-center gap-space-sm self-start md:self-auto'>
+        <PageHeader
+          back={{ to: '/messages/inbox', label: t('messages.backInbox') }}
+          crumbs={[
+            { label: t('nav.messages') },
+            { label: t('messages.crumbCompose') },
+          ]}
+          title={t('messages.workbenchTitle')}
+          badge={
+            <Badge className='rounded-full bg-surface-container-high font-code-sm text-on-surface-variant'>
+              v2.4 Canvas
+            </Badge>
+          }
+          description={t('messages.composeHint')}
+          actions={
+            <>
               {savedAt !== null ? (
                 <span className='mr-1 inline-flex items-center gap-1.5 rounded-lg bg-surface-muted-light px-3 py-1.5 font-label-sm text-foreground-muted-light'>
                   <span className='h-2 w-2 animate-pulse rounded-full bg-status-success' />
@@ -1090,9 +1075,9 @@ export function ComposePage({ draftId: initialDraftId }: { draftId?: string }) {
                 <MaterialIcon name='send' size={18} />
                 {t('messages.broadcast')}
               </button>
-            </div>
-          </div>
-        </SurfaceCard>
+            </>
+          }
+        />
 
         <div className='grid grid-cols-12 items-start gap-space-md'>
           <div className='col-span-12 lg:col-span-3'>

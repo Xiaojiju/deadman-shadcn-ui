@@ -49,7 +49,7 @@ export function StickyActionTh({
   return (
     <th
       className={cn(
-        'sticky right-0 z-20 border-b border-border bg-muted/80 px-4 py-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground backdrop-blur',
+        'sticky right-0 z-20 h-[var(--density-table-head-h)] border-b border-border bg-muted/80 px-4 py-[var(--density-table-py)] text-xs font-medium whitespace-nowrap text-muted-foreground backdrop-blur',
         'shadow-[-8px_0_12px_-8px_rgba(15,23,42,0.18)]',
         className
       )}
@@ -69,7 +69,7 @@ export function StickyActionTd({
   return (
     <td
       className={cn(
-        'sticky right-0 z-10 border-b border-border bg-card px-4 py-3 align-middle whitespace-nowrap',
+        'sticky right-0 z-10 border-b border-border bg-card px-4 py-[var(--density-table-py)] align-middle whitespace-nowrap',
         'shadow-[-8px_0_12px_-8px_rgba(15,23,42,0.12)]',
         className
       )}
@@ -90,7 +90,7 @@ export function StickySelectTh({
   return (
     <th
       className={cn(
-        'sticky left-0 z-20 border-b border-border bg-muted/80 px-4 py-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground backdrop-blur',
+        'sticky left-0 z-20 h-[var(--density-table-head-h)] border-b border-border bg-muted/80 px-4 py-[var(--density-table-py)] text-xs font-medium whitespace-nowrap text-muted-foreground backdrop-blur',
         'shadow-[8px_0_12px_-8px_rgba(15,23,42,0.18)]',
         className
       )}
@@ -111,7 +111,7 @@ export function StickySelectTd({
   return (
     <td
       className={cn(
-        'sticky left-0 z-10 border-b border-border bg-card px-4 py-3 align-middle whitespace-nowrap',
+        'sticky left-0 z-10 border-b border-border bg-card px-4 py-[var(--density-table-py)] align-middle whitespace-nowrap',
         'shadow-[8px_0_12px_-8px_rgba(15,23,42,0.12)]',
         className
       )}
@@ -131,7 +131,7 @@ export function TableTh({
   return (
     <th
       className={cn(
-        'border-b border-border bg-muted/50 px-4 py-2.5 text-xs font-medium whitespace-nowrap text-muted-foreground',
+        'h-[var(--density-table-head-h)] border-b border-border bg-muted/50 px-4 py-[var(--density-table-py)] text-xs font-medium whitespace-nowrap text-muted-foreground',
         className
       )}
     >
@@ -150,7 +150,7 @@ export function TableTd({
   return (
     <td
       className={cn(
-        'border-b border-border px-4 py-3 align-middle whitespace-nowrap',
+        'border-b border-border px-4 py-[var(--density-table-py)] align-middle whitespace-nowrap',
         className
       )}
     >

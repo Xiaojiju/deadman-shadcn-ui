@@ -21,6 +21,7 @@ import { RefreshButton } from '@/components/business/refresh-button'
 import { AppPagination } from '@/components/business/app-pagination'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
+import { PageHeader } from '@/components/business/page-header'
 import {
   ScrollTable,
   StickyActionTd,
@@ -222,78 +223,78 @@ export function KnowledgePage() {
 
   return (
     <div className='space-y-space-lg'>
-      <div className='flex flex-col justify-between gap-space-md md:flex-row md:items-center'>
-        <div>
-          <h1 className='flex flex-wrap items-center gap-space-sm font-headline-xl tracking-tight text-on-surface'>
-            <span>企业知识库</span>
+      <PageHeader
+        title='企业知识库'
+        badge={
+          <>
             <span className='rounded bg-secondary-fixed/50 px-2 py-0.5 font-code-sm font-medium text-secondary'>
               {t('knowledge.badge')}
             </span>
             <DemoMark />
-          </h1>
-          <p className='mt-0.5 font-body-sm text-foreground-muted-light'>
-            汇聚企业核心业务知识资产、产研文档与合规制度库，支持多空间隔离与按需授权。清单、策略与新建空间都只留在本地演示。
-          </p>
-        </div>
-        <div className='flex flex-wrap items-center gap-space-sm'>
-          <label className='relative w-64 md:w-72'>
-            <MaterialIcon
-              name='search'
-              size={18}
-              className='pointer-events-none absolute top-2.5 left-3 text-foreground-muted-light'
+          </>
+        }
+        description='汇聚企业核心业务知识资产、产研文档与合规制度库，支持多空间隔离与按需授权。清单、策略与新建空间都只留在本地演示。'
+        actions={
+          <>
+            <label className='relative w-64 md:w-72'>
+              <MaterialIcon
+                name='search'
+                size={18}
+                className='pointer-events-none absolute top-2.5 left-3 text-foreground-muted-light'
+              />
+              <input
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value)
+                  setPage(1)
+                }}
+                placeholder='搜索文档、标题或拼音标签...'
+                className='h-[var(--density-control-h)] w-full rounded-lg border border-input bg-transparent pr-12 pl-9 font-body-sm shadow-none outline-none focus:border-brand focus:ring-2 focus:ring-brand/20'
+              />
+              <kbd className='absolute top-2 right-2.5 rounded border border-border-light/60 bg-surface-subtle-light px-1.5 py-0.5 font-code-sm text-[10px] text-foreground-muted-light'>
+                ⌘F
+              </kbd>
+            </label>
+            <RefreshButton
+              label={t('common.refresh')}
+              onClick={() => {
+                setGroups(SPACE_GROUPS)
+                setDocs(KNOWLEDGE_DOCS)
+                setPage(1)
+                setQuery('')
+              }}
             />
-            <input
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value)
+            <Button variant='outline' onClick={() => setOpen(true)}>
+              <MaterialIcon name='create_new_folder' size={18} />
+              {t('knowledge.newSpace')}
+            </Button>
+            <Button
+              className='bg-secondary text-on-secondary hover:bg-secondary-container'
+              onClick={() => {
+                const doc: KnowledgeDoc = {
+                  id: `local-${docs.length + 1}`,
+                  spaceId: space.id,
+                  title: '未命名制度草稿（本地演示）',
+                  summary: '在本地列表中新增的演示文档，未写入服务器。',
+                  level: '部门受控 (L3)',
+                  levelCode: 'L3',
+                  heat: 0,
+                  owner: '当前用户',
+                  status: '已发布',
+                  glyph: 'draft',
+                  docCode: `DOC-LOCAL-${docs.length + 1}`,
+                  version: 'v0.1',
+                }
+                setDocs((current) => [doc, ...current])
                 setPage(1)
               }}
-              placeholder='搜索文档、标题或拼音标签...'
-              className='h-9 w-full rounded-lg border border-input bg-transparent pr-12 pl-9 font-body-sm shadow-none outline-none focus:border-brand focus:ring-2 focus:ring-brand/20'
-            />
-            <kbd className='absolute top-2 right-2.5 rounded border border-border-light/60 bg-surface-subtle-light px-1.5 py-0.5 font-code-sm text-[10px] text-foreground-muted-light'>
-              ⌘F
-            </kbd>
-          </label>
-          <RefreshButton
-            label={t('common.refresh')}
-            onClick={() => {
-              setGroups(SPACE_GROUPS)
-              setDocs(KNOWLEDGE_DOCS)
-              setPage(1)
-              setQuery('')
-            }}
-          />
-          <Button variant='outline' onClick={() => setOpen(true)}>
-            <MaterialIcon name='create_new_folder' size={18} />
-            {t('knowledge.newSpace')}
-          </Button>
-          <Button
-            className='bg-secondary text-on-secondary hover:bg-secondary-container'
-            onClick={() => {
-              const doc: KnowledgeDoc = {
-                id: `local-${docs.length + 1}`,
-                spaceId: space.id,
-                title: '未命名制度草稿（本地演示）',
-                summary: '在本地列表中新增的演示文档，未写入服务器。',
-                level: '部门受控 (L3)',
-                levelCode: 'L3',
-                heat: 0,
-                owner: '当前用户',
-                status: '已发布',
-                glyph: 'draft',
-                docCode: `DOC-LOCAL-${docs.length + 1}`,
-                version: 'v0.1',
-              }
-              setDocs((current) => [doc, ...current])
-              setPage(1)
-            }}
-          >
-            <MaterialIcon name='add' size={18} />
-            新建文档/制度
-          </Button>
-        </div>
-      </div>
+            >
+              <MaterialIcon name='add' size={18} />
+              新建文档/制度
+            </Button>
+          </>
+        }
+      />
 
       <div className='grid grid-cols-2 gap-space-md lg:grid-cols-4'>
         <Metric

@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
+import { PageHeader } from '@/components/business/page-header'
 import { RefreshButton } from '@/components/business/refresh-button'
 import { StatCard } from '@/components/business/stat-card'
 import { SurfaceCard } from '@/components/business/surface-card'
@@ -101,36 +102,34 @@ export function OverviewPage() {
 
   return (
     <div className='space-y-space-lg'>
-      <section className='rounded-xl border border-border-light/60 bg-surface-container-lowest p-space-lg shadow-sm'>
-        <div className='flex flex-wrap items-start justify-between gap-space-md'>
-          <div className='space-y-space-xs'>
-            <div className='flex flex-wrap items-center gap-space-sm'>
-              <h1 className='font-headline-lg tracking-tight text-foreground-light'>
-                {t('overview.greeting', { name })}
-              </h1>
-              <span className='inline-flex items-center gap-1.5 rounded-full bg-status-success-bg-light px-2.5 py-0.5 font-label-sm text-status-success'>
-                <span className='h-1.5 w-1.5 animate-pulse rounded-full bg-status-success' />
-                {t('overview.running')}
-              </span>
-            </div>
-            <p className='flex flex-wrap items-center gap-space-md font-body-sm text-foreground-muted-light'>
-              <span className='inline-flex items-center gap-1'>
-                <MaterialIcon name='schedule' size={15} />
-                {t('overview.lastLoginAt', {
-                  time: formatDateTime(
-                    profile.data?.lastLoginTime ?? '2026-11-26T09:12:00+08:00'
-                  ),
-                })}
-              </span>
-              <span className='inline-flex items-center gap-1'>
-                <MaterialIcon name='router' size={15} />
-                {t('overview.lastLoginIp', {
-                  ip: profile.data?.lastLoginIp ?? '10.12.0.18',
-                })}
-              </span>
-            </p>
-          </div>
-          <div className='flex flex-wrap items-center gap-2'>
+      <PageHeader
+        title={t('overview.greeting', { name })}
+        badge={
+          <span className='inline-flex items-center gap-1.5 rounded-full bg-status-success-bg-light px-2.5 py-0.5 font-label-sm text-status-success'>
+            <span className='h-1.5 w-1.5 animate-pulse rounded-full bg-status-success' />
+            {t('overview.running')}
+          </span>
+        }
+        description={
+          <p className='flex flex-wrap items-center gap-space-md'>
+            <span className='inline-flex items-center gap-1'>
+              <MaterialIcon name='schedule' size={15} />
+              {t('overview.lastLoginAt', {
+                time: formatDateTime(
+                  profile.data?.lastLoginTime ?? '2026-11-26T09:12:00+08:00'
+                ),
+              })}
+            </span>
+            <span className='inline-flex items-center gap-1'>
+              <MaterialIcon name='router' size={15} />
+              {t('overview.lastLoginIp', {
+                ip: profile.data?.lastLoginIp ?? '10.12.0.18',
+              })}
+            </span>
+          </p>
+        }
+        actions={
+          <>
             <RefreshButton
               spinning={
                 stats.isFetching ||
@@ -169,9 +168,9 @@ export function OverviewPage() {
                 </div>
               </details>
             </div>
-          </div>
-        </div>
-      </section>
+          </>
+        }
+      />
 
       <div className='grid gap-space-md sm:grid-cols-2 xl:grid-cols-4'>
         <StatCard

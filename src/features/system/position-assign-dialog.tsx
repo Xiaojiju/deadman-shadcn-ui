@@ -11,7 +11,7 @@ import {
 } from '@/api/system'
 import { SEED_USERS } from '@/lib/demo-seed'
 import { withSeed } from '@/lib/seeded-list'
-import { cn } from '@/lib/utils'
+import { cn, parseApiDateTime } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -53,12 +53,13 @@ function nextMondayIso() {
   const add = day === 0 ? 1 : day === 1 ? 7 : 8 - day
   date.setHours(0, 0, 0, 0)
   date.setDate(date.getDate() + add)
-  return date.toISOString()
+  const pad = (part: number) => String(part).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
 }
 
 function daysSince(iso?: string | null) {
   if (!iso) return 0
-  const start = new Date(iso).getTime()
+  const start = parseApiDateTime(iso)?.getTime() ?? Number.NaN
   if (Number.isNaN(start)) return 0
   return Math.max(0, Math.floor((Date.now() - start) / 86_400_000))
 }

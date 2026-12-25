@@ -6,6 +6,7 @@ import {
   luminance,
   premiumThemePresets,
   standardThemePresets,
+  type CornerRadius,
   type ThemePresetItem,
 } from '@/lib/appearance'
 import { cn } from '@/lib/utils'
@@ -23,6 +24,8 @@ export function AppearancePage() {
     setMode,
     setPreset,
     setLocale,
+    setDensity,
+    setCornerRadius,
     setGridBackground,
     setHappyMode,
     resetAppearance,
@@ -99,6 +102,69 @@ export function AppearancePage() {
           />
           {t('settings.systemQueryDesign')}
         </p>
+      </div>
+
+      <div className='space-y-3 rounded-xl bg-surface-container-lowest p-space-lg shadow-sm'>
+        <div className='flex items-center justify-between gap-2'>
+          <div>
+            <h3 className='font-headline-sm'>{t('settings.densityTitle')}</h3>
+            <p className='font-body-sm text-muted-foreground'>
+              {t('settings.densityDefault')}
+            </p>
+          </div>
+          <Badge tone='brand'>{t('settings.instant')}</Badge>
+        </div>
+        <div className='grid grid-cols-2 gap-3'>
+          {(['comfortable', 'compact'] as const).map((density) => (
+            <button
+              key={density}
+              type='button'
+              onClick={() => setDensity(density)}
+              className={cn(
+                'flex items-center justify-between rounded-lg bg-surface-container-low p-3 text-left',
+                appearance.density === density
+                  ? 'ring-1 ring-secondary'
+                  : 'hover:bg-surface-subtle-light'
+              )}
+            >
+              <div>
+                <div className='font-body-md-medium'>
+                  {t(`settings.densityOptions.${density}`)}
+                </div>
+                <div className='font-body-sm text-muted-foreground'>
+                  {t(`settings.densityOptions.${density}Hint`)}
+                </div>
+              </div>
+              {appearance.density === density ? (
+                <Check className='h-4 w-4 text-secondary' />
+              ) : null}
+            </button>
+          ))}
+        </div>
+        <div className='flex items-center justify-between pt-2'>
+          <h3 className='font-headline-sm'>{t('settings.radiusTitle')}</h3>
+          <span className='font-code-sm text-muted-foreground'>
+            {appearance.cornerRadius}px
+          </span>
+        </div>
+        <div className='grid grid-cols-3 gap-2'>
+          {([4, 8, 12] as CornerRadius[]).map((radius) => (
+            <button
+              key={radius}
+              type='button'
+              onClick={() => setCornerRadius(radius)}
+              className={cn(
+                'border border-border bg-surface-container-low px-2 py-3 font-body-sm transition-all',
+                appearance.cornerRadius === radius
+                  ? 'ring-1 ring-secondary'
+                  : 'hover:bg-surface-subtle-light'
+              )}
+              style={{ borderRadius: radius }}
+            >
+              {t(`settings.radiusOptions.${radius}`)}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className='space-y-3 rounded-xl bg-surface-container-lowest p-space-lg shadow-sm'>

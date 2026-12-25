@@ -1,4 +1,5 @@
 import { type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -15,6 +16,7 @@ export function Dialog({
   headerClassName,
   bodyClassName,
   footerClassName,
+  overlayClassName,
 }: {
   open: boolean
   onClose: () => void
@@ -28,13 +30,19 @@ export function Dialog({
   headerClassName?: string
   bodyClassName?: string
   footerClassName?: string
+  overlayClassName?: string
 }) {
   if (!open) return null
-  return (
-    <div className='fixed inset-0 z-50 flex items-center justify-center p-4'>
+  return createPortal(
+    <div
+      className={cn(
+        'fixed inset-0 z-[60] flex items-center justify-center p-4',
+        overlayClassName
+      )}
+    >
       <button
         type='button'
-        className='absolute inset-0 bg-foreground/20 backdrop-blur-[2px] dark:bg-black/50'
+        className='absolute inset-0 bg-slate-900/40 backdrop-blur-[2px] dark:bg-black/50'
         aria-label='Close'
         onClick={onClose}
       />
@@ -108,6 +116,7 @@ export function Dialog({
           </div>
         ) : null}
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

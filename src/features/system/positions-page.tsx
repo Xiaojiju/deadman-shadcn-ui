@@ -7,7 +7,7 @@ import { useAuthority } from '@/api/authority'
 import { departmentsApi, positionsApi } from '@/api/system'
 import { SEED_DEPARTMENTS, SEED_POSITIONS } from '@/lib/demo-seed'
 import { withSeed } from '@/lib/seeded-list'
-import { cn } from '@/lib/utils'
+import { cn, parseApiDateTime } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
@@ -36,6 +36,7 @@ import { AppPagination } from '@/components/business/app-pagination'
 import { DemoMark } from '@/components/business/demo-mark'
 import { EmptyPanel } from '@/components/business/empty-panel'
 import { MaterialIcon } from '@/components/business/material-icon'
+import { PageHeader } from '@/components/business/page-header'
 import { Forbidden, PageStatus } from '@/components/business/page-state'
 import { RefreshButton } from '@/components/business/refresh-button'
 import {
@@ -271,73 +272,69 @@ export function PositionsPage() {
 
   return (
     <div className='flex flex-col gap-4'>
-      <div className='flex flex-col justify-between gap-4 md:flex-row md:items-center'>
-        <div className='flex min-w-0 flex-col gap-1'>
-          <div className='flex flex-wrap items-center gap-2'>
-            <h1 className='font-headline-lg tracking-tight text-foreground-light'>
-              {t('positions.title')}
-            </h1>
-            <span className='rounded bg-surface-container-high/60 px-2 py-0.5 font-code-sm text-foreground-muted-light'>
-              {t('positions.badge')}
-            </span>
-          </div>
-          <p className='max-w-3xl font-body-md text-foreground-muted-light'>
-            {t('positions.subtitle')}
-          </p>
-        </div>
-        <div className='flex flex-wrap items-center gap-2 self-start md:self-auto'>
-          <Button
-            variant='secondary'
-            isLoading={exportPositions.isPending}
-            leftIcon={<MaterialIcon name='download' size={18} />}
-            onClick={() => exportPositions.mutate()}
-          >
-            {t('positions.export')}
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              className={buttonVariants({ variant: 'secondary' })}
+      <PageHeader
+        title={t('positions.title')}
+        badge={
+          <span className='rounded bg-surface-container-high/60 px-2 py-0.5 font-code-sm text-foreground-muted-light'>
+            {t('positions.badge')}
+          </span>
+        }
+        description={t('positions.subtitle')}
+        actions={
+          <>
+            <Button
+              variant='secondary'
+              isLoading={exportPositions.isPending}
+              leftIcon={<MaterialIcon name='download' size={18} />}
+              onClick={() => exportPositions.mutate()}
             >
-              <MaterialIcon name='tune' size={18} />
-              {t('positions.batch')}
-              <MaterialIcon name='expand_more' size={16} />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align='end' className='w-44'>
-              <DropdownMenuGroup>
-                <DropdownMenuItem onClick={() => askBatch('enable')}>
-                  <MaterialIcon
-                    name='check_circle'
-                    size={16}
-                    className='text-status-success'
-                  />
-                  {t('positions.batchEnable')}
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => askBatch('disable')}>
-                  <MaterialIcon
-                    name='pause_circle'
-                    size={16}
-                    className='text-status-warning'
-                  />
-                  {t('positions.batchDisable')}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  variant='destructive'
-                  onClick={() => askBatch('delete')}
-                >
-                  <MaterialIcon name='delete' size={16} />
-                  {t('positions.batchDelete')}
-                </DropdownMenuItem>
-              </DropdownMenuGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <Button
-            leftIcon={<MaterialIcon name='add' size={18} />}
-            onClick={() => setEditing('new')}
-          >
-            {t('positions.create')}
-          </Button>
-        </div>
-      </div>
+              {t('positions.export')}
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                className={buttonVariants({ variant: 'secondary' })}
+              >
+                <MaterialIcon name='tune' size={18} />
+                {t('positions.batch')}
+                <MaterialIcon name='expand_more' size={16} />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align='end' className='w-44'>
+                <DropdownMenuGroup>
+                  <DropdownMenuItem onClick={() => askBatch('enable')}>
+                    <MaterialIcon
+                      name='check_circle'
+                      size={16}
+                      className='text-status-success'
+                    />
+                    {t('positions.batchEnable')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => askBatch('disable')}>
+                    <MaterialIcon
+                      name='pause_circle'
+                      size={16}
+                      className='text-status-warning'
+                    />
+                    {t('positions.batchDisable')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    variant='destructive'
+                    onClick={() => askBatch('delete')}
+                  >
+                    <MaterialIcon name='delete' size={16} />
+                    {t('positions.batchDelete')}
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Button
+              leftIcon={<MaterialIcon name='add' size={18} />}
+              onClick={() => setEditing('new')}
+            >
+              {t('positions.create')}
+            </Button>
+          </>
+        }
+      />
 
       <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4'>
         <MetricCard
@@ -1079,8 +1076,8 @@ function gradeText(
 
 function formatStamp(value?: string | null) {
   if (!value) return '—'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
+  const date = parseApiDateTime(value)
+  if (!date) return value
   const pad = (part: number) => String(part).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }

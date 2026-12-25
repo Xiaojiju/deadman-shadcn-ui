@@ -69,12 +69,12 @@ export function AccountPage() {
     <div className='w-full space-y-space-xl rounded-xl bg-surface-container-lowest p-space-xl shadow-sm'>
       <div className='space-y-1 pb-space-md'>
         <div className='flex flex-wrap items-center justify-between gap-2'>
-          <h1 className='font-headline-lg tracking-tight text-on-surface'>
+          <h2 className='font-headline-md font-bold text-on-surface'>
             {t('settings.account')}{' '}
             <span className='ml-1 font-body-md font-normal text-foreground-muted-light'>
               {t('settings.accountBadge')}
             </span>
-          </h1>
+          </h2>
           <div className='flex flex-wrap items-center gap-2'>
             <RefreshButton
               spinning={profile.isFetching}

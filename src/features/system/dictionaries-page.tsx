@@ -38,6 +38,14 @@ import {
   TableTh,
 } from '@/components/business/scroll-table'
 import { SurfaceCard } from '@/components/business/surface-card'
+import {
+  SplitLayout,
+  SplitListBody,
+  SplitListHeader,
+  SplitListPanel,
+  SplitMain,
+} from '@/components/business/split-pane'
+import { splitListItemClass } from '@/components/business/split-pane-style'
 
 export function DictionariesPage() {
   const { t } = useTranslation()
@@ -107,32 +115,33 @@ export function DictionariesPage() {
           </>
         }
       />
-      <div className='grid grid-cols-1 items-start gap-space-md lg:grid-cols-12'>
-        <SurfaceCard className='p-space-md lg:col-span-4'>
-          <h2 className='mb-3 font-headline-sm'>
-            {t('dictionaries.groupList')}
-            <span className='ml-2 font-label-sm text-foreground-muted-light'>
-              {t('dictionaries.groupCount', { count: groups.length })}
-            </span>
-          </h2>
-          <Input
-            className='mb-3'
-            value={keyword}
-            placeholder={t('common.search')}
-            onChange={(event) => setKeyword(event.target.value)}
-          />
+      <SplitLayout>
+        <SplitListPanel>
+          <SplitListHeader
+            title={t('dictionaries.groupList')}
+            extra={t('dictionaries.groupCount', { count: groups.length })}
+          >
+            <Input
+              className='h-9 bg-surface-light'
+              value={keyword}
+              placeholder={t('common.search')}
+              onChange={(event) => setKeyword(event.target.value)}
+            />
+          </SplitListHeader>
           <PageStatus
             loading={groupsQuery.isPending}
             error={Boolean(groupsQuery.error)}
             onRetry={() => void groupsQuery.refetch()}
           >
-            <div className='flex flex-col gap-2'>
+            <SplitListBody>
               {groups.length === 0 ? (
-                <EmptyPanel
-                  dense
-                  title={t('common.empty')}
-                  description={t('common.noResult')}
-                />
+                <div className='p-4'>
+                  <EmptyPanel
+                    dense
+                    title={t('common.empty')}
+                    description={t('common.noResult')}
+                  />
+                </div>
               ) : null}
               {groups.map((group) => {
                 const active = selected?.id === group.id
@@ -143,29 +152,19 @@ export function DictionariesPage() {
                     key={group.id}
                     type='button'
                     onClick={() => setSelectedId(group.id)}
-                    className={cn(
-                      'flex w-full flex-col gap-2 rounded-xl border px-3 py-3 text-left',
-                      active
-                        ? 'border-secondary bg-secondary-fixed/50'
-                        : 'border-transparent hover:bg-surface-container-low'
-                    )}
+                    className={splitListItemClass(active)}
                   >
-                    <div className='flex items-start justify-between gap-2'>
+                    <div className='mb-1.5 flex items-start justify-between gap-2'>
                       <div className='min-w-0'>
                         <div className='flex items-center gap-1.5'>
-                          <span className='truncate font-body-md-medium'>
+                          <span className='truncate font-body-md-medium text-foreground-light'>
                             {group.groupName}
                           </span>
-                          {active ? (
-                            <MaterialIcon
-                              name='check_circle'
-                              size={16}
-                              className='text-secondary'
-                            />
-                          ) : null}
                         </div>
-                        <div className='truncate font-code-sm text-muted-foreground'>
-                          {group.groupCode}
+                        <div className='mt-2.5 truncate font-body-sm text-foreground-muted-light'>
+                          <span className='rounded border border-border-light bg-surface-light px-1.5 py-0.5 font-label-sm'>
+                            {group.groupCode}
+                          </span>
                         </div>
                       </div>
                       <div className='flex shrink-0 flex-col items-end gap-1'>
@@ -183,7 +182,7 @@ export function DictionariesPage() {
                         </Badge>
                       </div>
                     </div>
-                    <div className='flex items-center justify-between gap-2 font-label-sm text-muted-foreground'>
+                    <div className='mt-2.5 flex items-center justify-between gap-2 font-label-sm text-foreground-muted-light'>
                       <span className='inline-flex items-center gap-1'>
                         <MaterialIcon
                           name={flat ? 'density_small' : 'account_tree'}
@@ -204,11 +203,11 @@ export function DictionariesPage() {
                   </button>
                 )
               })}
-            </div>
+            </SplitListBody>
           </PageStatus>
-        </SurfaceCard>
+        </SplitListPanel>
         {selected ? (
-          <div className='space-y-space-md lg:col-span-8'>
+          <SplitMain className='space-y-space-md'>
             <SurfaceCard className='p-space-md'>
               <div className='flex flex-wrap items-start justify-between gap-3'>
                 <div>
@@ -456,16 +455,18 @@ export function DictionariesPage() {
                 </ScrollTable>
               )}
             </SurfaceCard>
-          </div>
+          </SplitMain>
         ) : (
-          <SurfaceCard className='p-space-md lg:col-span-8'>
+          <SplitMain>
+          <SurfaceCard className='p-space-md'>
             <EmptyPanel
               title={t('common.empty')}
               description={t('common.noResult')}
             />
           </SurfaceCard>
+          </SplitMain>
         )}
-      </div>
+      </SplitLayout>
 
       {groupForm ? (
         <GroupForm
